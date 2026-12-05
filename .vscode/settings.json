@@ -2,5 +2,9 @@
   "files.associations": {
     "*.http": "http"
   },
-  "editor.codeLens": true
+  "editor.codeLens": true,
+  "python.terminal.useEnvFile": true,
+  // El editor usa el mismo TypeScript que el proyecto (5.9), no el que trae VS Code
+  "typescript.tsdk": "backend/node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true
 }
