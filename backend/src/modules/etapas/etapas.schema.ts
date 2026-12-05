@@ -4,18 +4,19 @@ import { emptyToUndefined } from '../../utils/schemas';
 
 const fecha = z.preprocess(emptyToUndefined, z.coerce.date({ invalid_type_error: 'Fecha no válida' }).nullable().optional());
 
-const responsableId = z.number().int().positive().nullable().optional();
+// Equipo de la etapa: ids de usuarios (vacío = nadie asignado)
+const encargadosIds = z.array(z.number().int().positive()).max(30).optional();
 
 export const iniciarEtapaSchema = z.object({
   tipo: z.nativeEnum(TipoEtapa, { errorMap: () => ({ message: 'Etapa no válida' }) }),
   fechaInicio: fecha,
   fechaFin: fecha,
-  responsableId,
+  encargadosIds,
 });
 
 export const editarEtapaSchema = z
-  .object({ fechaInicio: fecha, fechaFin: fecha, responsableId })
-  .refine((d) => d.fechaInicio !== undefined || d.fechaFin !== undefined || d.responsableId !== undefined, { message: 'Envía la fecha o el responsable' });
+  .object({ fechaInicio: fecha, fechaFin: fecha, encargadosIds })
+  .refine((d) => d.fechaInicio !== undefined || d.fechaFin !== undefined || d.encargadosIds !== undefined, { message: 'Envía la fecha o el equipo' });
 
 export const observarEtapaSchema = z.object({
   observacion: z

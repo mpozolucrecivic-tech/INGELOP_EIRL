@@ -9,7 +9,7 @@ import { enSegundoPlano, equipoProyecto, jefaturas, notificar } from './notifica
  * - La jefatura aprueba u observa un plano           -> su responsable y quien subió la última revisión
  * - La jefatura aprueba u observa presupuesto o etapa -> responsable del proyecto y usuarios con acceso
  * - Dan acceso a un proyecto                          -> esa persona
- * - Le asignan una etapa                              -> esa persona
+ * - Entran al equipo de una etapa                    -> cada persona nueva
  * - Entregables por vencer o vencidos                 -> ver notificaciones.service (recordatorios)
  * Todo corre en segundo plano: un fallo aquí no afecta la acción original.
  */
@@ -131,14 +131,14 @@ export function etapaCambioEstado(etapaId: number, actorId: number) {
   }, `etapa ${etapaId}`);
 }
 
-/** Le asignaron una etapa: aviso a esa persona */
-export function etapaAsignada(etapaId: number, actorId: number) {
+/** Entraron al equipo de una etapa: aviso a cada persona nueva */
+export function etapaAsignada(etapaId: number, usuarios: number[], actorId: number) {
   enSegundoPlano(async () => {
-    const e = await prisma.etapa.findUnique({ where: { id: etapaId }, select: { tipo: true, responsableId: true, proyecto: { select: { id: true, nombre: true } } } });
-    if (!e?.responsableId) return;
-    await notificar([e.responsableId], {
+    const e = await prisma.etapa.findUnique({ where: { id: etapaId }, select: { tipo: true, proyecto: { select: { id: true, nombre: true } } } });
+    if (!e) return;
+    await notificar(usuarios, {
       tipo: 'ETAPA_ASIGNADA',
-      titulo: `Estás a cargo de la etapa: ${ETAPA[e.tipo]}`,
+      titulo: `Estás en el equipo de la etapa: ${ETAPA[e.tipo]}`,
       mensaje: e.proyecto.nombre,
       enlace: `/proyectos/${e.proyecto.id}/expediente/etapas`,
     }, actorId);

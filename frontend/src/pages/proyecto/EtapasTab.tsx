@@ -115,42 +115,58 @@ export default function EtapasTab({ proyectoId }: { proyectoId: number }) {
   );
 }
 
-/** Personas que pueden estar a cargo de una etapa: la jefatura y quienes tienen acceso al proyecto */
-function usePersonasDelProyecto(proyectoId: number, activo: boolean) {
+/** Elegir el equipo de una etapa: todos los arquitectos, ingenieros y la jefatura activos */
+function SelectorEquipo({ proyectoId, value, onChange }: { proyectoId: number; value: number[]; onChange: (v: number[]) => void }) {
   const { data: proyecto } = useProyecto(proyectoId);
-  const { data: jefatura = [] } = useUsuarios({ rol: 'ADMIN', activo: true }, activo);
-  const conAcceso = proyecto?.usuarios ?? [];
-  return [...conAcceso, ...jefatura.filter((j) => !conAcceso.some((u) => u.id === j.id))].map((u) => ({ id: u.id, nombre: u.nombre, jefatura: u.rol === 'ADMIN' }));
-}
-
-function SelectResponsable({ proyectoId, value, onChange }: { proyectoId: number; value: number | ''; onChange: (v: number | '') => void }) {
-  const personas = usePersonasDelProyecto(proyectoId, true);
+  const { data: usuarios = [], isLoading } = useUsuarios({ activo: true });
+  const conAcceso = new Set((proyecto?.usuarios ?? []).map((u) => u.id));
+  const personas = [...usuarios].sort((a, b) => (a.rol === b.rol ? a.nombre.localeCompare(b.nombre) : a.rol === 'ADMIN' ? 1 : -1));
+  const alternar = (id: number) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
   return (
-    <Select label="A cargo de" value={value} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : '')}
-      hint="Solo aparecen las personas con acceso a este proyecto. El acceso se da en Ajustes.">
-      <option value="">Sin asignar</option>
-      {personas.map((p) => <option key={p.id} value={p.id}>{p.nombre}{p.jefatura ? ' (jefatura)' : ''}</option>)}
-    </Select>
+    <div>
+      <p className="mb-1.5 text-sm font-medium text-slate-700">Equipo de la etapa</p>
+      <p className="mb-2 text-xs text-slate-500">Marca a todas las personas que trabajarán en esta etapa. Cada una recibirá un aviso.</p>
+      {isLoading ? <Spinner /> : (
+        <div className="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+          {personas.map((u) => {
+            const marcado = value.includes(u.id);
+            const sinAcceso = u.rol !== 'ADMIN' && !conAcceso.has(u.id);
+            return (
+              <label key={u.id} className={clsx('flex cursor-pointer items-center gap-3 px-3 py-2.5 text-sm hover:bg-slate-50', marcado && 'bg-brand-50/60')}>
+                <input type="checkbox" className="size-4 accent-brand-600" checked={marcado} onChange={() => alternar(u.id)} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-slate-800">{u.nombre}</span>
+                  <span className="block text-xs text-slate-500">
+                    {u.rol === 'ADMIN' ? 'Jefatura' : 'Arquitecto o ingeniero'}
+                    {sinAcceso && (marcado ? ' · se le dará acceso a este proyecto' : ' · aún sin acceso a este proyecto')}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {value.length > 0 && <p className="mt-1.5 text-xs text-slate-500">{value.length === 1 ? '1 persona elegida' : `${value.length} personas elegidas`}</p>}
+    </div>
   );
 }
 
-function CambiarResponsableModal({ etapa, proyectoId, abierto, onClose }: { etapa: Etapa; proyectoId: number; abierto: boolean; onClose: () => void }) {
+function CambiarEquipoModal({ etapa, proyectoId, onClose }: { etapa: Etapa; proyectoId: number; onClose: () => void }) {
   const editar = useEditarEtapa(proyectoId);
-  const [valor, setValor] = useState<number | ''>(etapa.responsable?.id ?? '');
+  const [equipo, setEquipo] = useState<number[]>(etapa.encargados.map((e) => e.id));
   return (
     <Modal
-      open={abierto}
+      open
       onClose={onClose}
-      title={`¿Quién está a cargo de ${TIPO_ETAPA[etapa.tipo].toLowerCase()}?`}
-      description="La persona elegida recibirá un aviso en la campana."
+      title={`Equipo de ${TIPO_ETAPA[etapa.tipo].toLowerCase()}`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancelar</Button>
-          <Button loading={editar.isPending} onClick={async () => { await editar.mutateAsync({ id: etapa.id, responsableId: valor === '' ? null : valor }); onClose(); }}>Guardar</Button>
+          <Button loading={editar.isPending} onClick={async () => { await editar.mutateAsync({ id: etapa.id, encargadosIds: equipo }); onClose(); }}>Guardar</Button>
         </>
       }
     >
-      <SelectResponsable proyectoId={proyectoId} value={valor} onChange={setValor} />
+      <SelectorEquipo proyectoId={proyectoId} value={equipo} onChange={setEquipo} />
     </Modal>
   );
 }
@@ -163,7 +179,7 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
   const { confirm, dialog } = useConfirm();
   const [observar, setObservar] = useState(false);
   const [subir, setSubir] = useState(false);
-  const [cambiarResponsable, setCambiarResponsable] = useState(false);
+  const [cambiarEquipo, setCambiarEquipo] = useState(false);
   const aprobada = etapa.estado === 'APROBADO';
   const puedeEnviar = etapa.estado === 'EN_ELABORACION' || etapa.estado === 'OBSERVADO';
 
@@ -182,14 +198,14 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
           </p>
           <p className="mt-2 flex items-center gap-2 text-sm">
             <UserRound className="size-4 text-slate-400" />
-            {etapa.responsable ? (
-              <span className="text-slate-700">A cargo de <b>{etapa.responsable.nombre}</b></span>
+            {etapa.encargados.length ? (
+              <span className="text-slate-700">Equipo: <b>{etapa.encargados.map((e) => e.nombre).join(', ')}</b></span>
             ) : (
-              <span className="text-amber-700">Sin responsable asignado</span>
+              <span className="text-amber-700">Sin equipo asignado</span>
             )}
             {esAdmin && (
-              <button type="button" onClick={() => setCambiarResponsable(true)} className="font-semibold text-brand-700 hover:underline">
-                {etapa.responsable ? 'Cambiar' : 'Asignar'}
+              <button type="button" onClick={() => setCambiarEquipo(true)} className="font-semibold text-brand-700 hover:underline">
+                {etapa.encargados.length ? 'Cambiar' : 'Asignar equipo'}
               </button>
             )}
           </p>
@@ -291,7 +307,7 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
 
       <ObservarModal open={observar} onClose={() => setObservar(false)} onEnviar={(observacion) => accion.mutateAsync({ id: etapa.id, accion: 'observar', observacion })} />
       <SubirDocumentoModal open={subir} onClose={() => setSubir(false)} proyectoId={proyectoId} etapa={etapa} />
-      {cambiarResponsable && <CambiarResponsableModal etapa={etapa} proyectoId={proyectoId} abierto onClose={() => setCambiarResponsable(false)} />}
+      {cambiarEquipo && <CambiarEquipoModal etapa={etapa} proyectoId={proyectoId} onClose={() => setCambiarEquipo(false)} />}
       {dialog}
     </Card>
   );
@@ -301,7 +317,7 @@ function IniciarEtapaModal({ open, onClose, proyectoId, opciones }: { open: bool
   const iniciar = useIniciarEtapa(proyectoId);
   const [tipo, setTipo] = useState<TipoEtapa | ''>('');
   const [fechaFin, setFechaFin] = useState('');
-  const [responsable, setResponsable] = useState<number | ''>('');
+  const [equipo, setEquipo] = useState<number[]>([]);
   const elegido = tipo || opciones[0];
   return (
     <Modal
@@ -317,10 +333,10 @@ function IniciarEtapaModal({ open, onClose, proyectoId, opciones }: { open: bool
             loading={iniciar.isPending}
             disabled={!elegido}
             onClick={async () => {
-              await iniciar.mutateAsync({ tipo: elegido, ...(fechaFin && { fechaFin }), ...(responsable !== '' && { responsableId: responsable }) });
+              await iniciar.mutateAsync({ tipo: elegido, ...(fechaFin && { fechaFin }), ...(equipo.length && { encargadosIds: equipo }) });
               setTipo('');
               setFechaFin('');
-              setResponsable('');
+              setEquipo([]);
               onClose();
             }}
           >
@@ -337,7 +353,7 @@ function IniciarEtapaModal({ open, onClose, proyectoId, opciones }: { open: bool
             </option>
           ))}
         </Select>
-        {open && <SelectResponsable proyectoId={proyectoId} value={responsable} onChange={setResponsable} />}
+        {open && <SelectorEquipo proyectoId={proyectoId} value={equipo} onChange={setEquipo} />}
         <Input label="Fecha prevista de término" type="date" value={fechaFin} onChange={(e) => setFechaFin(e.target.value)} hint="Opcional" />
       </div>
     </Modal>

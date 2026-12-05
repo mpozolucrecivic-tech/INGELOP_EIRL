@@ -15,20 +15,38 @@ const NOMBRE: Record<TipoEtapa, string> = {
   LIQUIDACION: 'liquidación',
 };
 
-const incluir = { observadoPor: { select: { id: true, nombre: true } }, responsable: { select: { id: true, nombre: true } } } as const;
+const incluir = {
+  observadoPor: { select: { id: true, nombre: true } },
+  encargados: { select: { usuario: { select: { id: true, nombre: true } } } },
+} as const;
 
-/** Solo puede estar a cargo alguien activo con acceso al proyecto (o de la jefatura) */
-async function validarResponsable(proyectoId: number, usuarioId: number | null | undefined) {
-  if (!usuarioId) return;
-  const u = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { activo: true, rol: true, proyectosAsignados: { where: { proyectoId }, select: { proyectoId: true } } } });
-  if (!u?.activo) throw AppError.badRequest('Esa persona no existe o está desactivada');
-  if (u.rol !== 'ADMIN' && !u.proyectosAsignados.length) throw AppError.badRequest('Esa persona no tiene acceso a este proyecto. Dale acceso en Ajustes.');
+/** La etapa con su equipo como lista simple [{ id, nombre }] */
+export function plana<T extends { encargados: { usuario: { id: number; nombre: string } }[] }>(e: T) {
+  return { ...e, encargados: e.encargados.map((x) => x.usuario).sort((a, b) => a.nombre.localeCompare(b.nombre)) };
+}
+
+/**
+ * Define el equipo de la etapa. Quien no tenga acceso al proyecto lo recibe en ese momento.
+ * Devuelve quiénes entraron nuevos al equipo y a quiénes se les dio acceso al proyecto.
+ */
+async function ponerEquipo(etapaId: number, proyectoId: number, ids: number[]) {
+  const unicos = [...new Set(ids)];
+  const usuarios = await prisma.usuario.findMany({ where: { id: { in: unicos } }, select: { id: true, activo: true, rol: true, proyectosAsignados: { where: { proyectoId }, select: { proyectoId: true } } } });
+  if (usuarios.length !== unicos.length || usuarios.some((u) => !u.activo)) throw AppError.badRequest('Una de las personas elegidas no existe o está desactivada');
+  const sinAcceso = usuarios.filter((u) => u.rol !== 'ADMIN' && !u.proyectosAsignados.length).map((u) => u.id);
+  const antes = (await prisma.etapaEncargado.findMany({ where: { etapaId }, select: { usuarioId: true } })).map((x) => x.usuarioId);
+  await prisma.$transaction([
+    prisma.usuarioProyecto.createMany({ data: sinAcceso.map((usuarioId) => ({ usuarioId, proyectoId })), skipDuplicates: true }),
+    prisma.etapaEncargado.deleteMany({ where: { etapaId, usuarioId: { notIn: unicos } } }),
+    prisma.etapaEncargado.createMany({ data: unicos.map((usuarioId) => ({ etapaId, usuarioId })), skipDuplicates: true }),
+  ]);
+  return { nuevos: unicos.filter((id) => !antes.includes(id)), conAccesoNuevo: sinAcceso };
 }
 
 /** Etapas del proyecto en su orden. El estado lo ven todos los asignados al proyecto. */
 export async function listar(proyectoId: number) {
   const etapas = await prisma.etapa.findMany({ where: { proyectoId }, include: incluir });
-  return etapas.sort((a, b) => posicion(a.tipo) - posicion(b.tipo));
+  return etapas.sort((a, b) => posicion(a.tipo) - posicion(b.tipo)).map(plana);
 }
 
 async function buscar(id: number) {
@@ -62,11 +80,11 @@ export async function iniciar(proyectoId: number, data: IniciarEtapaInput) {
   if (data.fechaInicio && data.fechaFin && data.fechaFin < data.fechaInicio) {
     throw AppError.badRequest('La fecha de fin debe ser posterior a la de inicio');
   }
-  await validarResponsable(proyectoId, data.responsableId);
-  return prisma.etapa.create({
-    data: { proyectoId, tipo: data.tipo, ...(data.fechaInicio && { fechaInicio: data.fechaInicio }), fechaFin: data.fechaFin ?? null, responsableId: data.responsableId ?? null },
-    include: incluir,
+  const creada = await prisma.etapa.create({
+    data: { proyectoId, tipo: data.tipo, ...(data.fechaInicio && { fechaInicio: data.fechaInicio }), fechaFin: data.fechaFin ?? null },
   });
+  const cambios = data.encargadosIds?.length ? await ponerEquipo(creada.id, proyectoId, data.encargadosIds) : { nuevos: [], conAccesoNuevo: [] };
+  return { etapa: plana(await prisma.etapa.findUniqueOrThrow({ where: { id: creada.id }, include: incluir })), ...cambios };
 }
 
 export async function editarFechas(id: number, data: EditarEtapaInput) {
@@ -74,12 +92,9 @@ export async function editarFechas(id: number, data: EditarEtapaInput) {
   const inicio = data.fechaInicio ?? etapa.fechaInicio;
   const fin = data.fechaFin === undefined ? etapa.fechaFin : data.fechaFin;
   if (fin && fin < inicio) throw AppError.badRequest('La fecha de fin debe ser posterior a la de inicio');
-  if (data.responsableId !== undefined) await validarResponsable(etapa.proyectoId, data.responsableId);
-  return prisma.etapa.update({
-    where: { id },
-    data: { fechaInicio: inicio, fechaFin: fin, ...(data.responsableId !== undefined && { responsableId: data.responsableId }) },
-    include: incluir,
-  });
+  await prisma.etapa.update({ where: { id }, data: { fechaInicio: inicio, fechaFin: fin } });
+  const cambios = data.encargadosIds !== undefined ? await ponerEquipo(id, etapa.proyectoId, data.encargadosIds) : { nuevos: [], conAccesoNuevo: [] };
+  return { etapa: plana(await prisma.etapa.findUniqueOrThrow({ where: { id }, include: incluir })), ...cambios };
 }
 
 /** El responsable (cualquier asignado al proyecto) envía la etapa a revisión de la jefatura */

@@ -155,7 +155,7 @@ model Usuario {
   entregables          Entregable[]             @relation("EntregableResponsable")
   documentos           Documento[]
   etapasObservadas     Etapa[]                  @relation("EtapaObservadaPor")
-  etapasResponsable    Etapa[]                  @relation("EtapaResponsable")
+  etapasEncargado      EtapaEncargado[]
   importacionesGasto   ImportacionGasto[]
   recuperaciones       RecuperacionContrasena[]
   notificaciones       Notificacion[]
@@ -763,15 +763,24 @@ model Etapa {
   observadoEn          DateTime?
   observadoPorId       Int?
   observadoPor         Usuario?             @relation("EtapaObservadaPor", fields: [observadoPorId], references: [id], onDelete: SetNull)
-  // Quién está a cargo de la etapa (una persona con acceso al proyecto)
-  responsableId        Int?
-  responsable          Usuario?             @relation("EtapaResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  // Equipo de la etapa: arquitectos, ingenieros o jefatura que trabajan en ella
+  encargados           EtapaEncargado[]
   creadoEn             DateTime             @default(now())
   actualizadoEn        DateTime             @updatedAt
   observacionesEntidad ObservacionEntidad[]
   documentos           Documento[]
 
   @@unique([proyectoId, tipo])
+}
+
+model EtapaEncargado {
+  etapaId   Int
+  etapa     Etapa   @relation(fields: [etapaId], references: [id], onDelete: Cascade)
+  usuarioId Int
+  usuario   Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@id([etapaId, usuarioId])
+  @@index([usuarioId])
 }
 
 model Documento {

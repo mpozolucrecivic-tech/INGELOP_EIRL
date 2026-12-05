@@ -496,8 +496,8 @@ export interface Etapa {
   observacion: string | null;
   observadoEn: string | null;
   observadoPor: { id: number; nombre: string } | null;
-  /** Quién está a cargo de la etapa */
-  responsable: { id: number; nombre: string } | null;
+  /** Equipo de la etapa: quienes trabajan en ella */
+  encargados: { id: number; nombre: string }[];
 }
 
 export interface Documento {

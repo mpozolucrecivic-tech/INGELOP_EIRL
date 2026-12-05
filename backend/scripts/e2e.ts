@@ -592,14 +592,18 @@ async function main() {
   expectStatus('iniciar primera etapa (cualquiera)', et1, 201);
   const E1 = et1.body.id as number;
   check('nace en elaboración', et1.body.estado === 'EN_ELABORACION');
-  // Quién está a cargo de la etapa: solo alguien con acceso al proyecto (o la jefatura)
-  check('etapa sin responsable al iniciarla sin elegir', et1.body.responsable === null, et1.body);
-  const ajeno = await call('POST', '/usuarios', { token: A, json: { nombre: 'Sin acceso E2E', email: `ajeno.${sufijo}@gmail.com`, password: 'Clave12345' } });
-  expectStatus('responsable sin acceso al proyecto', await call('PATCH', `/etapas/${E1}`, { token: A, json: { responsableId: ajeno.body.id } }), 400);
-  const asignada = await call('PATCH', `/etapas/${E1}`, { token: A, json: { responsableId: usuarioId } });
-  check('asignar responsable con acceso', asignada.status === 200 && asignada.body.responsable?.id === usuarioId, asignada.body);
-  expectStatus('USUARIO no cambia el responsable', await call('PATCH', `/etapas/${E1}`, { token: U, json: { responsableId: null } }), 403);
-  await call('DELETE', `/usuarios/${ajeno.body.id}`, { token: A });
+  // Equipo de la etapa: varias personas; quien no tenía acceso al proyecto lo recibe
+  check('etapa sin equipo al iniciarla sin elegir', Array.isArray(et1.body.encargados) && et1.body.encargados.length === 0, et1.body);
+  const otro = await call('POST', '/usuarios', { token: A, json: { nombre: 'Ingeniera E2E', email: `equipo.${sufijo}@gmail.com`, password: 'Clave12345' } });
+  const conEquipo = await call('PATCH', `/etapas/${E1}`, { token: A, json: { encargadosIds: [usuarioId, otro.body.id] } });
+  check('equipo de dos personas', conEquipo.status === 200 && conEquipo.body.encargados.length === 2, conEquipo.body);
+  const accesosEquipo = await call('GET', `/proyectos/${P}/usuarios`, { token: A });
+  check('quien no tenía acceso al proyecto lo recibe', accesosEquipo.status === 200 && accesosEquipo.body.some((u: any) => (u.usuarioId ?? u.id ?? u.usuario?.id) === otro.body.id), accesosEquipo.body);
+  expectStatus('persona inexistente en el equipo', await call('PATCH', `/etapas/${E1}`, { token: A, json: { encargadosIds: [99999999] } }), 400);
+  expectStatus('USUARIO no cambia el equipo', await call('PATCH', `/etapas/${E1}`, { token: U, json: { encargadosIds: [] } }), 403);
+  const uno = await call('PATCH', `/etapas/${E1}`, { token: A, json: { encargadosIds: [usuarioId] } });
+  check('quitar a alguien del equipo', uno.status === 200 && uno.body.encargados.length === 1 && uno.body.encargados[0].id === usuarioId, uno.body);
+  await call('DELETE', `/usuarios/${otro.body.id}`, { token: A });
   expectStatus('no se repite la misma etapa', await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'EXPEDIENTE_TECNICO' } }), 409);
   expectStatus('no se vuelve a una etapa anterior', await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'PREINVERSION' } }), 409);
   const sinAprobar = await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'SUPERVISION' } });

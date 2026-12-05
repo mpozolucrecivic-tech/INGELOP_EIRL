@@ -68,8 +68,8 @@ export default function ResumenTab({ proyectoId }: { proyectoId: number }) {
   const etapa = [...etapas].reverse().find((e) => e.estado !== 'APROBADO');
   if (etapa) {
     const nombre = TIPO_ETAPA[etapa.tipo];
-    const cargo = etapa.responsable ? `A cargo de ${etapa.responsable.nombre}` : 'Sin responsable asignado';
-    if (!etapa.responsable && esAdmin) pendientes.push({ texto: `Asignar quién está a cargo de ${nombre.toLowerCase()}`, detalle: 'La persona recibirá un aviso.', to: `${base}/expediente/etapas`, icono: <Layers className="size-5" />, tono: 'ambar' });
+    const cargo = etapa.encargados.length ? `Equipo: ${etapa.encargados.map((e) => e.nombre).join(', ')}` : 'Sin equipo asignado';
+    if (!etapa.encargados.length && esAdmin) pendientes.push({ texto: `Asignar el equipo de ${nombre.toLowerCase()}`, detalle: 'Quienes trabajarán en esta etapa. Cada uno recibirá un aviso.', to: `${base}/expediente/etapas`, icono: <Layers className="size-5" />, tono: 'ambar' });
     else if (etapa.estado === 'EN_REVISION') pendientes.push({ texto: esAdmin ? `Revisar la etapa de ${nombre.toLowerCase()}` : `${nombre}: espera la revisión de la jefatura`, detalle: cargo, to: `${base}/expediente/etapas`, icono: <Layers className="size-5" />, tono: 'azul' });
     else pendientes.push({ texto: etapa.estado === 'OBSERVADO' ? `Corregir la etapa de ${nombre.toLowerCase()} (observada)` : `${nombre} en elaboración`, detalle: cargo, to: `${base}/expediente/etapas`, icono: <Layers className="size-5" />, tono: etapa.estado === 'OBSERVADO' ? 'ambar' : 'azul' });
   }
