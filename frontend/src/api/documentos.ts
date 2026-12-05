@@ -15,7 +15,7 @@ const invalidarEtapas = (proyectoId: number) => [['etapas', proyectoId], ['docum
 
 export const useIniciarEtapa = (proyectoId: number) =>
   useApiMutation({
-    fn: async (data: { tipo: TipoEtapa; fechaInicio?: string; fechaFin?: string }) =>
+    fn: async (data: { tipo: TipoEtapa; fechaInicio?: string; fechaFin?: string; responsableId?: number | null }) =>
       (await api.post<Etapa>(`/proyectos/${proyectoId}/etapas`, data)).data,
     invalidate: invalidarEtapas(proyectoId),
     exito: 'Etapa iniciada',
@@ -23,9 +23,9 @@ export const useIniciarEtapa = (proyectoId: number) =>
 
 export const useEditarEtapa = (proyectoId: number) =>
   useApiMutation({
-    fn: async ({ id, ...data }: { id: number; fechaInicio?: string; fechaFin?: string | null }) => (await api.patch<Etapa>(`/etapas/${id}`, data)).data,
+    fn: async ({ id, ...data }: { id: number; fechaInicio?: string; fechaFin?: string | null; responsableId?: number | null }) => (await api.patch<Etapa>(`/etapas/${id}`, data)).data,
     invalidate: invalidarEtapas(proyectoId),
-    exito: 'Fechas actualizadas',
+    exito: (e) => (e.responsable ? `Etapa a cargo de ${e.responsable.nombre}` : 'Etapa actualizada'),
   });
 
 export const useAccionEtapa = (proyectoId: number) =>

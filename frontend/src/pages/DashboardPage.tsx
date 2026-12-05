@@ -7,7 +7,7 @@ import { GastoCategoriaChart, GastoMensualApiladoChart } from '@/components/Char
 import { EstadoProyectoBadge } from '@/components/Common';
 import { Badge, Card, CardHeader, ErrorState, PageHeader, ProgressBar, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
-import { CATEGORIA_GASTO_EMPRESA, ESPECIALIDAD, formatFecha, formatNumero, formatPorcentaje, formatSoles, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
+import { CATEGORIA_GASTO_EMPRESA, ESPECIALIDAD, formatFecha, formatPorcentaje, formatSoles, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
 import type { DashboardGeneral } from '@/types/api';
 
 /** Guía para empezar: se muestra mientras falte alguno de los pasos básicos */
@@ -19,7 +19,6 @@ function PrimerosPasos({ data }: { data: DashboardGeneral }) {
   const pasos = [
     { hecho: data.clientesActivos > 0, texto: 'Registrar un cliente', detalle: 'La municipalidad, entidad o empresa que contrata el servicio.', to: '/clientes' },
     { hecho: data.proyectos.total > 0, texto: 'Crear un proyecto', detalle: 'Con su cliente, ubicación, plazo y monto del contrato.', to: '/proyectos' },
-    { hecho: data.profesionalesActivos > 0, texto: 'Registrar al personal', detalle: 'Arquitectos, ingenieros y dibujantes con su costo por hora.', to: '/trabajadores' },
     { hecho: tecnicos.length > 0, texto: 'Dar acceso a un arquitecto o ingeniero', detalle: 'Para que entre a la intranet y suba planos de sus proyectos.', to: '/usuarios' },
     {
       hecho: data.resumenProyectos.some((p) => p.planos.total > 0),
@@ -106,10 +105,11 @@ export default function DashboardPage() {
           hint={data.planosPorRevisar.length ? 'Esperan tu aprobación u observación' : 'No hay planos pendientes de revisión'}
         />
         <StatCard
-          label="Horas trabajadas este mes"
-          value={formatNumero(data.horasMes)}
+          label="Entregables vencidos"
+          value={data.entregablesVencidos.length}
+          tone={data.entregablesVencidos.length ? 'danger' : 'success'}
           icon={<Clock className="size-5" />}
-          hint={`${data.profesionalesActivos} profesionales activos`}
+          hint={data.entregablesVencidos.length ? 'Pasó su fecha límite y no están aprobados' : 'Ningún entregable atrasado'}
         />
       </div>
 

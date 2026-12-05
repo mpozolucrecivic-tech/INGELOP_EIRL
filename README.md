@@ -4,7 +4,7 @@ Sistema web de **INGELOP Consultores y Ejecutores E.I.R.L.** (RUC 20610231676, C
 
 | Parte | Estado | Descripción |
 |---|---|---|
-| **Intranet – backend** (`backend/`) | ✅ | API REST: clientes, proyectos, planos con revisiones, presupuestos por partidas, entregables del expediente, equipo técnico y horas, tablero de tareas, gastos, documentos y dashboards. |
+| **Intranet – backend** (`backend/`) | ✅ | API REST: clientes, proyectos, planos con revisiones, presupuestos por partidas, entregables del expediente, tablero de tareas, gastos, documentos y dashboards. |
 | **Intranet – frontend** (`frontend/`) | ✅ | Aplicación web que consume la API. |
 | **Web informativa** (`web/`) | ✅ | Sitio público en **PHP**: inicio, nosotros, servicios, proyectos y contacto (formulario + WhatsApp). Ver [`web/README.md`](web/README.md). |
 
@@ -45,7 +45,7 @@ INGELOP_EIRL/
 │   │   ├── components/            # ui/ (Button, Field, Modal…), layout/, gráficos
 │   │   ├── context/AuthContext    # sesión: login, /auth/me, logout
 │   │   ├── lib/format.ts          # soles, fechas, etiquetas en español
-│   │   ├── pages/                 # Login, Resumen general, Proyectos, Clientes, Personal y tarifas, Accesos, Servicios, Mensajes, Ayuda
+│   │   ├── pages/                 # Login, Resumen general, Proyectos, Clientes, Accesos, Servicios, Mensajes, Ayuda
 │   │   │   └── proyecto/          # pestañas del proyecto (ver tabla más abajo)
 │   │   └── types/api.ts           # tipos de las respuestas de la API
 │   └── vite.config.ts             # proxy /api -> http://localhost:4000
@@ -102,7 +102,7 @@ Para verificar la API, con el servidor corriendo, en otra terminal: `npm run tes
 | USUARIO | `residente@ingelop.com` | valor de `SEED_USUARIO_PASSWORD` en `.env` | "Expediente técnico: Mejoramiento de la I.E. N° 10125" |
 | USUARIO | `supervisor@ingelop.com` | valor de `SEED_USUARIO_PASSWORD` en `.env` | "Diseño de vivienda multifamiliar de 5 pisos" |
 
-El seed conserva los usuarios y **recrea** los datos de demo (clientes, proyectos, planos con PDFs de ejemplo, presupuestos, entregables, equipo y horas) en cada ejecución. Todos los datos de clientes son ficticios.
+El seed conserva los usuarios y **recrea** los datos de demo (clientes, proyectos, planos con PDFs de ejemplo, presupuestos, entregables) en cada ejecución. Todos los datos de clientes son ficticios.
 
 ### Scripts
 
@@ -254,7 +254,7 @@ Nadie recibe aviso de su propia acción. Los avisos se crean en segundo plano: s
 
 ## Roles
 
-- **ADMIN** (gerencia/coordinación): acceso total. Es quien **aprueba u observa** planos y presupuestos, gestiona entregables, clientes, equipo, horas y gastos.
+- **ADMIN** (gerencia/coordinación): acceso total. Es quien **aprueba u observa** planos y presupuestos, gestiona entregables, clientes y gastos.
 - **USUARIO** (arquitectos, ingenieros): ve solo los proyectos donde tiene acceso (**Ajustes → Usuarios con acceso**). En esos proyectos puede:
   - registrar planos y **subir revisiones** (cada revisión nueva queda "En revisión");
   - crear y editar **presupuestos** y enviarlos a revisión. No puede aprobarlos, y un presupuesto aprobado no se edita: se crea una nueva versión;
@@ -286,7 +286,6 @@ En pantalla los roles se llaman **Jefatura** (`ADMIN`) y **Arquitecto o ingenier
 | **Clientes** | Municipalidades, gobiernos regionales, empresas privadas y personas (RUC/DNI, contacto) | — |
 | **Cobranzas** | Cobros pendientes de todos los proyectos (facturados sin cobrar, programados), lo cobrado en el año (neto y detracciones) y cartas fianza vigentes por vencimiento | — |
 | **Gastos de la empresa** | Gastos que no son de una obra (alquiler, servicios, sueldos, licencias, impuestos, útiles); **importar desde Excel** con columna *Obra* opcional | — |
-| **Personal y tarifas** | Profesionales con su costo por hora (no necesitan cuenta) | — |
 | **Accesos a la intranet** | Cuentas para iniciar sesión, con el último acceso (fecha e IP) | — |
 | **Auditoría** | Alertas de seguridad, registro de actividad con filtros, detalle y exportación CSV | — |
 | **Datos de la empresa** | Teléfono, WhatsApp, correo, dirección, horario y redes, cada uno con *Publicar en la web* | — |
@@ -295,14 +294,13 @@ En pantalla los roles se llaman **Jefatura** (`ADMIN`) y **Arquitecto o ingenier
 | **Mensajes** | Mensajes del formulario de la web (contador de no leídos en el menú): por atender, respondidos y archivados, con nota interna; aviso por correo si hay SMTP | — |
 | **Ayuda** | Guías paso a paso | Solo las guías que le aplican |
 | **Mi cuenta** (clic en el nombre, abajo en el menú) | Sus datos y cambiar su contraseña | Igual |
-| Proyecto → **Resumen** | Planos aprobados, entregables aprobados, plazo, horas, presupuestos, dinero del proyecto | Igual, sin dinero |
+| Proyecto → **Resumen** | Días para terminar, planos y entregables aprobados, margen, **¿Qué falta?** (pendientes con acceso directo) y lo último subido | Igual, sin margen |
 | Proyecto → **Etapas y documentos** | Iniciar etapas, aprobar u observar con comentario; ver y eliminar todos los documentos | Ver el estado de cada etapa, enviar o reenviar a revisión, subir documentos y ver **solo los suyos** |
 | Proyecto → **Planos** | Por especialidad; aprobar/observar, historial de revisiones | Registrar, subir revisiones, descargar |
 | Proyecto → **Presupuestos** | Editor de partidas, versiones, aprobar/observar, Excel, PDF | Editar y enviar a revisión |
 | Proyecto → **Entregables** | Checklist del expediente, plantilla, fechas límite | Solo lectura |
 | Proyecto → **Planificación** → Cronograma | Plazo, etapas, periodos de trabajo y entregables en una línea de tiempo | Igual |
 | Proyecto → **Tareas** | Tareas por periodo de trabajo (en la API: *sprints*), arrastrando tarjetas | Solo lectura |
-| Proyecto → **Equipo y horas** | Asignar profesionales, registrar horas por tarea, horas trabajadas y costo | — |
 | Proyecto → **Cobros y garantías** | Pagos pactados con el cliente (programado → facturado → cobrado) con detracción, penalidad y neto recibido frente al contrato; cartas fianza con renovación | — |
 | Proyecto → **Contrato** → Observaciones de la entidad | Registrar con documento, plazo y responsable; levantar con la carta de respuesta | Ver; marcar «en proceso» y redactar la respuesta |
 | Proyecto → **Contrato** → Correspondencia | Cartas y oficios enviados/recibidos con su archivo, número sugerido y a qué responden | Ver y descargar |
@@ -363,13 +361,6 @@ Todo exige `Authorization: Bearer <token>`, salvo `POST /auth/login`, la recuper
 | POST | `/proyectos/:id/entregables` | A | Crear |
 | POST | `/proyectos/:id/entregables/plantilla` | A | Agrega los 14 entregables estándar que falten |
 | PATCH / DELETE | `/entregables/:id` | A | Editar/estado (al aprobar registra la fecha de entrega) / eliminar |
-| **Equipo técnico y horas** ||||
-| GET / POST / PUT | `/trabajadores[/:id]` | A | Profesionales (DNI, cargo, costo/hora) |
-| GET / POST | `/proyectos/:id/asignaciones` | A | Equipo del proyecto |
-| PATCH | `/asignaciones/:id` | A | Retirar (`fechaFin`) |
-| GET / POST | `/proyectos/:id/registros-horas` | A | Registro de horas por tarea (asignación vigente; máx. 24 h/día sumando proyectos) |
-| DELETE | `/registros-horas/:id` | A | Eliminar registro |
-| GET | `/proyectos/:id/horas?desde=&hasta=` | A/U | Horas-hombre y costo por profesional |
 | **Tablero** ||||
 | GET / POST | `/proyectos/:id/sprints` | A/U · A | Sprints |
 | PUT / DELETE | `/sprints/:id` | A | |
@@ -463,7 +454,7 @@ Todo exige `Authorization: Bearer <token>`, salvo `POST /auth/login`, la recuper
 
 ### Convenciones
 
-- **JSON:** montos, metrados y horas se envían como **number**. Las fechas van en ISO 8601; para enviarlas basta `YYYY-MM-DD`.
+- **JSON:** montos y metrados se envían como **number**. Las fechas van en ISO 8601; para enviarlas basta `YYYY-MM-DD`.
 - **Errores:** `{ "message": "..." }`. Las validaciones agregan `errors: [{ campo, mensaje }]`.
 
 | Código | Cuándo |
@@ -472,7 +463,7 @@ Todo exige `Authorization: Bearer <token>`, salvo `POST /auth/login`, la recuper
 | 401 | Sin token, token inválido o expirado, credenciales incorrectas |
 | 403 | Rol sin permiso, o USUARIO sin acceso al proyecto |
 | 404 | Recurso o ruta inexistente |
-| 409 | Conflicto: duplicados (email, RUC, DNI, código de plano), presupuesto aprobado, horas > 24 en el día, cliente con proyectos… |
+| 409 | Conflicto: duplicados (email, RUC, DNI, código de plano), presupuesto aprobado, cliente con proyectos… |
 | 413 | Archivo demasiado grande |
 | 422 | Error de validación en body/params/query |
 | 429 | Demasiadas peticiones (formulario de contacto o intentos de login fallidos) o cuenta bloqueada temporalmente |
@@ -484,7 +475,7 @@ Todo exige `Authorization: Bearer <token>`, salvo `POST /auth/login`, la recuper
 3. **Un solo flujo de revisión** (`EstadoRevision`) para planos, presupuestos y entregables. Así la interfaz y los permisos son consistentes.
 4. **Revisiones de planos inmutables:** cada archivo es una versión nueva (`PlanoVersion`) y nunca se sobrescribe. Queda el historial completo de quién subió qué y cuándo.
 5. **Presupuestos versionados:** uno aprobado no se modifica. Para cambiarlo se duplica como nueva versión, que conserva las partidas.
-6. **Costo de horas-hombre:** se calcula con el `costoHora` actual de cada profesional.
+6. **Sin personal:** la intranet no gestiona profesionales, horas, tarifas, sueldos ni honorarios: eso se lleva fuera del sistema (migraciones `20261124220000_quitar_honorarios_gastos`, `20261204230000_quitar_costo_hora_personal` y `20261205030000_quitar_personal`). Los arquitectos e ingenieros que usan la intranet se gestionan en **Accesos**.
 7. **Archivos protegidos:** planos y documentos solo se descargan con JWT y con acceso al proyecto; no hay carpeta pública. Para migrar a S3/Cloudinary hay que implementar `StorageProvider` (`src/config/storage.ts`).
 8. `verifyToken` valida la firma y consulta el usuario en cada petición: desactivar una cuenta o cambiarle el rol retira sus permisos inmediatamente. Las vistas previas usan tokens con un propósito distinto y no sirven para autenticarse en la intranet.
 

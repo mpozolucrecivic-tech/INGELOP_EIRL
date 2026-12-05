@@ -1,6 +1,6 @@
 /**
  * Seed inicial: usuario ADMIN + datos de prueba de una consultora de diseño
- * (clientes, expedientes técnicos, planos con revisiones, presupuestos, entregables y equipo técnico).
+ * (clientes, expedientes técnicos, planos con revisiones, presupuestos y entregables).
  * Es idempotente para los usuarios (upsert) y recrea los datos de demo en cada ejecución.
  * Ejecutar: npm run db:seed
  */
@@ -99,8 +99,6 @@ async function main() {
   // ---------- Limpieza de datos de demo (los usuarios se conservan) ----------
   await prisma.$transaction([
     prisma.evidencia.deleteMany(),
-    prisma.registroHoras.deleteMany(),
-    prisma.asignacion.deleteMany(),
     prisma.movimientoMaterial.deleteMany(),
     prisma.material.deleteMany(),
     prisma.gasto.deleteMany(),
@@ -114,7 +112,6 @@ async function main() {
     prisma.usuarioProyecto.deleteMany(),
     prisma.proyecto.deleteMany(),
     prisma.cliente.deleteMany(),
-    prisma.trabajador.deleteMany(),
   ]);
   fs.rmSync(path.join(UPLOAD_PATH, 'proyectos'), { recursive: true, force: true });
 
@@ -431,53 +428,6 @@ async function main() {
     ],
   });
 
-  // ---------- Equipo técnico y horas ----------
-  const equipo = await Promise.all(
-    [
-      { dni: '41234567', nombre: 'Arq. Lucía Paredes Salas', cargo: 'Arquitecta proyectista', costoHora: 45 },
-      { dni: '42345678', nombre: 'Ing. Miguel Huamán Rojas', cargo: 'Ingeniero estructural', costoHora: 55 },
-      { dni: '43456789', nombre: 'Ing. Rosa Vilca Condori', cargo: 'Ingeniera sanitaria', costoHora: 48 },
-      { dni: '44567890', nombre: 'Ing. Jorge Ramírez Tello', cargo: 'Ingeniero electricista', costoHora: 48 },
-      { dni: '45678901', nombre: 'Ing. Ana Castillo Ríos', cargo: 'Especialista en costos y presupuestos', costoHora: 50 },
-      { dni: '72345678', nombre: 'Kevin Ccori Mamani', cargo: 'Dibujante CAD / BIM', costoHora: 18 },
-    ].map((t) => prisma.trabajador.create({ data: t })),
-  );
-  const [lucia, miguel, rosa, jorge, ana, kevin] = equipo;
-  for (const t of equipo) {
-    await prisma.asignacion.create({ data: { trabajadorId: t.id, proyectoId: expediente.id, fechaInicio: d('2026-07-01') } });
-  }
-  for (const t of [lucia, miguel, kevin]) {
-    await prisma.asignacion.create({ data: { trabajadorId: t.id, proyectoId: vivienda.id, fechaInicio: d('2026-08-15') } });
-  }
-
-  const tareas: Record<number, string[]> = {
-    [lucia.id]: ['Levantamiento de observaciones de arquitectura', 'Detalles de escaleras y baños', 'Reunión con la municipalidad'],
-    [miguel.id]: ['Modelado estructural en ETABS', 'Diseño de cimentación', 'Revisión de planos de estructuras'],
-    [rosa.id]: ['Cálculo de dotación y red de agua fría', 'Diseño de desagüe y ventilación'],
-    [jorge.id]: ['Cálculo de máxima demanda', 'Diagrama unifilar'],
-    [ana.id]: ['Metrados de estructuras', 'Actualización de precios unitarios'],
-    [kevin.id]: ['Dibujo de plantas y cortes', 'Rotulado y ploteo de láminas', 'Modelado BIM'],
-  };
-  const dias = ['2026-09-14', '2026-09-15', '2026-09-16', '2026-09-17', '2026-09-18', '2026-09-21', '2026-09-22'];
-  const registros = [];
-  for (const [i, fecha] of dias.entries()) {
-    for (const [j, t] of equipo.entries()) {
-      if ((i + j) % 5 === 4) continue; // algunos días sin registro
-      const lista = tareas[t.id];
-      const enVivienda = [lucia.id, miguel.id, kevin.id].includes(t.id) && (i + j) % 3 === 0;
-      registros.push({
-        trabajadorId: t.id,
-        proyectoId: expediente.id,
-        fecha: d(fecha),
-        horas: enVivienda ? 5 : 8,
-        descripcion: lista[(i + j) % lista.length],
-      });
-      if (enVivienda) {
-        registros.push({ trabajadorId: t.id, proyectoId: vivienda.id, fecha: d(fecha), horas: 3, descripcion: 'Anteproyecto vivienda multifamiliar' });
-      }
-    }
-  }
-  await prisma.registroHoras.createMany({ data: registros });
 
   // ---------- Gastos propios del servicio ----------
   await prisma.gasto.createMany({

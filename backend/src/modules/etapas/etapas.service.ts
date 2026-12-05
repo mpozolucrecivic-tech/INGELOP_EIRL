@@ -15,7 +15,15 @@ const NOMBRE: Record<TipoEtapa, string> = {
   LIQUIDACION: 'liquidación',
 };
 
-const incluir = { observadoPor: { select: { id: true, nombre: true } } } as const;
+const incluir = { observadoPor: { select: { id: true, nombre: true } }, responsable: { select: { id: true, nombre: true } } } as const;
+
+/** Solo puede estar a cargo alguien activo con acceso al proyecto (o de la jefatura) */
+async function validarResponsable(proyectoId: number, usuarioId: number | null | undefined) {
+  if (!usuarioId) return;
+  const u = await prisma.usuario.findUnique({ where: { id: usuarioId }, select: { activo: true, rol: true, proyectosAsignados: { where: { proyectoId }, select: { proyectoId: true } } } });
+  if (!u?.activo) throw AppError.badRequest('Esa persona no existe o está desactivada');
+  if (u.rol !== 'ADMIN' && !u.proyectosAsignados.length) throw AppError.badRequest('Esa persona no tiene acceso a este proyecto. Dale acceso en Ajustes.');
+}
 
 /** Etapas del proyecto en su orden. El estado lo ven todos los asignados al proyecto. */
 export async function listar(proyectoId: number) {
@@ -54,8 +62,9 @@ export async function iniciar(proyectoId: number, data: IniciarEtapaInput) {
   if (data.fechaInicio && data.fechaFin && data.fechaFin < data.fechaInicio) {
     throw AppError.badRequest('La fecha de fin debe ser posterior a la de inicio');
   }
+  await validarResponsable(proyectoId, data.responsableId);
   return prisma.etapa.create({
-    data: { proyectoId, tipo: data.tipo, ...(data.fechaInicio && { fechaInicio: data.fechaInicio }), fechaFin: data.fechaFin ?? null },
+    data: { proyectoId, tipo: data.tipo, ...(data.fechaInicio && { fechaInicio: data.fechaInicio }), fechaFin: data.fechaFin ?? null, responsableId: data.responsableId ?? null },
     include: incluir,
   });
 }
@@ -65,7 +74,12 @@ export async function editarFechas(id: number, data: EditarEtapaInput) {
   const inicio = data.fechaInicio ?? etapa.fechaInicio;
   const fin = data.fechaFin === undefined ? etapa.fechaFin : data.fechaFin;
   if (fin && fin < inicio) throw AppError.badRequest('La fecha de fin debe ser posterior a la de inicio');
-  return prisma.etapa.update({ where: { id }, data: { fechaInicio: inicio, fechaFin: fin }, include: incluir });
+  if (data.responsableId !== undefined) await validarResponsable(etapa.proyectoId, data.responsableId);
+  return prisma.etapa.update({
+    where: { id },
+    data: { fechaInicio: inicio, fechaFin: fin, ...(data.responsableId !== undefined && { responsableId: data.responsableId }) },
+    include: incluir,
+  });
 }
 
 /** El responsable (cualquier asignado al proyecto) envía la etapa a revisión de la jefatura */

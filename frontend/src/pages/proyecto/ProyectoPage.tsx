@@ -1,16 +1,15 @@
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
-import { Archive, ArrowLeft, Briefcase, Calendar, MapPin, User } from 'lucide-react';
+import { Archive, ArrowLeft, Briefcase, Building2, Calendar, MapPin, User } from 'lucide-react';
 import { useProyecto } from '@/api/proyectos';
 import { EstadoProyectoBadge } from '@/components/Common';
-import { Badge, ErrorState, Spinner } from '@/components/ui/Display';
+import { ErrorState, Spinner } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 import { formatFecha, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
 import ResumenTab from './ResumenTab';
 import PlanosTab from './PlanosTab';
 import PresupuestosTab from './PresupuestosTab';
 import EntregablesTab from './EntregablesTab';
-import EquipoTab from './EquipoTab';
 import GastosTab from './GastosTab';
 import CobrosTab from './CobrosTab';
 import PlanificacionTab from './PlanificacionTab';
@@ -23,14 +22,14 @@ import AjustesTab from './AjustesTab';
 
 const primaryClass = (active: boolean) =>
   clsx(
-    '-mb-px whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition-colors',
+    'whitespace-nowrap border-b-2 px-3 py-3.5 text-sm font-semibold transition-colors',
     active ? 'border-brand-500 text-slate-950' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800',
   );
 
 const secondaryClass = ({ isActive }: { isActive: boolean }) =>
   clsx(
     'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900',
+    isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
   );
 
 export default function ProyectoPage() {
@@ -51,9 +50,8 @@ export default function ProyectoPage() {
     { to: base, label: 'Resumen', active: location.pathname === base || location.pathname === `${base}/` },
     { to: `${base}/expediente/etapas`, label: 'Expediente', active: enExpediente },
     { to: `${base}/contrato/observaciones`, label: 'Contrato', active: enContrato },
-    { to: `${base}/planificacion`, label: 'Planificación', active: location.pathname.startsWith(`${base}/planificacion`) },
-    ...(esAdmin ? [{ to: `${base}/recursos/equipo`, label: 'Recursos', active: enRecursos }] : []),
-    ...(esAdmin ? [{ to: `${base}/configuracion`, label: 'Configuración', active: location.pathname.startsWith(`${base}/configuracion`) }] : []),
+    ...(esAdmin ? [{ to: `${base}/recursos/gastos`, label: 'Dinero', active: enRecursos }] : []),
+    ...(esAdmin ? [{ to: `${base}/configuracion`, label: 'Ajustes', active: location.pathname.startsWith(`${base}/configuracion`) }] : []),
   ];
   const expediente = [
     { to: `${base}/expediente/etapas`, label: 'Etapas y documentos' },
@@ -61,6 +59,7 @@ export default function ProyectoPage() {
     { to: `${base}/expediente/entregables`, label: 'Entregables' },
     { to: `${base}/expediente/presupuestos`, label: 'Presupuestos' },
     { to: `${base}/expediente/fotos`, label: 'Fotos y visitas' },
+    { to: `${base}/expediente/cronograma`, label: 'Cronograma y tareas' },
   ];
   const contrato = [
     { to: `${base}/contrato/observaciones`, label: 'Observaciones de la entidad' },
@@ -68,7 +67,6 @@ export default function ProyectoPage() {
     { to: `${base}/contrato/plazo`, label: esAdmin ? 'Plazo y penalidades' : 'Plazo' },
   ];
   const recursos = [
-    { to: `${base}/recursos/equipo`, label: 'Equipo y horas' },
     { to: `${base}/recursos/gastos`, label: 'Gastos' },
     { to: `${base}/recursos/cobros`, label: 'Cobros y garantías' },
   ];
@@ -80,19 +78,29 @@ export default function ProyectoPage() {
         Todos los proyectos
       </Link>
 
-      <div className="mb-5 border-l-4 border-brand-500 pl-4">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">{proyecto.nombre}</h1>
-          <EstadoProyectoBadge estado={proyecto.estado} />
-          <Badge color="violet">{TIPO_SERVICIO[proyecto.tipoServicio]}</Badge>
-          <Badge color="blue">{RUBRO_OBRA[proyecto.rubro]}</Badge>
+      <div className="relative mb-5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
+        <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-brand-100/60 blur-3xl" aria-hidden="true" />
+        <div className="relative flex flex-wrap items-start gap-4 px-6 pb-4 pt-6">
+          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm"><Building2 className="size-7" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <EstadoProyectoBadge estado={proyecto.estado} />
+              <span className="text-xs font-medium text-slate-500">{TIPO_SERVICIO[proyecto.tipoServicio]} · {RUBRO_OBRA[proyecto.rubro]}</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950">{proyecto.nombre}</h1>
+            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500">
+              <span className="flex items-center gap-1.5"><Briefcase className="size-4" />{proyecto.cliente.nombre}</span>
+              <span className="flex items-center gap-1.5"><MapPin className="size-4" />{proyecto.ubicacion}</span>
+              <span className="flex items-center gap-1.5"><Calendar className="size-4" />{formatFecha(proyecto.fechaInicio)} al {formatFecha(proyecto.fechaFin)}</span>
+              <span className="flex items-center gap-1.5"><User className="size-4" />{proyecto.responsable.nombre}</span>
+            </div>
+          </div>
         </div>
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600">
-          <span className="flex items-center gap-1.5"><Briefcase className="size-4 text-slate-400" />{proyecto.cliente.nombre}</span>
-          <span className="flex items-center gap-1.5"><MapPin className="size-4 text-slate-400" />{proyecto.ubicacion}</span>
-          <span className="flex items-center gap-1.5"><Calendar className="size-4 text-slate-400" />{formatFecha(proyecto.fechaInicio)} – {formatFecha(proyecto.fechaFin)}</span>
-          <span className="flex items-center gap-1.5"><User className="size-4 text-slate-400" />{proyecto.responsable.nombre}</span>
-        </div>
+        <nav className="relative flex gap-1 overflow-x-auto overflow-y-hidden border-t border-slate-100 px-4 [scrollbar-width:none]" aria-label="Áreas del proyecto">
+          {primary.map((item) => (
+            <Link key={item.to} to={item.to} className={primaryClass(item.active)}>{item.label}</Link>
+          ))}
+        </nav>
       </div>
 
       {proyecto.archivadoEn && (
@@ -109,27 +117,20 @@ export default function ProyectoPage() {
         </div>
       )}
 
-      <nav className="-mx-4 overflow-x-auto border-b border-slate-200 bg-white px-4 sm:mx-0 sm:rounded-t-lg sm:border-x sm:border-t sm:px-3" aria-label="Áreas del proyecto">
-        <div className="flex gap-1">
-          {primary.map((item) => (
-            <Link key={item.to} to={item.to} className={primaryClass(item.active)}>{item.label}</Link>
-          ))}
-        </div>
-      </nav>
 
       {(enExpediente || enRecursos || enContrato) && (
         <nav
-          className="-mx-4 mb-6 overflow-x-auto border-b border-slate-200 bg-slate-50 px-4 py-2 sm:mx-0 sm:px-3"
-          aria-label={enExpediente ? 'Secciones del expediente' : enContrato ? 'Secciones del contrato' : 'Secciones de recursos'}
+          className="mb-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+          aria-label={enExpediente ? 'Secciones del expediente' : enContrato ? 'Secciones del contrato' : 'Secciones de dinero'}
         >
-          <div className="flex gap-1">
+          <div className="inline-flex gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70">
             {(enExpediente ? expediente : enContrato ? contrato : recursos).map((item) => (
               <NavLink key={item.to} to={item.to} className={secondaryClass}>{item.label}</NavLink>
             ))}
           </div>
         </nav>
       )}
-      {!enExpediente && !enRecursos && !enContrato && <div className="mb-6" />}
+      {!enExpediente && !enRecursos && !enContrato && <div className="mb-1" />}
 
       <Routes>
         <Route index element={<ResumenTab proyectoId={id} />} />
@@ -139,15 +140,15 @@ export default function ProyectoPage() {
         <Route path="expediente/entregables" element={<EntregablesTab proyectoId={id} />} />
         <Route path="expediente/presupuestos" element={<PresupuestosTab proyectoId={id} />} />
         <Route path="expediente/fotos" element={<EvidenciasTab proyectoId={id} />} />
-        <Route path="planificacion" element={<PlanificacionTab proyectoId={id} />} />
+        <Route path="expediente/cronograma" element={<PlanificacionTab proyectoId={id} />} />
+        <Route path="planificacion" element={<Navigate to={`${base}/expediente/cronograma`} replace />} />
         <Route path="contrato" element={<Navigate to={`${base}/contrato/observaciones`} replace />} />
         <Route path="contrato/observaciones" element={<ObservacionesTab proyectoId={id} />} />
         <Route path="contrato/correspondencia" element={<CorrespondenciaTab proyectoId={id} />} />
         <Route path="contrato/plazo" element={<PlazoTab proyectoId={id} />} />
         {esAdmin && (
           <>
-            <Route path="recursos" element={<Navigate to={`${base}/recursos/equipo`} replace />} />
-            <Route path="recursos/equipo" element={<EquipoTab proyectoId={id} />} />
+            <Route path="recursos" element={<Navigate to={`${base}/recursos/gastos`} replace />} />
             <Route path="recursos/gastos" element={<GastosTab proyectoId={id} />} />
             <Route path="recursos/cobros" element={<CobrosTab proyectoId={id} />} />
             <Route path="configuracion" element={<AjustesTab proyecto={proyecto} />} />
@@ -160,8 +161,7 @@ export default function ProyectoPage() {
         <Route path="presupuestos" element={<Navigate to={`${base}/expediente/presupuestos`} replace />} />
         <Route path="fotos" element={<Navigate to={`${base}/expediente/fotos`} replace />} />
         <Route path="documentos" element={<Navigate to={`${base}/expediente/fotos`} replace />} />
-        <Route path="tablero" element={<Navigate to={`${base}/planificacion`} replace />} />
-        {esAdmin && <Route path="equipo" element={<Navigate to={`${base}/recursos/equipo`} replace />} />}
+        <Route path="tablero" element={<Navigate to={`${base}/expediente/cronograma`} replace />} />
         {esAdmin && <Route path="gastos" element={<Navigate to={`${base}/recursos/gastos`} replace />} />}
         {esAdmin && <Route path="ajustes" element={<Navigate to={`${base}/configuracion`} replace />} />}
         <Route path="*" element={<Navigate to={base} replace />} />

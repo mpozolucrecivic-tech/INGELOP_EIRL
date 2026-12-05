@@ -143,49 +143,6 @@ export interface Movimiento {
   usuario: UsuarioRef;
 }
 
-export interface Trabajador {
-  id: number;
-  dni: string;
-  nombre: string;
-  cargo: string;
-  costoHora: number;
-  activo: boolean;
-  asignaciones?: { id: number; fechaInicio: string; fechaFin: string | null; proyecto: { id: number; nombre: string } }[];
-}
-
-export interface Asignacion {
-  id: number;
-  trabajadorId: number;
-  proyectoId: number;
-  fechaInicio: string;
-  fechaFin: string | null;
-  trabajador: Pick<Trabajador, 'id' | 'dni' | 'nombre' | 'cargo' | 'costoHora' | 'activo'>;
-}
-
-export interface RegistroHoras {
-  id: number;
-  trabajadorId: number;
-  proyectoId: number;
-  fecha: string;
-  horas: number;
-  descripcion: string | null;
-  trabajador: Pick<Trabajador, 'id' | 'nombre' | 'cargo'>;
-}
-
-export interface ResumenHoras {
-  totalHoras: number;
-  costoTotal: number;
-  trabajadores: {
-    trabajadorId: number;
-    nombre: string;
-    cargo: string;
-    costoHora: number;
-    diasTrabajados: number;
-    horas: number;
-    costo: number;
-  }[];
-}
-
 export interface Gasto {
   id: number;
   /** null = gasto de la empresa */
@@ -363,7 +320,6 @@ export interface DashboardProyecto {
   };
   presupuestos: { id: number; nombre: string; version: number; estado: EstadoRevision; total: number }[];
   finanzas: ResumenGastos;
-  equipo: { profesionalesAsignados: number; totalHoras: number; costoHoras: number };
   evidencias: {
     total: number;
     porTipo: Record<TipoEvidencia, number>;
@@ -398,9 +354,7 @@ export interface DashboardGeneral {
     proyecto: UsuarioRef;
   }[];
   entregablesVencidos: { id: number; nombre: string; fechaLimite: string; proyecto: UsuarioRef }[];
-  horasMes: number;
   clientesActivos: number;
-  profesionalesActivos: number;
   usuariosActivos: number;
   resumenProyectos: (Pick<Proyecto, 'id' | 'nombre' | 'tipoServicio' | 'rubro' | 'estado' | 'montoContrato' | 'fechaInicio' | 'fechaFin'> & {
     cliente: UsuarioRef;
@@ -542,6 +496,8 @@ export interface Etapa {
   observacion: string | null;
   observadoEn: string | null;
   observadoPor: { id: number; nombre: string } | null;
+  /** Quién está a cargo de la etapa */
+  responsable: { id: number; nombre: string } | null;
 }
 
 export interface Documento {

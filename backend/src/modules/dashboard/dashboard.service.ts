@@ -5,7 +5,6 @@ import { claveMes, porcentaje, round2, toNumber } from '../../utils/helpers';
 import { listarPorProyecto as listarEntregables } from '../entregables/entregables.service';
 import { CATEGORIAS_EMPRESA, CATEGORIAS_PROYECTO } from '../gastos/gastos.schema';
 import { resumen as resumenGastos } from '../gastos/gastos.service';
-import { resumenHoras } from '../personal/personal.service';
 import { listarPorProyecto as listarPresupuestos } from '../presupuestos/presupuestos.service';
 import { avancePromedio, conteoPorEstado } from '../sprints/sprints.service';
 
@@ -34,7 +33,7 @@ export async function dashboardProyecto(proyectoId: number) {
   if (!proyecto) throw AppError.notFound('Proyecto no encontrado');
 
   const hoy = new Date();
-  const [actividades, sprints, planos, entregables, presupuestos, finanzas, horas, profesionales, evidenciasPorTipo, ultimasEvidencias] =
+  const [actividades, sprints, planos, entregables, presupuestos, finanzas, evidenciasPorTipo, ultimasEvidencias] =
     await Promise.all([
       prisma.actividad.findMany({ where: { sprint: { proyectoId } }, select: { estado: true, avance: true } }),
       prisma.sprint.findMany({
@@ -46,8 +45,6 @@ export async function dashboardProyecto(proyectoId: number) {
       listarEntregables(proyectoId),
       listarPresupuestos(proyectoId),
       resumenGastos(proyectoId),
-      resumenHoras(proyectoId),
-      prisma.asignacion.count({ where: { proyectoId, OR: [{ fechaFin: null }, { fechaFin: { gte: hoy } }] } }),
       prisma.evidencia.groupBy({ by: ['tipo'], where: { proyectoId }, _count: { _all: true } }),
       prisma.evidencia.findMany({
         where: { proyectoId },
@@ -115,11 +112,6 @@ export async function dashboardProyecto(proyectoId: number) {
     },
     presupuestos: presupuestos.map((p) => ({ id: p.id, nombre: p.nombre, version: p.version, estado: p.estado, total: p.totales.total })),
     finanzas,
-    equipo: {
-      profesionalesAsignados: profesionales,
-      totalHoras: horas.totalHoras,
-      costoHoras: horas.costoTotal,
-    },
     evidencias: {
       total: Object.values(conteoEvidencias).reduce((s, n) => s + n, 0),
       porTipo: conteoEvidencias,
@@ -146,9 +138,7 @@ export async function dashboardGeneral(meses: number) {
     planosPorProyecto,
     entregables,
     entregablesVencidos,
-    horasMes,
     clientesActivos,
-    profesionalesActivos,
     usuariosActivos,
   ] = await Promise.all([
     prisma.proyecto.findMany({
@@ -191,9 +181,7 @@ export async function dashboardGeneral(meses: number) {
       select: { id: true, nombre: true, fechaLimite: true, proyecto: { select: { id: true, nombre: true } } },
       orderBy: { fechaLimite: 'asc' },
     }),
-    prisma.registroHoras.aggregate({ where: { fecha: { gte: inicioMes } }, _sum: { horas: true } }),
     prisma.cliente.count({ where: { activo: true } }),
-    prisma.trabajador.count({ where: { activo: true } }),
     prisma.usuario.count({ where: { activo: true } }),
   ]);
 
@@ -259,9 +247,7 @@ export async function dashboardGeneral(meses: number) {
     },
     planosPorRevisar,
     entregablesVencidos,
-    horasMes: toNumber(horasMes._sum.horas),
     clientesActivos,
-    profesionalesActivos,
     usuariosActivos,
     resumenProyectos: proyectos.map((p) => {
       const monto = toNumber(p.montoContrato);

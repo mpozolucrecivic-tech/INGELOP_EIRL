@@ -7,11 +7,15 @@ export async function listar(req: Request, res: Response) {
 }
 
 export async function iniciar(req: Request, res: Response) {
-  res.status(201).json(await etapasService.iniciar(Number(req.params.id), req.body));
+  const etapa = await etapasService.iniciar(Number(req.params.id), req.body);
+  if (etapa.responsableId) avisos.etapaAsignada(etapa.id, req.usuario.id);
+  res.status(201).json(etapa);
 }
 
 export async function editarFechas(req: Request, res: Response) {
-  res.json(await etapasService.editarFechas(Number(req.params.id), req.body));
+  const etapa = await etapasService.editarFechas(Number(req.params.id), req.body);
+  if (req.body.responsableId) avisos.etapaAsignada(etapa.id, req.usuario.id);
+  res.json(etapa);
 }
 
 export async function enviarARevision(req: Request, res: Response) {

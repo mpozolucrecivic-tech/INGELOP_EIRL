@@ -155,6 +155,7 @@ model Usuario {
   entregables          Entregable[]             @relation("EntregableResponsable")
   documentos           Documento[]
   etapasObservadas     Etapa[]                  @relation("EtapaObservadaPor")
+  etapasResponsable    Etapa[]                  @relation("EtapaResponsable")
   importacionesGasto   ImportacionGasto[]
   recuperaciones       RecuperacionContrasena[]
   notificaciones       Notificacion[]
@@ -393,8 +394,6 @@ model Proyecto {
   gastos               Gasto[]
   importacionesGasto   ImportacionGasto[]
   evidencias           Evidencia[]
-  asignaciones         Asignacion[]
-  registrosHoras       RegistroHoras[]
   planos               Plano[]
   presupuestos         Presupuesto[]
   entregables          Entregable[]
@@ -464,42 +463,6 @@ model MovimientoMaterial {
   observacion String?
   usuarioId   Int
   usuario     Usuario        @relation(fields: [usuarioId], references: [id])
-}
-
-model Trabajador {
-  id             Int             @id @default(autoincrement())
-  dni            String          @unique
-  nombre         String
-  cargo          String
-  costoHora      Decimal         @db.Decimal(8, 2)
-  activo         Boolean         @default(true)
-  asignaciones   Asignacion[]
-  registrosHoras RegistroHoras[]
-}
-
-model Asignacion {
-  id           Int        @id @default(autoincrement())
-  trabajadorId Int
-  trabajador   Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Cascade)
-  proyectoId   Int
-  proyecto     Proyecto   @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
-  fechaInicio  DateTime
-  fechaFin     DateTime?
-}
-
-// Parte de horas del equipo técnico: varias entradas por día y por proyecto
-model RegistroHoras {
-  id           Int        @id @default(autoincrement())
-  trabajadorId Int
-  trabajador   Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Cascade)
-  proyectoId   Int
-  proyecto     Proyecto   @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
-  fecha        DateTime   @db.Date
-  horas        Decimal    @db.Decimal(4, 1)
-  descripcion  String? // tarea realizada (ej. "Modelado estructural bloque B")
-  creadoEn     DateTime   @default(now())
-
-  @@index([proyectoId, fecha])
 }
 
 // Sin proyecto = gasto de la empresa (alquiler, servicios, licencias…)
@@ -800,6 +763,9 @@ model Etapa {
   observadoEn          DateTime?
   observadoPorId       Int?
   observadoPor         Usuario?             @relation("EtapaObservadaPor", fields: [observadoPorId], references: [id], onDelete: SetNull)
+  // Quién está a cargo de la etapa (una persona con acceso al proyecto)
+  responsableId        Int?
+  responsable          Usuario?             @relation("EtapaResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
   creadoEn             DateTime             @default(now())
   actualizadoEn        DateTime             @updatedAt
   observacionesEntidad ObservacionEntidad[]

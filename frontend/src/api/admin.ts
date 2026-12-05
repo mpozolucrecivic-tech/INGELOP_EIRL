@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { useApiMutation } from './mutation';
-import type { Cliente, DatoSitio, EstadoMensaje, MensajeContacto, ProyectoWeb, Rol, Servicio, TipoCliente, TipoMensaje, Trabajador, Usuario } from '@/types/api';
+import type { Cliente, DatoSitio, EstadoMensaje, MensajeContacto, ProyectoWeb, Rol, Servicio, TipoCliente, TipoMensaje, Usuario } from '@/types/api';
 
 // ---------- Usuarios ----------
 
@@ -85,38 +85,6 @@ export const useEliminarCliente = () =>
     },
     invalidate: [['clientes']],
     exito: 'Cliente eliminado',
-  });
-
-// ---------- Trabajadores ----------
-
-export interface TrabajadorInput {
-  dni: string;
-  nombre: string;
-  cargo: string;
-  costoHora: number;
-  activo?: boolean;
-}
-
-export const useTrabajadores = (filtros: { activo?: boolean; q?: string } = {}, enabled = true) =>
-  useQuery({
-    queryKey: ['trabajadores', filtros],
-    queryFn: async () => (await api.get<Trabajador[]>('/trabajadores', { params: filtros })).data,
-    enabled,
-  });
-
-export const useCrearTrabajador = () =>
-  useApiMutation({
-    fn: async (data: TrabajadorInput) => (await api.post<Trabajador>('/trabajadores', data)).data,
-    invalidate: [['trabajadores']],
-    exito: 'Trabajador registrado',
-  });
-
-export const useActualizarTrabajador = () =>
-  useApiMutation({
-    fn: async ({ id, ...data }: Partial<TrabajadorInput> & { id: number }) =>
-      (await api.put<Trabajador>(`/trabajadores/${id}`, data)).data,
-    invalidate: [['trabajadores']],
-    exito: 'Trabajador actualizado',
   });
 
 // ---------- Servicios de la web ----------

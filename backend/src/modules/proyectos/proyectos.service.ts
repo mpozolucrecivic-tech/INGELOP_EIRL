@@ -59,7 +59,7 @@ export async function obtener(id: number) {
       cliente: clienteSelect,
       usuarios: { select: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } } },
       _count: {
-        select: { sprints: true, gastos: true, evidencias: true, asignaciones: true, planos: true, presupuestos: true, entregables: true },
+        select: { sprints: true, gastos: true, evidencias: true, planos: true, presupuestos: true, entregables: true },
       },
     },
   });

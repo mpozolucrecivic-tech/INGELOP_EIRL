@@ -4,15 +4,12 @@ import { invalidarGastosDe } from './gastos';
 import { useApiMutation } from './mutation';
 import { keys } from './proyectos';
 import type {
-  Asignacion,
   CategoriaGasto,
   Evidencia,
   Gasto,
   Material,
   Movimiento,
-  RegistroHoras,
   ResumenGastos,
-  ResumenHoras,
   TipoEvidencia,
   TipoMovimiento,
 } from '@/types/api';
@@ -21,9 +18,6 @@ const rk = {
   materiales: (p: number) => ['proyectos', p, 'materiales'] as const,
   alertas: (p: number) => ['proyectos', p, 'materiales', 'alertas'] as const,
   movimientos: (m: number) => ['materiales', m, 'movimientos'] as const,
-  asignaciones: (p: number) => ['proyectos', p, 'asignaciones'] as const,
-  registros: (p: number) => ['proyectos', p, 'registros-horas'] as const,
-  horas: (p: number) => ['proyectos', p, 'horas'] as const,
   gastos: (p: number) => ['proyectos', p, 'gastos'] as const,
   resumenGastos: (p: number) => ['proyectos', p, 'gastos', 'resumen'] as const,
   evidencias: (p: number) => ['proyectos', p, 'evidencias'] as const,
@@ -75,60 +69,6 @@ export const useRegistrarMovimiento = (proyectoId: number) =>
       (await api.post<{ material: Material }>(`/materiales/${materialId}/movimientos`, data)).data,
     invalidate: [rk.materiales(proyectoId), ['materiales'], keys.dashboardProyecto(proyectoId), keys.dashboardGeneral],
     exito: 'Movimiento registrado',
-  });
-
-// ---------- Personal ----------
-
-export const useAsignaciones = (proyectoId: number, enabled = true) =>
-  useQuery({
-    queryKey: rk.asignaciones(proyectoId),
-    queryFn: async () => (await api.get<Asignacion[]>(`/proyectos/${proyectoId}/asignaciones`)).data,
-    enabled,
-  });
-
-export const useCrearAsignacion = (proyectoId: number) =>
-  useApiMutation({
-    fn: async (data: { trabajadorId: number; fechaInicio: string; fechaFin?: string }) =>
-      (await api.post<Asignacion>(`/proyectos/${proyectoId}/asignaciones`, data)).data,
-    invalidate: [rk.asignaciones(proyectoId), ['trabajadores'], keys.dashboardProyecto(proyectoId)],
-    exito: 'Trabajador asignado a la obra',
-  });
-
-export const useCerrarAsignacion = (proyectoId: number) =>
-  useApiMutation({
-    fn: async ({ id, fechaFin }: { id: number; fechaFin: string }) => (await api.patch(`/asignaciones/${id}`, { fechaFin })).data,
-    invalidate: [rk.asignaciones(proyectoId), ['trabajadores'], keys.dashboardProyecto(proyectoId)],
-    exito: 'Asignación cerrada',
-  });
-
-export const useRegistrosHoras = (proyectoId: number, filtros: RangoFechas & { trabajadorId?: number }, enabled = true) =>
-  useQuery({
-    queryKey: [...rk.registros(proyectoId), filtros],
-    queryFn: async () => (await api.get<RegistroHoras[]>(`/proyectos/${proyectoId}/registros-horas`, { params: filtros })).data,
-    enabled,
-  });
-
-export const useRegistrarHoras = (proyectoId: number) =>
-  useApiMutation({
-    fn: async (data: { trabajadorId: number; fecha: string; horas: number; descripcion?: string }) =>
-      (await api.post<RegistroHoras>(`/proyectos/${proyectoId}/registros-horas`, data)).data,
-    invalidate: [rk.registros(proyectoId), rk.horas(proyectoId), keys.dashboardProyecto(proyectoId), keys.dashboardGeneral],
-    exito: 'Horas registradas',
-  });
-
-export const useEliminarRegistroHoras = (proyectoId: number) =>
-  useApiMutation({
-    fn: async (id: number) => {
-      await api.delete(`/registros-horas/${id}`);
-    },
-    invalidate: [rk.registros(proyectoId), rk.horas(proyectoId), keys.dashboardProyecto(proyectoId)],
-    exito: 'Registro eliminado',
-  });
-
-export const useResumenHoras = (proyectoId: number, rango: RangoFechas) =>
-  useQuery({
-    queryKey: [...rk.horas(proyectoId), rango],
-    queryFn: async () => (await api.get<ResumenHoras>(`/proyectos/${proyectoId}/horas`, { params: rango })).data,
   });
 
 // ---------- Gastos ----------

@@ -9,6 +9,7 @@ import { enSegundoPlano, equipoProyecto, jefaturas, notificar } from './notifica
  * - La jefatura aprueba u observa un plano           -> su responsable y quien subió la última revisión
  * - La jefatura aprueba u observa presupuesto o etapa -> responsable del proyecto y usuarios con acceso
  * - Dan acceso a un proyecto                          -> esa persona
+ * - Le asignan una etapa                              -> esa persona
  * - Entregables por vencer o vencidos                 -> ver notificaciones.service (recordatorios)
  * Todo corre en segundo plano: un fallo aquí no afecta la acción original.
  */
@@ -128,6 +129,20 @@ export function etapaCambioEstado(etapaId: number, actorId: number) {
       );
     }
   }, `etapa ${etapaId}`);
+}
+
+/** Le asignaron una etapa: aviso a esa persona */
+export function etapaAsignada(etapaId: number, actorId: number) {
+  enSegundoPlano(async () => {
+    const e = await prisma.etapa.findUnique({ where: { id: etapaId }, select: { tipo: true, responsableId: true, proyecto: { select: { id: true, nombre: true } } } });
+    if (!e?.responsableId) return;
+    await notificar([e.responsableId], {
+      tipo: 'ETAPA_ASIGNADA',
+      titulo: `Estás a cargo de la etapa: ${ETAPA[e.tipo]}`,
+      mensaje: e.proyecto.nombre,
+      enlace: `/proyectos/${e.proyecto.id}/expediente/etapas`,
+    }, actorId);
+  }, `etapa asignada ${etapaId}`);
 }
 
 export function accesoAProyecto(proyectoId: number, usuarioId: number, actorId: number) {

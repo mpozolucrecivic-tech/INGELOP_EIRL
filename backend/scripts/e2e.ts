@@ -1,6 +1,6 @@
 /**
  * Prueba end-to-end de TODOS los endpoints de la API contra un servidor en ejecución.
- * Crea sus propios datos (proyecto, usuario, trabajador...) y los elimina/desactiva al final.
+ * Crea sus propios datos (proyecto, usuario...) y los elimina/desactiva al final.
  *
  * Uso:  npm run dev   (en otra terminal)   y luego   npm run test:e2e
  * Variables opcionales: API_URL (default http://localhost:4000/api/v1), SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD
@@ -202,36 +202,6 @@ async function main() {
   const conflictos = concurrentes.filter((r) => r.status === 409).length;
   const matFinal = (await call('GET', `/proyectos/${P}/materiales`, { token: A })).body.find((m: any) => m.id === M);
   check(`salidas concurrentes: 3 OK / 2 rechazadas, stock final 25.5 (obtenido ${ok}/${conflictos}, ${matFinal?.stockActual})`, ok === 3 && conflictos === 2 && matFinal?.stockActual === 25.5);
-
-  seccion('Personal');
-  const dni = String(sufijo).slice(-8);
-  const trab = await call('POST', '/trabajadores', { token: A, json: { dni, nombre: 'Trabajador E2E', cargo: 'Operario', costoHora: 20 } });
-  expectStatus('POST /trabajadores', trab, 201);
-  const T = trab.body.id as number;
-  expectStatus('POST /trabajadores DNI duplicado', await call('POST', '/trabajadores', { token: A, json: { dni, nombre: 'Otro', cargo: 'Peón', costoHora: 10 } }), 409);
-  expectStatus('POST /trabajadores DNI inválido', await call('POST', '/trabajadores', { token: A, json: { dni: '123', nombre: 'Otro', cargo: 'Peón', costoHora: 10 } }), 422);
-  expectStatus('GET /trabajadores', await call('GET', '/trabajadores?activo=true', { token: A }), 200);
-  expectStatus('USUARIO GET /trabajadores', await call('GET', '/trabajadores', { token: U }), 403);
-  expectStatus('PUT /trabajadores/:id', await call('PUT', `/trabajadores/${T}`, { token: A, json: { costoHora: 22.5 } }), 200);
-
-  expectStatus('POST horas sin asignación', await call('POST', `/proyectos/${P}/registros-horas`, { token: A, json: { trabajadorId: T, fecha: '2026-09-10', horas: 8 } }), 409);
-  const asig = await call('POST', `/proyectos/${P}/asignaciones`, { token: A, json: { trabajadorId: T, fechaInicio: '2026-09-01' } });
-  expectStatus('POST /proyectos/:id/asignaciones', asig, 201);
-  expectStatus('POST asignación solapada', await call('POST', `/proyectos/${P}/asignaciones`, { token: A, json: { trabajadorId: T, fechaInicio: '2026-09-15' } }), 409);
-  expectStatus('GET /proyectos/:id/asignaciones', await call('GET', `/proyectos/${P}/asignaciones`, { token: A }), 200);
-  const reg1 = await call('POST', `/proyectos/${P}/registros-horas`, { token: A, json: { trabajadorId: T, fecha: '2026-09-10', horas: 6, descripcion: 'Modelado estructural' } });
-  expectStatus('POST /proyectos/:id/registros-horas', reg1, 201);
-  expectStatus('POST segundo registro el mismo día', await call('POST', `/proyectos/${P}/registros-horas`, { token: A, json: { trabajadorId: T, fecha: '2026-09-10', horas: 2, descripcion: 'Reunión' } }), 201);
-  expectStatus('POST horas que superan 24 en el día', await call('POST', `/proyectos/${P}/registros-horas`, { token: A, json: { trabajadorId: T, fecha: '2026-09-10', horas: 20 } }), 409);
-  expectStatus('POST horas no múltiplo de 0.5', await call('POST', `/proyectos/${P}/registros-horas`, { token: A, json: { trabajadorId: T, fecha: '2026-09-11', horas: 1.3 } }), 422);
-  expectStatus('USUARIO POST registros-horas', await call('POST', `/proyectos/${P}/registros-horas`, { token: U, json: {} }), 403);
-  const regs = await call('GET', `/proyectos/${P}/registros-horas?desde=2026-09-01&hasta=2026-09-30`, { token: A });
-  check('GET /proyectos/:id/registros-horas lista 2 registros', regs.status === 200 && regs.body.length === 2, regs.body);
-  const horas = await call('GET', `/proyectos/${P}/horas`, { token: U });
-  expectStatus('GET /proyectos/:id/horas', horas, 200);
-  check('horas: 8 h en 1 día, costo 180 (8 × 22.5)', horas.body.totalHoras === 8 && horas.body.costoTotal === 180 && horas.body.trabajadores[0]?.diasTrabajados === 1, horas.body);
-  expectStatus('DELETE /registros-horas/:id', await call('DELETE', `/registros-horas/${reg1.body.id}`, { token: A }), 204);
-  expectStatus('PATCH /asignaciones/:id (cerrar)', await call('PATCH', `/asignaciones/${asig.body.id}`, { token: A, json: { fechaFin: '2026-09-30' } }), 200);
 
   seccion('Gastos');
   const gasto = await call('POST', `/proyectos/${P}/gastos`, { token: A, json: { categoria: 'MATERIALES', descripcion: 'Compra de cemento', monto: 12500.75, fecha: '2026-09-05' } });
@@ -622,6 +592,14 @@ async function main() {
   expectStatus('iniciar primera etapa (cualquiera)', et1, 201);
   const E1 = et1.body.id as number;
   check('nace en elaboración', et1.body.estado === 'EN_ELABORACION');
+  // Quién está a cargo de la etapa: solo alguien con acceso al proyecto (o la jefatura)
+  check('etapa sin responsable al iniciarla sin elegir', et1.body.responsable === null, et1.body);
+  const ajeno = await call('POST', '/usuarios', { token: A, json: { nombre: 'Sin acceso E2E', email: `ajeno.${sufijo}@gmail.com`, password: 'Clave12345' } });
+  expectStatus('responsable sin acceso al proyecto', await call('PATCH', `/etapas/${E1}`, { token: A, json: { responsableId: ajeno.body.id } }), 400);
+  const asignada = await call('PATCH', `/etapas/${E1}`, { token: A, json: { responsableId: usuarioId } });
+  check('asignar responsable con acceso', asignada.status === 200 && asignada.body.responsable?.id === usuarioId, asignada.body);
+  expectStatus('USUARIO no cambia el responsable', await call('PATCH', `/etapas/${E1}`, { token: U, json: { responsableId: null } }), 403);
+  await call('DELETE', `/usuarios/${ajeno.body.id}`, { token: A });
   expectStatus('no se repite la misma etapa', await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'EXPEDIENTE_TECNICO' } }), 409);
   expectStatus('no se vuelve a una etapa anterior', await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'PREINVERSION' } }), 409);
   const sinAprobar = await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'SUPERVISION' } });
@@ -870,7 +848,6 @@ async function main() {
   const restantes = [...((await call('GET', '/notificaciones?limite=100', { token: A })).body?.notificaciones ?? []), ...((await call('GET', '/notificaciones?limite=100', { token: U })).body?.notificaciones ?? [])];
   check('se borran los avisos del proyecto eliminado', !restantes.some((n: any) => n.enlace === `/proyectos/${P}` || n.enlace?.startsWith(`/proyectos/${P}/`)), restantes.map((n: any) => n.enlace));
   expectStatus('DELETE /clientes/:id sin proyectos', await call('DELETE', `/clientes/${C}`, { token: A }), 204);
-  expectStatus('PUT /trabajadores/:id (desactivar)', await call('PUT', `/trabajadores/${T}`, { token: A, json: { activo: false } }), 200);
   expectStatus('DELETE /usuarios/:id (baja lógica)', await call('DELETE', `/usuarios/${usuarioId}`, { token: A }), 204);
   expectStatus('usuario desactivado no puede loguearse', await call('POST', '/auth/login', { json: { email: emailU, password: 'Clave12345' } }), 401);
 

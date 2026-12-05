@@ -17,7 +17,6 @@ import proyectosRoutes from './modules/proyectos/proyectos.routes';
 import sprintsRoutes from './modules/sprints/sprints.routes';
 import actividadesRoutes from './modules/actividades/actividades.routes';
 import materialesRoutes from './modules/materiales/materiales.routes';
-import personalRoutes from './modules/personal/personal.routes';
 import gastosRoutes from './modules/gastos/gastos.routes';
 import evidenciasRoutes from './modules/evidencias/evidencias.routes';
 import dashboardRoutes from './modules/dashboard/dashboard.routes';
@@ -74,7 +73,6 @@ api.use(materialesRoutes); // oculto en la interfaz (INGELOP no maneja almacén)
 api.use(planosRoutes);
 api.use(presupuestosRoutes);
 api.use(entregablesRoutes);
-api.use(personalRoutes);
 api.use(gastosRoutes);
 api.use(cobrosRoutes);
 api.use(contratoRoutes);
