@@ -19,6 +19,7 @@ import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th
 import { Input } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
 import type { ProyectoWeb } from '@/types/api';
+import { VolverWeb } from '@/components/cms/VolverWeb';
 
 /** Mismos formatos y tamaño que valida la API (MAX_FOTO_MB) */
 const FORMATOS_FOTO = '.jpg,.jpeg,.png,.webp';
@@ -52,6 +53,7 @@ export default function PortafolioPage() {
 
   return (
     <>
+      <VolverWeb />
       <PageHeader
         title="Proyectos realizados"
         subtitle="Los trabajos que la web muestra en la página Proyectos, en este mismo orden."

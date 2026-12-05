@@ -1,148 +1,232 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/Button';
-import { Input, Select, Textarea } from '@/components/ui/Field';
-import { Badge, Card, ErrorState, PageHeader, Spinner } from '@/components/ui/Display';
-import { useAuth } from '@/context/AuthContext';
-import { formatFechaHora } from '@/lib/format';
-import { useConfirm } from '@/components/ui/Modal';
 import {
-  useAccionCms, useDocumentosCms, useGuardarCms, useHistorialCms, useMediosCms, useVistaPreviaCms,
-  type BloqueCms, type ContenidoCms, type DocumentoCms, type MedioCms,
-} from '@/api/cms';
+  BookOpen, ChevronDown, LayoutTemplate, Contact, ExternalLink, FilePlus2, FileText, FolderKanban, Home, Images, Mail, Palette, Users, Wrench,
+} from 'lucide-react';
+import { useDocumentosCms, useGuardarCms, type DocumentoCms } from '@/api/cms';
+import { Button } from '@/components/ui/Button';
+import { Badge, Card, ErrorState, PageHeader, Spinner } from '@/components/ui/Display';
+import { Input } from '@/components/ui/Field';
+import { Modal } from '@/components/ui/Modal';
+import { MuestraTema } from '@/components/cms/MuestraTema';
+import { useAuth } from '@/context/AuthContext';
+import { aDireccion, bloqueNuevo, DISENOS, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, WEB_URL } from '@/lib/cms';
 
-const tipos = { texto: 'Texto e imagen', servicios: 'Listado de servicios', portafolio: 'Proyectos realizados', contacto: 'Formulario de contacto' };
+const ICONOS: Record<string, typeof Home> = { inicio: Home, nosotros: Users, servicios: Wrench, proyectos: FolderKanban, contacto: Mail };
 
-function ImagenSelect({ value, onChange, medios, label }: { value: number | null; onChange: (id: number | null) => void; medios: MedioCms[]; label: string }) {
-  return <Select label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
-    <option value="">Sin imagen</option>{medios.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
-  </Select>;
+/** Explicación para quien nunca usó un editor de páginas web */
+function ComoFunciona() {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <Card className="mb-6 overflow-hidden">
+      <button type="button" onClick={() => setAbierto(!abierto)} className="flex w-full items-center gap-3 px-5 py-4 text-left hover:bg-slate-50">
+        <BookOpen className="size-5 shrink-0 text-brand-600" />
+        <span className="flex-1">
+          <span className="block font-semibold text-slate-900">¿Cómo funciona? Léelo si es tu primera vez</span>
+          <span className="block text-sm text-slate-500">En 1 minuto: qué puedes cambiar y cómo llegan tus cambios a la web.</span>
+        </span>
+        <ChevronDown className={`size-5 text-slate-400 transition-transform ${abierto ? 'rotate-180' : ''}`} />
+      </button>
+      {abierto && (
+        <div className="space-y-5 border-t border-slate-100 px-5 py-5 text-sm leading-relaxed text-slate-700">
+          <div>
+            <h3 className="mb-1 font-semibold text-slate-900">¿Qué es esto?</h3>
+            <p>
+              Es el panel para cambiar la página web de INGELOP <b>sin saber programar</b>. Funciona como un documento de Word: escribes los
+              textos, eliges las fotos y el sistema se encarga del diseño. Los colores, letras y la forma de la web no cambian; tú solo cambias
+              el contenido.
+            </p>
+          </div>
+          <div>
+            <h3 className="mb-2 font-semibold text-slate-900">Qué puedes cambiar</h3>
+            <ul className="space-y-1.5">
+              <li><b>Páginas:</b> cada página de la web (Inicio, Nosotros, Servicios…) está hecha de <b>bloques</b> que van uno debajo del otro. Un bloque puede ser un texto con foto, la lista de servicios, los proyectos o el formulario de contacto.</li>
+              <li><b>Fotos:</b> se suben una vez y luego se eligen donde quieras usarlas.</li>
+              <li><b>Diseño, colores y menú:</b> el estilo de la web (3 diseños), sus colores (6 paletas), el logo y los enlaces de arriba.</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-2 font-semibold text-slate-900">Cómo llegan tus cambios a la web</h3>
+            <ol className="grid gap-3 sm:grid-cols-4">
+              {[
+                ['Cambia', 'Escribe o cambia los textos y las fotos.'],
+                ['Guarda', 'Pulsa «Guardar cambios». Todavía nadie más los ve.'],
+                ['Revisa', 'A la derecha verás cómo queda la página de verdad.'],
+                ['Publica', 'La jefatura pulsa «Publicar en la web» y todos lo ven.'],
+              ].map(([titulo, texto], i) => (
+                <li key={titulo} className="rounded-lg bg-slate-50 p-3">
+                  <span className="mb-1 flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">{i + 1}</span>
+                  <b className="block text-slate-900">{titulo}</b>
+                  <span className="text-slate-600">{texto}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <p className="rounded-lg bg-brand-50 p-3 text-brand-800">
+            <b>No tengas miedo de equivocarte:</b> mientras no publiques, la web sigue igual. Y cada versión queda guardada, así que siempre
+            puedes volver a una anterior.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function TarjetaPagina({ doc }: { doc: DocumentoCms }) {
+  const estado = ESTADOS[estadoDocumento(doc)];
+  const slug = esPagina(doc) ? doc.borrador.slug : '';
+  const Icono = ICONOS[slug] ?? (doc.borrador.tipo === 'configuracion' ? Palette : FileText);
+  const descripcion = doc.borrador.tipo === 'configuracion' ? 'El estilo de la web, sus colores, el logo y el menú.' : PAGINAS_FIJAS[slug]?.donde ?? 'Página que creaste tú.';
+  return (
+    <Link to={`/cms/${doc.clave}`} className="group flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-brand-400 hover:shadow-md">
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <span className="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><Icono className="size-5" /></span>
+        <Badge color={estado.color}>{estado.texto}</Badge>
+      </div>
+      <h3 className="text-lg font-semibold text-slate-900">{nombreDocumento(doc)}</h3>
+      <p className="mt-1 flex-1 text-sm text-slate-500">{descripcion}</p>
+      <span className="mt-4 text-sm font-semibold text-brand-700 group-hover:underline">Editar →</span>
+    </Link>
+  );
+}
+
+function TarjetaAtajo({ to, icono: Icono, titulo, texto }: { to: string; icono: typeof Home; titulo: string; texto: string }) {
+  return (
+    <Link to={to} className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400 hover:shadow-md">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><Icono className="size-5" /></span>
+      <span>
+        <b className="block text-slate-900">{titulo}</b>
+        <span className="text-sm text-slate-500">{texto}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Crea una página nueva a partir de su nombre y abre el editor */
+function NuevaPagina({ abierto, onClose, existentes }: { abierto: boolean; onClose: () => void; existentes: string[] }) {
+  const [nombre, setNombre] = useState('');
+  const guardar = useGuardarCms();
+  const navigate = useNavigate();
+  const direccion = aDireccion(nombre);
+  const repetida = existentes.includes(direccion);
+  const crear = async () => {
+    if (!direccion || repetida) return;
+    const doc = await guardar.mutateAsync({
+      clave: `pagina.${direccion}`,
+      version: 0,
+      contenido: { tipo: 'pagina', slug: direccion, titulo: nombre.trim(), descripcion: '', imagenSocialId: null, bloques: [{ ...bloqueNuevo('texto'), titulo: nombre.trim() }] },
+    });
+    toast.success('Página creada. Ahora escribe su contenido.');
+    setNombre('');
+    onClose();
+    navigate(`/cms/${doc.clave}`);
+  };
+  return (
+    <Modal
+      open={abierto}
+      onClose={onClose}
+      title="Crear una página nueva"
+      description="Por ejemplo: «Preguntas frecuentes» o «Nuestro equipo»."
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>Cancelar</Button>
+          <Button disabled={!direccion || repetida} loading={guardar.isPending} onClick={crear}>Crear página</Button>
+        </>
+      }
+    >
+      <Input
+        label="Nombre de la página"
+        autoFocus
+        maxLength={120}
+        value={nombre}
+        onChange={(e) => setNombre(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && crear()}
+        error={repetida ? 'Ya existe una página con ese nombre' : undefined}
+        hint={direccion ? `Su dirección será: ${enlacePagina(direccion)}` : undefined}
+      />
+      <p className="mt-3 text-xs text-slate-500">Después de publicarla, agrégala al menú desde «Diseño, colores y menú» para que los visitantes la encuentren.</p>
+    </Modal>
+  );
 }
 
 export default function CmsPage() {
   const docs = useDocumentosCms();
-  const medios = useMediosCms();
-  const [clave, setClave] = useState('pagina.inicio');
-  const [nuevoSlug, setNuevoSlug] = useState('');
-  const [nuevo, setNuevo] = useState<DocumentoCms | null>(null);
-  const [contenido, setContenido] = useState<ContenidoCms | null>(null);
-  const [base, setBase] = useState<DocumentoCms | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [verHistorial, setVerHistorial] = useState(false);
   const { esAdmin } = useAuth();
-  const { confirm, dialog } = useConfirm();
-  const guardar = useGuardarCms();
-  const accion = useAccionCms();
-  const vista = useVistaPreviaCms();
-  const historial = useHistorialCms(verHistorial ? clave : '');
-  const documento = docs.data?.find((d) => d.clave === clave) ?? (nuevo?.clave === clave ? nuevo : null);
-  const sucio = !!contenido && !!base && JSON.stringify(contenido) !== JSON.stringify(base.borrador);
-  const ocupado = guardar.isPending || accion.isPending || vista.isPending;
-  // No reemplazar una edición local cuando TanStack Query refresca en segundo plano.
-  useEffect(() => {
-    if (documento && (!base || base.clave !== clave || (!sucio && documento.version !== base.version))) {
-      setBase(documento); setContenido(structuredClone(documento.borrador)); setPreview(null);
-    }
-  }, [documento, clave, base, sucio]);
-  useEffect(() => {
-    if (!sucio) return;
-    const aviso = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', aviso);
-    return () => window.removeEventListener('beforeunload', aviso);
-  }, [sucio]);
+  const [nueva, setNueva] = useState(false);
   if (docs.isLoading) return <Spinner />;
   if (docs.error) return <ErrorState error={docs.error} onRetry={docs.refetch} />;
-  const cambiarDocumento = (siguiente: string) => {
-    const cambiar = () => { setClave(siguiente); setBase(null); setContenido(null); setPreview(null); setVerHistorial(false); };
-    if (sucio) confirm({ title: 'Cambios sin guardar', message: 'Al cambiar de documento se perderán los cambios pendientes.', confirmText: 'Descartar cambios', onConfirm: cambiar });
-    else cambiar();
-  };
-  const actualizar = (c: ContenidoCms) => { setContenido(c); setPreview(null); };
-  const aceptar = (d: DocumentoCms) => { setBase(d); setContenido(structuredClone(d.borrador)); setPreview(null); };
-  const crearPagina = () => {
-    const slug = nuevoSlug.trim();
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80) return toast.error('Usa una URL corta con letras minúsculas, números y guiones.');
-    if (docs.data?.some((d) => d.clave === `pagina.${slug}`)) return toast.error('Esa página ya existe');
-    if (sucio) return toast.error('Guarda o descarta el documento actual antes de crear una página');
-    const p: DocumentoCms = { clave: `pagina.${slug}`, version: 0, publicado: null, publicadoEn: null, actualizadoEn: null,
-      borrador: { tipo: 'pagina', slug, titulo: 'Nueva página', descripcion: '', imagenSocialId: null, bloques: [] } };
-    setNuevo(p); setClave(p.clave); setBase(p); setContenido(p.borrador); setNuevoSlug(''); setPreview(null);
-  };
-  const bloque = (i: number, patch: Partial<BloqueCms>) => {
-    if (contenido?.tipo === 'pagina') actualizar({ ...contenido, bloques: contenido.bloques.map((b, j) => j === i ? { ...b, ...patch } : b) });
-  };
-  const mover = (i: number, delta: number) => {
-    if (contenido?.tipo !== 'pagina') return;
-    const bloques = [...contenido.bloques]; [bloques[i], bloques[i + delta]] = [bloques[i + delta], bloques[i]];
-    actualizar({ ...contenido, bloques });
-  };
-  return <>
-    <PageHeader title="Editor de páginas" subtitle="Prepara el contenido, revísalo y publica cuando esté listo." />
-    <div className="mb-6 flex flex-wrap items-end gap-3">
-      <Select label="Documento" value={clave} onChange={(e) => cambiarDocumento(e.target.value)}>
-        {[...(docs.data ?? []), ...(nuevo && !docs.data?.some((d) => d.clave === nuevo.clave) ? [nuevo] : [])].map((d) =>
-          <option key={d.clave} value={d.clave}>{d.borrador.tipo === 'configuracion' ? 'Marca y menú' : d.borrador.titulo}</option>)}
-      </Select>
-      <Input label="URL de nueva página" value={nuevoSlug} placeholder="equipo" onChange={(e) => setNuevoSlug(e.target.value)} />
-      <Button variant="secondary" onClick={crearPagina}>Crear página</Button>
-    </div>
-    {contenido && base && <>
-      <Card className="mb-6 p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <Badge color={base.publicado ? 'green' : 'slate'}>{base.publicado ? 'Tiene versión publicada' : 'Sin publicar'}</Badge>
-          <span className="text-sm text-slate-600">{sucio ? 'Cambios pendientes de guardar' : base.version ? `Borrador guardado · versión ${base.version}` : 'Documento inicial · todavía sin guardar'}</span>
-          {base.publicadoEn && <span className="text-xs text-slate-500">Última publicación: {formatFechaHora(base.publicadoEn)}</span>}
+
+  const lista = docs.data ?? [];
+  const paginas = lista.filter(esPagina).sort((a, b) => {
+    const ia = ORDEN_PAGINAS.indexOf(a.borrador.slug);
+    const ib = ORDEN_PAGINAS.indexOf(b.borrador.slug);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.borrador.titulo.localeCompare(b.borrador.titulo);
+  });
+  const configuracion = lista.find((d) => d.borrador.tipo === 'configuracion');
+  const pendientes = lista.filter((d) => ['pendiente', 'sin-publicar'].includes(estadoDocumento(d))).length;
+
+  return (
+    <>
+      <PageHeader
+        title="Mi página web"
+        subtitle="Elige qué quieres cambiar. Nada se ve en la web hasta que se publica."
+        actions={
+          <a href={WEB_URL} target="_blank" rel="noopener noreferrer">
+            <Button variant="secondary" icon={<ExternalLink className="size-4" />}>Ver mi web</Button>
+          </a>
+        }
+      />
+      <ComoFunciona />
+
+      {pendientes > 0 && (
+        <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          {pendientes === 1 ? 'Hay 1 página con cambios guardados' : `Hay ${pendientes} páginas con cambios guardados`} que todavía no se ven en la web.
+          {esAdmin ? ' Ábrelas y pulsa «Publicar en la web» cuando estén listas.' : ' La jefatura las revisará y publicará.'}
+        </p>
+      )}
+
+      <Link to="/cms/plantillas" className="group mb-8 grid overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-brand-400 hover:shadow-md md:grid-cols-[1fr_1.4fr]">
+        <div className="flex flex-col justify-center gap-2 p-6">
+          <span className="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><LayoutTemplate className="size-5" /></span>
+          <h2 className="text-xl font-bold text-slate-900">Plantillas</h2>
+          <p className="text-sm text-slate-600">Cambia el diseño completo de tu web: {DISENOS.length} plantillas listas, con tus propios textos y fotos. Elige una, revísala y publícala.</p>
+          <span className="mt-1 text-sm font-semibold text-brand-700 group-hover:underline">Ver las plantillas →</span>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button disabled={ocupado || (!sucio && base.version > 0)} onClick={async () => { aceptar(await guardar.mutateAsync({ clave, version: base.version, contenido })); }}>Guardar borrador</Button>
-          <Button variant="secondary" disabled={ocupado || sucio || !base.version} onClick={async () => { setPreview((await vista.mutateAsync({ clave, version: base.version })).url); }}>Vista previa</Button>
-          {esAdmin && <Button disabled={ocupado || sucio || !base.version} onClick={() => confirm({ title: 'Publicar contenido', message: 'La versión guardada será visible para los visitantes de la web.', confirmText: 'Publicar', tone: 'primary', onConfirm: async () => { aceptar(await accion.mutateAsync({ clave, version: base.version, accion: 'publicar' })); } })}>Publicar</Button>}
-          {esAdmin && base.publicado && <Button variant="secondary" disabled={ocupado || sucio} onClick={() => confirm({ title: 'Retirar publicación', message: 'Las páginas nuevas dejarán de estar disponibles. Las cinco páginas originales recuperarán su diseño anterior.', confirmText: 'Retirar', onConfirm: async () => { aceptar(await accion.mutateAsync({ clave, version: base.version, accion: 'retirar' })); } })}>Retirar publicación</Button>}
-          <Button variant="ghost" onClick={() => setVerHistorial(!verHistorial)}>Historial</Button>
-          {sucio && <Button variant="ghost" onClick={() => { setContenido(structuredClone(base.borrador)); setPreview(null); }}>Descartar cambios</Button>}
+        <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3">
+          {DISENOS.slice(0, 3).map((d) => (
+            <div key={d.valor} className="overflow-hidden rounded-lg ring-1 ring-slate-200"><MuestraTema tema={d.valor} paleta={d.paleta} alto={150} /></div>
+          ))}
         </div>
-        {!esAdmin && <p className="mt-3 text-sm text-slate-500">La jefatura revisa y publica los borradores.</p>}
-        {preview && <a className="mt-3 block text-sm font-semibold text-blue-700 underline" href={preview} target="_blank" rel="noopener noreferrer">Abrir vista previa de la web (vence en 10 minutos)</a>}
-      </Card>
-      {contenido.tipo === 'pagina' ? <>
-        <Card className="mb-6 space-y-4 p-5">
-          <p className="text-sm text-slate-500">URL: {contenido.slug === 'inicio' ? 'index.php' : ['nosotros', 'servicios', 'proyectos', 'contacto'].includes(contenido.slug) ? `${contenido.slug}.php` : `pagina.php?slug=${contenido.slug}`}</p>
-          <Input label="Título de página y buscadores" maxLength={200} value={contenido.titulo} onChange={(e) => actualizar({ ...contenido, titulo: e.target.value })} />
-          <Textarea label="Descripción para buscadores" maxLength={300} value={contenido.descripcion} onChange={(e) => actualizar({ ...contenido, descripcion: e.target.value })} />
-          <ImagenSelect label="Imagen para compartir en redes" value={contenido.imagenSocialId} medios={medios.data ?? []} onChange={(id) => actualizar({ ...contenido, imagenSocialId: id })} />
-        </Card>
-        {contenido.bloques.map((b, i) => <Card key={b.id} className="mb-4 space-y-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Sección {i + 1}</h2><div className="flex gap-1">
-            <Button size="sm" variant="ghost" disabled={i === 0} onClick={() => mover(i, -1)}>Subir</Button>
-            <Button size="sm" variant="ghost" disabled={i === contenido.bloques.length - 1} onClick={() => mover(i, 1)}>Bajar</Button>
-            <Button size="sm" variant="ghost" onClick={() => actualizar({ ...contenido, bloques: contenido.bloques.filter((_, j) => j !== i) })}>Quitar</Button>
-          </div></div>
-          <Select label="Contenido de la sección" value={b.tipo} onChange={(e) => bloque(i, { tipo: e.target.value as BloqueCms['tipo'] })}>{Object.entries(tipos).filter(([t]) => t !== 'contacto' || contenido.slug === 'contacto').map(([t, label]) => <option key={t} value={t}>{label}</option>)}</Select>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={b.visible} onChange={(e) => bloque(i, { visible: e.target.checked })} />Mostrar sección</label>
-          <Input label="Título" maxLength={200} value={b.titulo} onChange={(e) => bloque(i, { titulo: e.target.value })} />
-          <Textarea label="Texto" rows={5} maxLength={10000} value={b.texto} onChange={(e) => bloque(i, { texto: e.target.value })} hint="Separa los párrafos con una línea en blanco." />
-          <ImagenSelect label="Imagen" value={b.medioId} medios={medios.data ?? []} onChange={(id) => bloque(i, { medioId: id })} />
-          <div className="grid gap-4 sm:grid-cols-2"><Input label="Texto del botón" maxLength={80} value={b.botonTexto} onChange={(e) => bloque(i, { botonTexto: e.target.value })} /><Input label="Enlace del botón" value={b.botonUrl} placeholder="contacto.php o https://…" onChange={(e) => bloque(i, { botonUrl: e.target.value })} /></div>
-        </Card>)}
-        <Button variant="secondary" disabled={contenido.bloques.length >= 40} onClick={() => actualizar({ ...contenido, bloques: [...contenido.bloques, { id: crypto.randomUUID(), tipo: 'texto', visible: true, titulo: '', texto: '', medioId: null, botonTexto: '', botonUrl: '' }] })}>Añadir sección</Button>
-      </> : <Card className="space-y-4 p-5">
-        <Input label="Nombre de la marca" value={contenido.nombre} onChange={(e) => actualizar({ ...contenido, nombre: e.target.value })} />
-        <Input label="Subtítulo de la marca" value={contenido.subtitulo} onChange={(e) => actualizar({ ...contenido, subtitulo: e.target.value })} />
-        <Textarea label="Descripción de la empresa" value={contenido.descripcion} onChange={(e) => actualizar({ ...contenido, descripcion: e.target.value })} />
-        <ImagenSelect label="Logo" value={contenido.logoId} medios={medios.data ?? []} onChange={(id) => actualizar({ ...contenido, logoId: id })} />
-        <h2 className="font-semibold">Menú de navegación</h2>
-        {contenido.menu.map((item, i) => <div key={i} className="flex flex-wrap items-end gap-2">
-          <Input label="Etiqueta" value={item.etiqueta} onChange={(e) => actualizar({ ...contenido, menu: contenido.menu.map((m, j) => j === i ? { ...m, etiqueta: e.target.value } : m) })} />
-          <Select label="Página" value={item.slug} onChange={(e) => actualizar({ ...contenido, menu: contenido.menu.map((m, j) => j === i ? { ...m, slug: e.target.value } : m) })}>{docs.data?.filter((d) => d.borrador.tipo === 'pagina').map((d) => d.borrador.tipo === 'pagina' && <option key={d.clave} value={d.borrador.slug}>{d.borrador.titulo}{d.publicado ? '' : ' (sin publicar)'}</option>)}</Select>
-          <Button variant="ghost" size="sm" disabled={i === 0} onClick={() => { const menu = [...contenido.menu]; [menu[i], menu[i - 1]] = [menu[i - 1], menu[i]]; actualizar({ ...contenido, menu }); }}>Subir</Button>
-          <Button variant="ghost" size="sm" onClick={() => actualizar({ ...contenido, menu: contenido.menu.filter((_, j) => j !== i) })}>Quitar</Button>
-        </div>)}
-        <Button variant="secondary" disabled={contenido.menu.length >= 20} onClick={() => actualizar({ ...contenido, menu: [...contenido.menu, { etiqueta: 'Inicio', slug: 'inicio' }] })}>Añadir enlace</Button>
-      </Card>}
-      {verHistorial && <Card className="mt-6 p-5"><h2 className="mb-3 font-semibold">Historial de cambios</h2>
-        {historial.isLoading ? <Spinner /> : historial.error ? <ErrorState error={historial.error} onRetry={historial.refetch} /> : !historial.data?.length ? <p className="text-sm text-slate-500">Todavía no hay revisiones.</p> : historial.data.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-3 text-sm"><span>{r.accion} · {r.autorNombre} · {formatFechaHora(r.fecha)}</span><Button size="sm" variant="secondary" disabled={ocupado || sucio} onClick={async () => { aceptar(await accion.mutateAsync({ clave, version: base.version, accion: 'restaurar', revisionId: r.id })); }}>Restaurar como borrador</Button></div>)}
-      </Card>}
-    </>}
-    {dialog}
-  </>;
+      </Link>
+
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Páginas</h2>
+      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {paginas.map((d) => <TarjetaPagina key={d.clave} doc={d} />)}
+        <button
+          type="button"
+          onClick={() => setNueva(true)}
+          className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-5 text-slate-500 transition hover:border-brand-400 hover:text-brand-700"
+        >
+          <FilePlus2 className="size-7" />
+          <b>Crear una página nueva</b>
+        </button>
+      </div>
+
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">También puedes cambiar</h2>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {configuracion && <TarjetaAtajo to={`/cms/${configuracion.clave}`} icono={Palette} titulo="Diseño, colores y menú" texto="Elige el estilo de la web, sus colores, el logo y el menú." />}
+        <TarjetaAtajo to="/biblioteca" icono={Images} titulo="Fotos" texto="Sube las fotos que usarás en la web." />
+        {esAdmin && (
+          <>
+            <TarjetaAtajo to="/servicios" icono={Wrench} titulo="Lista de servicios" texto="Los servicios que se muestran en la web." />
+            <TarjetaAtajo to="/proyectos-realizados" icono={FolderKanban} titulo="Proyectos realizados" texto="Las obras del portafolio, con su foto." />
+            <TarjetaAtajo to="/datos-empresa" icono={Contact} titulo="Teléfono, correo y redes" texto="Datos de contacto que aparecen en la web." />
+          </>
+        )}
+      </div>
+
+      <NuevaPagina abierto={nueva} onClose={() => setNueva(false)} existentes={paginas.map((p) => p.borrador.slug)} />
+    </>
+  );
 }

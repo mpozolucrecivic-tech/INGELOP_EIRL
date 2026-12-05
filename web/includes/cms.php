@@ -7,6 +7,93 @@ function cms_documento(string $clave): ?array
     return is_array($doc) ? $doc : null;
 }
 
+// ---------- Páginas originales editables sobre su plantilla (tipo "plantilla") ----------
+
+/** El contenido editado de la página actual, si es una de las originales; null = todo como viene en la plantilla */
+function cms_plantilla(): ?array
+{
+    global $pagina;
+    $doc = cms_documento('pagina.' . ($pagina ?? ''));
+    return ($doc['tipo'] ?? '') === 'plantilla' ? $doc : null;
+}
+
+/** true dentro del editor de la intranet (vista previa): los textos y fotos llevan sus marcas */
+function cms_en_editor(): bool
+{
+    return isset($_GET['vista_previa']);
+}
+
+/** Lo que va *entre asteriscos* se pinta con el color de la marca */
+function cms_resaltar(string $html): string
+{
+    return (string) preg_replace('/\*([^*\n]+)\*/u', '<span class="resaltado">$1</span>', $html);
+}
+
+/**
+ * Texto editable de una página original: el cambiado en la intranet o, si no, el que trae la plantilla.
+ * $largo: admite varios renglones. En el editor se marca para editarlo en la misma página.
+ */
+function txt(string $clave, string $defecto, string $etiqueta = '', bool $largo = false): string
+{
+    $v = cms_plantilla()['campos'][$clave] ?? null;
+    $valor = is_string($v) ? $v : $defecto;
+    $html = cms_resaltar(e($valor));
+    if ($largo) $html = nl2br($html, false);
+    if (!cms_en_editor()) return $html;
+    return '<span data-campo="' . e($clave) . '" data-etiqueta="' . e($etiqueta) . '" data-defecto="' . e($defecto) . '"'
+        . ($largo ? ' data-largo' : '') . '>' . $html . '</span>';
+}
+
+/** Foto editable de una página original: la elegida en la intranet o la que trae la plantilla (URL sin escapar) */
+function foto_web(string $clave, string $defecto): string
+{
+    $id = cms_plantilla()['fotos'][$clave] ?? null;
+    return is_int($id) && $id > 0 ? cms_medio_url($id) : $defecto;
+}
+
+/** Atributos de una foto editable (solo en el editor) */
+function foto_attr(string $clave, string $etiqueta, string $defecto): string
+{
+    if (!cms_en_editor()) return '';
+    return ' data-foto="' . e($clave) . '" data-etiqueta="' . e($etiqueta) . '" data-foto-url="' . e(foto_web($clave, $defecto)) . '" data-foto-defecto="' . e($defecto) . '"';
+}
+
+// ---------- Orden y visibilidad de las partes de una página original ----------
+// Cada parte se captura con parte()/fin_parte() y se imprime al final, con imprimir_partes(),
+// en el orden elegido en la intranet. Las ocultas no salen en la web; en el editor salen atenuadas.
+
+$GLOBALS['PARTES'] = [];
+
+function parte(string $id): void
+{
+    $GLOBALS['PARTE_ACTUAL'] = $id;
+    ob_start();
+}
+
+function fin_parte(): void
+{
+    $GLOBALS['PARTES'][$GLOBALS['PARTE_ACTUAL']] = (string) ob_get_clean();
+}
+
+function imprimir_partes(): void
+{
+    $partes = $GLOBALS['PARTES'];
+    $doc = cms_plantilla();
+    $orden = array_values(array_filter((array) ($doc['orden'] ?? []), fn ($id) => is_string($id) && isset($partes[$id])));
+    foreach (array_keys($partes) as $id) if (!in_array($id, $orden, true)) $orden[] = $id; // las nuevas, al final
+    $ocultas = array_filter((array) ($doc['ocultas'] ?? []), 'is_string');
+    foreach ($orden as $id) {
+        if (!in_array($id, $ocultas, true)) { echo $partes[$id]; continue; }
+        if (cms_en_editor()) echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $partes[$id] . '</div>';
+    }
+}
+
+/** Atributos de una parte de la página (solo en el editor): al hacer clic, la intranet abre esa parte */
+function seccion(string $id, string $nombre): string
+{
+    return cms_en_editor() ? ' data-seccion="' . e($id) . '" data-seccion-nombre="' . e($nombre) . '"' : '';
+}
+
 function cms_url(string $slug): string
 {
     if ($slug === 'inicio') return 'index.php';
@@ -38,11 +125,15 @@ function cms_enlace_seguro(string $url): bool
 function cms_renderizar(array $doc): void
 {
     global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
-    if (isset($_GET['vista_previa'])) echo '<div class="contenedor" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
+    $previa = isset($_GET['vista_previa']);
+    // Fuera del editor de la intranet (enlace abierto en otra pestaña) se avisa que es un borrador
+    if ($previa) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
     $primero = true;
     foreach (($doc['bloques'] ?? []) as $b) {
         if (!($b['visible'] ?? false)) continue;
-        echo '<section class="seccion"><div class="contenedor texto-largo">';
+        // En la vista previa, cada bloque sabe cuál es para que la intranet lo abra al hacer clic
+        $marca = $previa && preg_match('/^[A-Za-z0-9_-]{1,80}$/', (string) ($b['id'] ?? '')) ? ' data-bloque="' . e((string) $b['id']) . '"' : '';
+        echo '<section class="seccion"' . $marca . '><div class="contenedor texto-largo">';
         $tag = $primero ? 'h1' : 'h2';
         $titulo = (string) ($b['titulo'] ?? '');
         if ($titulo !== '') { echo '<' . $tag . '>' . e($titulo) . '</' . $tag . '>'; $primero = false; }
@@ -77,4 +168,71 @@ function cms_renderizar(array $doc): void
         if (!empty($b['botonTexto']) && cms_enlace_seguro($url)) echo '<p><a class="boton boton--primario" href="' . e($url) . '">' . e($b['botonTexto']) . '</a></p>';
         echo '</div></section>';
     }
+}
+
+/**
+ * Solo en la vista previa y dentro del editor de la intranet (header.php la llama). Comunica la página con el
+ * editor con postMessage, siempre limitado al origen de INTRANET_URL:
+ *  - avisa dónde está mirando la persona (para volver al mismo punto cuando la vista se actualiza);
+ *  - aplica al instante el diseño y la paleta que se están eligiendo;
+ *  - al hacer clic en un bloque, pide a la intranet que lo abra para editarlo.
+ */
+function cms_script_editor(): void
+{
+    $origen = origen_intranet();
+    if ($origen === '') return;
+    echo '<style>'
+        . 'html.en-editor{scroll-behavior:auto}'
+        . 'html.en-editor .aviso-borrador{display:none}'
+        . 'html.en-editor [data-bloque],html.en-editor [data-seccion]{cursor:pointer;position:relative}'
+        . 'html.en-editor [data-bloque]:hover,html.en-editor [data-seccion]:hover{outline:4px dashed var(--marca-500);outline-offset:-8px}'
+        . 'html.en-editor [data-bloque]:hover::after,html.en-editor [data-seccion]:hover::after{content:"\270E  Editar: " attr(data-seccion-nombre);position:absolute;top:16px;right:16px;z-index:40;'
+        . 'background:var(--marca-600);color:#fff;font:700 20px/1 system-ui,sans-serif;padding:12px 18px;border-radius:10px;box-shadow:0 6px 16px rgb(0 0 0/.2);pointer-events:none}'
+        . 'html.en-editor [data-bloque]:hover::after{content:"\270E  Editar este bloque"}'
+        . 'html.en-editor [data-campo]{cursor:text;border-radius:4px;transition:box-shadow .15s}'
+        . 'html.en-editor [data-campo]:hover{box-shadow:0 0 0 2px rgb(var(--marca-400-rgb) / .9)}'
+        . 'html.en-editor [data-campo]:focus{outline:none;box-shadow:0 0 0 3px var(--marca-500);background:rgb(var(--marca-500-rgb) / .08)}'
+        . 'html.en-editor [data-revelar]{opacity:1!important;transform:none!important}'
+        . 'html.en-editor .parte-oculta{position:relative;opacity:.35;filter:grayscale(1)}'
+        . 'html.en-editor .parte-oculta::before{content:"Oculta: no se ve en la web";position:absolute;top:16px;left:16px;z-index:41;background:#202625;color:#fff;font:700 18px/1 system-ui,sans-serif;padding:10px 14px;border-radius:8px}'
+        . '</style>';
+    $disenos = json_encode(['fotografico', 'dividido', 'minimalista', 'oscuro', 'corporativo', 'audaz', 'startup', 'editorial', 'calido']);
+    $paletas = json_encode(['verde', 'azul', 'petroleo', 'terracota', 'grafito', 'vino']);
+    // Comunicación con el editor (siempre limitada al origen de la intranet)
+    echo '<script>(function(){if(window.parent===window)return;var o=' . json_encode($origen) . ',D=' . $disenos . ',P=' . $paletas . ';'
+        . 'var r=document.documentElement;r.classList.add("en-editor");'
+        . 'function avisar(m){window.parent.postMessage(m,o);}'
+        // texto del campo <-> valor con *resaltado* y saltos de línea
+        . 'function ser(el){var s="";el.childNodes.forEach(function(n){if(n.nodeType===3)s+=n.nodeValue;else if(n.nodeName==="BR")s+="\n";'
+        . 'else if(n.classList&&n.classList.contains("resaltado"))s+="*"+n.textContent+"*";else s+=ser(n);});return s;}'
+        . 'function ren(v,largo){var d=document.createElement("div");d.textContent=v;var h=d.innerHTML.replace(/\*([^*\n]+)\*/g,"<span class=\"resaltado\">$1</span>");return largo?h.replace(/\n/g,"<br>"):h;}'
+        . 'function seccionDe(el){var s=el.closest("[data-seccion]");return s?s.getAttribute("data-seccion"):"";}'
+        // inventario de la página para el panel del editor
+        . 'function inventario(){var sec=[],vistos={};document.querySelectorAll("[data-seccion]").forEach(function(s){var id=s.getAttribute("data-seccion");if(vistos[id])return;vistos[id]=1;sec.push({id:id,nombre:s.getAttribute("data-seccion-nombre"),oculta:!!s.closest("[data-oculta]")});});'
+        . 'var campos=[],ya={};document.querySelectorAll("[data-campo]").forEach(function(c){var k=c.getAttribute("data-campo");if(ya[k])return;ya[k]=1;'
+        . 'campos.push({clave:k,etiqueta:c.getAttribute("data-etiqueta"),defecto:c.getAttribute("data-defecto"),valor:ser(c),largo:c.hasAttribute("data-largo"),seccion:seccionDe(c)});});'
+        . 'var fotos=[];document.querySelectorAll("[data-foto]").forEach(function(f){fotos.push({clave:f.getAttribute("data-foto"),etiqueta:f.getAttribute("data-etiqueta"),'
+        . 'url:new URL(f.getAttribute("data-foto-url"),location.href).href,defecto:new URL(f.getAttribute("data-foto-defecto"),location.href).href,seccion:seccionDe(f)});});'
+        . 'avisar({tipo:"ingelop-inventario",secciones:sec,campos:campos,fotos:fotos});}'
+        // escribir directamente sobre la página
+        . 'function activar(){document.querySelectorAll("[data-campo]").forEach(function(c){c.setAttribute("contenteditable","true");c.setAttribute("spellcheck","true");'
+        . 'c.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();if(c.hasAttribute("data-largo"))document.execCommand("insertLineBreak");}});'
+        . 'c.addEventListener("paste",function(e){e.preventDefault();document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text/plain"));});'
+        . 'c.addEventListener("input",function(){var k=c.getAttribute("data-campo"),v=ser(c);'
+        . 'document.querySelectorAll("[data-campo=\""+k+"\"]").forEach(function(x){if(x!==c)x.innerHTML=ren(v,x.hasAttribute("data-largo"));});'
+        . 'avisar({tipo:"ingelop-campo-editado",clave:k,valor:v});});});}'
+        . 'if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",activar);else activar();'
+        . 'var t=0;window.addEventListener("scroll",function(){clearTimeout(t);t=setTimeout(function(){avisar({tipo:"ingelop-scroll",y:window.scrollY});},80);},{passive:true});'
+        . 'window.addEventListener("message",function(e){if(e.origin!==o||!e.data)return;var d=e.data;'
+        . 'if(d.tipo==="ingelop-ir"&&typeof d.y==="number"){window.scrollTo(0,d.y);}'
+        . 'if(d.tipo==="ingelop-campo"&&typeof d.clave==="string"&&typeof d.valor==="string"){document.querySelectorAll("[data-campo]").forEach(function(x){'
+        . 'if(x.getAttribute("data-campo")===d.clave&&x!==document.activeElement)x.innerHTML=ren(d.valor,x.hasAttribute("data-largo"));});}'
+        . 'if(d.tipo==="ingelop-tema"&&document.body){var c=document.body.className;'
+        . 'if(D.indexOf(d.diseno)>=0)c=c.replace(/\bdiseno-[a-z]+/,"diseno-"+d.diseno);'
+        . 'if(P.indexOf(d.paleta)>=0)c=c.replace(/\bpaleta-[a-z]+/,"paleta-"+d.paleta);document.body.className=c;}});'
+        // clics: nada navega; un bloque o una parte se abre en el editor
+        . 'document.addEventListener("click",function(e){var a=e.target.closest("a,button");if(a&&!e.target.closest("[data-campo]"))e.preventDefault();'
+        . 'var b=e.target.closest("[data-bloque]");if(b){e.preventDefault();avisar({tipo:"ingelop-editar-bloque",bloque:b.getAttribute("data-bloque")});return;}'
+        . 'var s=e.target.closest("[data-seccion]");if(s){if(a)e.preventDefault();avisar({tipo:"ingelop-editar-seccion",seccion:s.getAttribute("data-seccion"),campo:(e.target.closest("[data-campo]")||{getAttribute:function(){return null;}}).getAttribute("data-campo")});}},true);'
+        . 'window.addEventListener("load",function(){inventario();avisar({tipo:"ingelop-lista"});});})();</script>';
 }

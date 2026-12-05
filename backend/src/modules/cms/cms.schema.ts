@@ -32,15 +32,39 @@ export const paginaSchema = z.object({
   if (p.slug === 'contacto' && contactos === 0)
     ctx.addIssue({ code: 'custom', path: ['bloques'], message: 'La página de contacto debe incluir el formulario visible' });
 });
+/**
+ * Las 5 páginas originales de la web se editan SOBRE SU PLANTILLA PHP: se guardan solo los textos y las fotos
+ * que se cambiaron (por clave, p. ej. "portada.titulo"); lo demás usa el texto que trae la plantilla.
+ */
+export const PAGINAS_PLANTILLA = ['inicio', 'nosotros', 'servicios', 'proyectos', 'contacto'] as const;
+const claveCampo = z.string().max(80).regex(/^[a-z0-9]+(?:[._-][a-z0-9]+)*$/);
+export const plantillaSchema = z.object({
+  tipo: z.literal('plantilla'),
+  slug: z.enum(PAGINAS_PLANTILLA),
+  titulo: z.string().trim().min(1).max(200),
+  descripcion: z.string().trim().max(300).default(''),
+  imagenSocialId: z.number().int().positive().nullable().default(null),
+  campos: z.record(claveCampo, z.string().max(3000)).default({})
+    .refine((c) => Object.keys(c).length <= 400, 'Demasiados textos'),
+  fotos: z.record(claveCampo, z.number().int().positive()).default({})
+    .refine((f) => Object.keys(f).length <= 60, 'Demasiadas fotos'),
+  // Orden de las partes de la página y las que no se muestran (ids de parte(), p. ej. "portada")
+  orden: z.array(z.string().regex(/^[a-z]+$/).max(40)).max(30).default([]),
+  ocultas: z.array(z.string().regex(/^[a-z]+$/).max(40)).max(30).default([]),
+});
+
 export const configuracionSchema = z.object({
   tipo: z.literal('configuracion'),
   nombre: z.string().trim().min(1).max(100),
   subtitulo: z.string().trim().max(120),
   descripcion: z.string().trim().max(500),
   logoId: z.number().int().positive().nullable().default(null),
+  // Aspecto de la web (clases de web/assets/css/temas.css)
+  diseno: z.enum(['fotografico', 'dividido', 'minimalista', 'oscuro', 'corporativo', 'audaz', 'startup', 'editorial', 'calido']).default('fotografico'),
+  paleta: z.enum(['verde', 'azul', 'petroleo', 'terracota', 'grafito', 'vino']).default('verde'),
   menu: z.array(z.object({ etiqueta: z.string().trim().min(1).max(60), slug: slugSchema })).max(20),
 });
-export const contenidoSchema = z.union([paginaSchema, configuracionSchema]);
+export const contenidoSchema = z.union([paginaSchema, plantillaSchema, configuracionSchema]);
 export const guardarCmsSchema = z.object({ version: z.number().int().nonnegative(), contenido: contenidoSchema });
 export const versionSchema = z.object({ version: z.number().int().positive() });
 export const claveParams = z.object({ clave: z.string().regex(/^(configuracion|pagina\.[a-z0-9]+(?:-[a-z0-9]+)*)$/).max(90) });

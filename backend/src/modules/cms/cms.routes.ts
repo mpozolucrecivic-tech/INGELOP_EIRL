@@ -5,7 +5,7 @@ import { requireEditorWeb, requireRole } from '../../middlewares/auth';
 import { validate } from '../../middlewares/validate';
 import { uploadFotoCms } from '../../middlewares/upload';
 import * as controller from './cms.controller';
-import { claveParams, guardarCmsSchema, medioParams, versionSchema } from './cms.schema';
+import { claveParams, contenidoSchema, guardarCmsSchema, medioParams, versionSchema } from './cms.schema';
 
 // ---------- Públicas (las usa el PHP de la web): se montan ANTES de verifyToken ----------
 export const cmsPublicRoutes = Router();
@@ -28,6 +28,7 @@ router.post(
   validate({ params: claveParams, body: versionSchema.extend({ revisionId: z.number().int().positive() }) }),
   controller.restaurar,
 );
+router.post('/cms/documentos/:clave/vista-en-vivo', validate({ params: claveParams, body: z.object({ contenido: contenidoSchema }) }), controller.vistaEnVivo);
 router.post('/cms/documentos/:clave/vista-previa', validate({ params: claveParams, body: versionSchema }), controller.crearVistaPrevia);
 router.get('/cms/medios', controller.listarMedios);
 router.post('/cms/medios', uploadFotoCms, controller.subirMedio);

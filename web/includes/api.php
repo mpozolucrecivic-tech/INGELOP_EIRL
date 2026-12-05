@@ -23,6 +23,24 @@ define('API_URL', rtrim(getenv('API_URL') !== false ? (string) getenv('API_URL')
 // Solo cambia dentro de Docker, donde "localhost" es el contenedor: ver docker-compose.yml.
 define('API_URL_SERVIDOR', rtrim(getenv('API_URL_SERVIDOR') !== false ? (string) getenv('API_URL_SERVIDOR') : API_URL, '/'));
 
+// Dirección de la intranet. Solo ella (además de la propia web) puede mostrar estas páginas dentro de su editor,
+// para comparar «Ahora en la web» con «Con tus cambios». Ningún otro sitio puede incrustarlas.
+define('INTRANET_URL', rtrim(getenv('INTRANET_URL') !== false ? (string) getenv('INTRANET_URL') : 'http://localhost:5173', '/'));
+
+/** Origen (esquema://host[:puerto]) de INTRANET_URL, o '' si no es una URL válida */
+function origen_intranet(): string
+{
+    $p = parse_url(INTRANET_URL);
+    if (!is_array($p) || !in_array($p['scheme'] ?? '', ['http', 'https'], true) || !preg_match('/^[a-z0-9.-]+$/i', $p['host'] ?? '')) return '';
+    return $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . (int) $p['port'] : '');
+}
+
+// frame-ancestors reemplaza a X-Frame-Options en los navegadores: solo la web y la intranet pueden incrustarla
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    $origen = origen_intranet();
+    header("Content-Security-Policy: frame-ancestors 'self'" . ($origen !== '' ? ' ' . $origen : ''));
+}
+
 // ---------------------------------------------------------------------------
 // Contenido editable desde la intranet (datos de contacto publicados y proyectos realizados).
 // El PHP lo pide a la API ANTES de enviar la página (lo ven Google y los visitantes sin esperar).

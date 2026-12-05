@@ -27,6 +27,8 @@ services:
     # El PHP lee la API del lado del servidor: dentro del contenedor, la API de tu PC es host.docker.internal
     environment:
       API_URL_SERVIDOR: http://host.docker.internal:4000/api/v1
+      # La intranet puede mostrar la vista previa de las páginas dentro de su editor
+      INTRANET_URL: http://localhost:5173
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

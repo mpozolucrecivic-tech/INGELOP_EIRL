@@ -19,6 +19,7 @@ import { Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
 import { ICONOS_WEB } from '@/lib/format';
 import type { Servicio } from '@/types/api';
+import { VolverWeb } from '@/components/cms/VolverWeb';
 
 /** Mismos formatos y tamaño que valida la API (MAX_FOTO_MB) */
 const FORMATOS_FOTO = '.jpg,.jpeg,.png,.webp';
@@ -53,6 +54,7 @@ export default function ServiciosPage() {
 
   return (
     <>
+      <VolverWeb />
       <PageHeader
         title="Servicios de la web"
         subtitle="Lo que aparece en la web informativa, en este mismo orden. Los servicios ocultos no se muestran al público."

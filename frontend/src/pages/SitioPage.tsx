@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge, Card, ErrorState, PageHeader, Spinner } from '@/components/ui/Display';
 import { Input } from '@/components/ui/Field';
 import type { ClaveSitio, DatoSitio } from '@/types/api';
+import { VolverWeb } from '@/components/cms/VolverWeb';
 
 /** Cómo se muestra cada dato en el formulario (las claves y su validación están en la API) */
 const CAMPOS: { clave: ClaveSitio; label: string; placeholder: string; hint?: string; grupo: 'Contacto' | 'Redes sociales' }[] = [
@@ -56,6 +57,7 @@ export default function SitioPage() {
 
   return (
     <>
+      <VolverWeb />
       <PageHeader
         title="Datos de la empresa"
         subtitle="Los datos de contacto que muestra la página web. Puedes guardarlos y publicarlos cuando la empresa lo apruebe."

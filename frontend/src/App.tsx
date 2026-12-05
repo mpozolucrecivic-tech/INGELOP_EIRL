@@ -12,7 +12,6 @@ const ProyectosPage = lazy(() => import('@/pages/ProyectosPage'));
 const ProyectoPage = lazy(() => import('@/pages/proyecto/ProyectoPage'));
 const UsuariosPage = lazy(() => import('@/pages/UsuariosPage'));
 const ClientesPage = lazy(() => import('@/pages/ClientesPage'));
-const TrabajadoresPage = lazy(() => import('@/pages/TrabajadoresPage'));
 const ServiciosPage = lazy(() => import('@/pages/ServiciosPage'));
 const MensajesPage = lazy(() => import('@/pages/MensajesPage'));
 const AuditoriaPage = lazy(() => import('@/pages/AuditoriaPage'));
@@ -22,6 +21,8 @@ const SitioPage = lazy(() => import('@/pages/SitioPage'));
 const PortafolioPage = lazy(() => import('@/pages/PortafolioPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const CmsPage = lazy(() => import('@/pages/CmsPage'));
+const CmsEditorPage = lazy(() => import('@/pages/CmsEditorPage'));
+const CmsPlantillasPage = lazy(() => import('@/pages/CmsPlantillasPage'));
 const MediosPage = lazy(() => import('@/pages/MediosPage'));
 const GastosEmpresaPage = lazy(() => import('@/pages/GastosEmpresaPage'));
 const MiCuentaPage = lazy(() => import('@/pages/MiCuentaPage'));
@@ -70,6 +71,8 @@ export default function App() {
           <Route path="/mi-cuenta" element={<MiCuentaPage />} />
           <Route element={<RequireEditor />}>
             <Route path="/cms" element={<CmsPage />} />
+            <Route path="/cms/plantillas" element={<CmsPlantillasPage />} />
+            <Route path="/cms/:clave" element={<CmsEditorPage />} />
             <Route path="/biblioteca" element={<MediosPage />} />
           </Route>
           <Route element={<RequireAdmin />}>
@@ -77,7 +80,6 @@ export default function App() {
             <Route path="/clientes" element={<ClientesPage />} />
             <Route path="/gastos-empresa" element={<GastosEmpresaPage />} />
             <Route path="/cobranzas" element={<CobranzasPage />} />
-            <Route path="/trabajadores" element={<TrabajadoresPage />} />
             <Route path="/servicios" element={<ServiciosPage />} />
             <Route path="/mensajes" element={<MensajesPage />} />
             <Route path="/auditoria" element={<AuditoriaPage />} />

@@ -47,6 +47,12 @@ export async function restaurar(req: Request, res: Response) {
   res.json(await cms.cambiar(String(req.params.clave), req.body.version, req.usuario.id, 'RESTAURAR', undefined, req.body.revisionId));
 }
 
+/** Vista en vivo de lo que se está editando: se pide a cada cambio, por eso no se registra en la auditoría */
+export async function vistaEnVivo(req: Request, res: Response) {
+  res.locals.sinAuditoria = true;
+  res.json(cms.crearVistaEnVivo(String(req.params.clave), req.body.contenido, req.usuario.id));
+}
+
 export async function crearVistaPrevia(req: Request, res: Response) {
   res.json(await cms.crearVistaPrevia(String(req.params.clave), req.body.version, req.usuario.id));
 }

@@ -18,12 +18,25 @@ La migración agrega tres tablas y el permiso `Usuario.puedeEditarWeb`; no borra
 
 ## Preparar y publicar contenido
 
-1. Entra en **Página web → Editor de páginas**. Hay documentos iniciales para las cinco páginas actuales y para **Marca y menú**.
-2. Edita títulos, descripciones para buscadores y secciones. Cada sección puede contener texto e imagen, servicios, proyectos realizados o el formulario de contacto. El formulario solo se permite en la página `contacto`.
-3. Ordena las secciones, oculta las que no quieras mostrar y configura botones con enlaces HTTPS o páginas locales `.php`.
-4. Pulsa **Guardar borrador**. La versión publicada sigue siendo la misma.
-5. Pulsa **Vista previa** y abre el enlace. Dura diez minutos y deja de ser válido si cambia el documento o se revoca el acceso de su autor.
-6. La jefatura pulsa **Publicar**. La web mostrará las secciones del documento editorial en lugar del cuerpo de la plantilla original.
+La intranet presenta el CMS con lenguaje sencillo, pensado para personas sin conocimientos técnicos. Incluye una explicación «¿Cómo funciona?» en la propia pantalla.
+
+1. Entra en **Página web → Mi página web**. Verás una tarjeta por página (Inicio, Nosotros, Servicios, Proyectos, Contacto y las que se creen), con su estado: *Publicada*, *Cambios sin publicar*, *Sin publicar* o *Sin cambios*. Debajo están los atajos a **Logo y menú**, **Fotos** y, para la jefatura, **Lista de servicios**, **Proyectos realizados** y **Teléfono, correo y redes**.
+2. Al abrir una página, la izquierda muestra sus **bloques** (en la API: `bloques`) y la derecha una **vista en vivo** de la web PHP real (computadora o celular), que se actualiza mientras se edita, sin guardar. Cada bloque muestra solo los campos que usa: *Texto con foto* (título, texto, foto y botón opcional), *Lista de servicios*, *Proyectos realizados* y *Formulario de contacto* (solo en `contacto`, y no se puede borrar ni ocultar).
+3. **Guardar cambios** guarda el borrador. La versión publicada sigue siendo la misma.
+4. La jefatura pulsa **Publicar en la web**. Quien tiene el permiso «Puede preparar páginas…» ve «Guardado. La jefatura lo publicará».
+5. **Versiones anteriores** lista el historial y permite recuperar cualquier versión como borrador. **Quitar de la web…** retira la publicación.
+
+Las fotos se suben en **Fotos** (arrastrando o eligiendo archivos) y se eligen con miniatura desde cada bloque con **Poner una foto**; también se pueden subir desde ese mismo selector. El título, la descripción para Google y la imagen para redes están en el apartado opcional «Cómo aparece en Google y al compartir en redes».
+
+**Páginas originales sobre su plantilla.** Inicio, Nosotros, Servicios, Proyectos y Contacto son documentos de tipo `plantilla`: la web PHP sigue usando `index.php`, `nosotros.php`… y solo cambia lo que se editó. Cada texto fijo de esas plantillas se escribe `txt('clave', 'texto original', 'Etiqueta', $largo)`, cada foto de fondo `foto_web('clave', 'ruta original')`, y cada parte se captura con `parte('id')` / `fin_parte()` e `imprimir_partes()` la imprime en el orden elegido. El documento guarda `campos` (textos cambiados), `fotos` (ids de la biblioteca), `orden` y `ocultas`. Lo que va *entre asteriscos* se pinta con el color de la marca. Sin cambios, la página es idéntica a la plantilla. La plantilla es la única fuente de los textos originales: en la vista previa, la página informa al editor sus partes y campos (`postMessage` `ingelop-inventario`), y los textos se pueden escribir en el panel o directamente sobre la página (`contenteditable`).
+
+**Temas y colores.** En **Diseño, colores y menú** (documento `configuracion`) se elige una de 9 plantillas (`diseno`: `fotografico` = Constructora, `audaz`, `startup`, `dividido`, `calido`, `editorial`, `minimalista`, `oscuro`, `corporativo`), también desde la galería **Plantillas** (`/cms/plantillas`), que muestra cada una con la web real (`index.php?muestra_tema=…&muestra_paleta=…`, solo cambia el aspecto de esa vista y lleva `noindex`) y una de 6 paletas (`paleta`: `verde`, `azul`, `petroleo`, `terracota`, `grafito`, `vino`). `header.php` añade al `<body>` las clases `diseno-*` y `paleta-*` (solo valores de la lista) y `web/assets/css/temas.css` las define: las paletas redefinen las variables `--marca-*`; los temas cambian la estructura visual (portada dividida, sin fotos, todo oscuro, barra de contacto y menú sólido…) sin tocar el HTML. Sin documento publicado, la web usa Constructora y Verde INGELOP.
+
+**Clic para editar.** En la vista previa (`vista_previa`), cada bloque sale con `data-bloque="<id>"` y un script que, solo si la página está dentro de la intranet, envía `postMessage({tipo: 'ingelop-editar-bloque', bloque})` al origen de `INTRANET_URL`. El editor comprueba que el mensaje venga del origen de la web y abre ese bloque. Las páginas públicas no llevan nada de esto.
+
+**Vista en vivo.** Cada cambio en el editor (con medio segundo de espera) llama a `POST /cms/documentos/:clave/vista-en-vivo` con el contenido sin guardar. La API lo valida, lo guarda **solo en memoria** 10 minutos (no crea versiones ni historial ni registros de auditoría) y devuelve una URL de vista previa con un token de propósito `cms-preview-live`. La intranet carga esa URL en un segundo marco oculto y lo muestra cuando está listo, en el mismo punto de la página. El diseño y la paleta se aplican al instante por `postMessage`. Con varias instancias de la API haría falta un almacén compartido; el despliegue actual usa una sola.
+
+**Vista previa incrustada.** La web PHP envía `Content-Security-Policy: frame-ancestors 'self' <INTRANET_URL>` en todas sus páginas, para que solo la intranet pueda mostrarlas al lado del editor (vista en vivo). Ningún otro sitio puede incrustarlas. Configura `INTRANET_URL` en el servidor de la web (en Docker ya viene en `docker-compose.yml` y `deploy/docker-compose.prod.yml`; en un hosting compartido, edita el valor por defecto en `web/includes/api.php`).
 
 Los documentos iniciales ofrecen textos de partida; no son una copia visual exacta de las plantillas PHP originales. Revisa las secciones en vista previa antes de su primera publicación. Hasta publicar, las páginas originales conservan su cuerpo anterior.
 

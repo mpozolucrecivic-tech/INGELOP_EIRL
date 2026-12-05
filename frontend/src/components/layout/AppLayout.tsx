@@ -5,15 +5,12 @@ import {
   Briefcase,
   Building2,
   CircleHelp,
-  Contact,
   FileText,
   FolderOpen,
-  HardHat,
-  Images,
   Inbox,
   KeyRound,
   Landmark,
-  Layers,
+  Globe,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -55,7 +52,6 @@ const navGrupos: { titulo?: string; items: NavItem[] }[] = [
       { to: '/clientes', label: 'Clientes', icon: Briefcase, acceso: 'admin' },
       { to: '/cobranzas', label: 'Cobranzas', icon: Landmark, acceso: 'admin' },
       { to: '/gastos-empresa', label: 'Gastos de la empresa', icon: Wallet, acceso: 'admin' },
-      { to: '/trabajadores', label: 'Personal y tarifas', icon: HardHat, acceso: 'admin' },
       { to: '/usuarios', label: 'Accesos', icon: KeyRound, acceso: 'admin' },
       { to: '/auditoria', label: 'Auditoría', icon: ShieldCheck, acceso: 'admin' },
     ],
@@ -63,11 +59,8 @@ const navGrupos: { titulo?: string; items: NavItem[] }[] = [
   {
     titulo: 'Página web',
     items: [
-      { to: '/cms', label: 'Contenido', icon: Layers, acceso: 'editor' },
-      { to: '/biblioteca', label: 'Biblioteca', icon: Images, acceso: 'editor' },
-      { to: '/datos-empresa', label: 'Datos de la empresa', icon: Contact, acceso: 'admin' },
-      { to: '/servicios', label: 'Servicios', icon: Layers, acceso: 'admin' },
-      { to: '/proyectos-realizados', label: 'Portafolio', icon: Images, acceso: 'admin' },
+      // Páginas, fotos, logo, servicios, portafolio y datos de contacto se abren desde «Mi página web»
+      { to: '/cms', label: 'Mi página web', icon: Globe, acceso: 'editor' },
       { to: '/mensajes', label: 'Mensajes', icon: Inbox, acceso: 'admin', contador: 'mensajes' },
     ],
   },
@@ -168,6 +161,10 @@ function nombreSeccion(pathname: string) {
   if (pathname === '/') return 'Inicio';
   if (pathname === '/mi-cuenta') return 'Mi cuenta';
   if (pathname.startsWith('/proyectos/')) return 'Detalle del proyecto';
+  // Pantallas de la web que se abren desde «Mi página web»
+  const web: Record<string, string> = { '/biblioteca': 'Mi página web · Fotos', '/servicios': 'Mi página web · Servicios', '/proyectos-realizados': 'Mi página web · Proyectos realizados', '/datos-empresa': 'Mi página web · Contacto y redes', '/cms/plantillas': 'Mi página web · Plantillas' };
+  if (web[pathname]) return web[pathname];
+  if (pathname.startsWith('/cms/')) return 'Mi página web';
   const item = navGrupos
     .flatMap((grupo) => grupo.items)
     .find((nav) => nav.to !== '/' && (pathname === nav.to || pathname.startsWith(`${nav.to}/`)));

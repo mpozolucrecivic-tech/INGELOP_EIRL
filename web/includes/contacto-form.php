@@ -1,4 +1,4 @@
-<section class="seccion">
+<section class="seccion"<?= seccion('formulario', 'Formulario de contacto') ?>>
     <div class="contenedor contacto">
         <div class="contacto__form">
             <?php if ($enviado): ?>

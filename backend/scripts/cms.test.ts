@@ -18,16 +18,20 @@ test('Enlaces y formularios rechazan contenido peligroso o ambiguo', () => {
   for (const url of ['javascript:alert(1)', 'data:text/html,x', '//otro.example', 'https://x.com\nmal', '../admin.php'])
     assert.equal(enlaceSchema.safeParse(url).success, false, url);
   for (const url of ['https://example.com', 'contacto.php', 'pagina.php?slug=equipo']) assert.equal(enlaceSchema.safeParse(url).success, true);
-  const pagina = structuredClone(predeterminados['pagina.contacto']);
-  assert.equal(pagina.tipo, 'pagina');
-  if (pagina.tipo !== 'pagina') return;
-  pagina.bloques.push({ ...pagina.bloques[0] });
-  assert.equal(contenidoSchema.safeParse(pagina).success, false);
-  // La página de contacto no puede quedarse sin formulario (ni quitándolo ni ocultándolo)
-  const sinFormulario = structuredClone(predeterminados['pagina.contacto']);
-  if (sinFormulario.tipo !== 'pagina') return;
-  assert.equal(contenidoSchema.safeParse({ ...sinFormulario, bloques: [] }).success, false);
-  assert.equal(contenidoSchema.safeParse({ ...sinFormulario, bloques: sinFormulario.bloques.map((b) => ({ ...b, visible: false })) }).success, false);
+  // Página hecha con bloques (las 5 originales se editan sobre su plantilla)
+  const bloque = { id: 'b1', tipo: 'texto' as const, visible: true, titulo: 'Hola', texto: '', medioId: null, botonTexto: '', botonUrl: '' };
+  const pagina = { tipo: 'pagina' as const, slug: 'equipo', titulo: 'Equipo', descripcion: '', imagenSocialId: null, bloques: [bloque] };
+  assert.equal(contenidoSchema.safeParse(pagina).success, true);
+  assert.equal(contenidoSchema.safeParse({ ...pagina, bloques: [bloque, { ...bloque }] }).success, false, 'ids repetidos');
+  // El formulario de contacto solo va en la página contacto
+  assert.equal(contenidoSchema.safeParse({ ...pagina, bloques: [{ ...bloque, tipo: 'contacto' }] }).success, false);
+  // Páginas originales: solo textos y fotos por clave segura
+  const plantilla = structuredClone(predeterminados['pagina.contacto']);
+  assert.equal(plantilla.tipo, 'plantilla');
+  assert.equal(contenidoSchema.safeParse({ ...plantilla, campos: { 'portada.titulo': 'Hola *mundo*' } }).success, true);
+  assert.equal(contenidoSchema.safeParse({ ...plantilla, campos: { '<script>': 'x' } }).success, false, 'clave insegura');
+  assert.equal(contenidoSchema.safeParse({ ...plantilla, fotos: { 'portada.foto': -1 } }).success, false, 'foto inválida');
+  assert.equal(contenidoSchema.safeParse({ ...plantilla, slug: 'equipo' }).success, false, 'solo las 5 originales');
 });
 
 // Prueba HTTP con persistencia simulada: no necesita una BD ni toca datos reales.
