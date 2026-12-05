@@ -229,6 +229,10 @@ En **Mensajes de la web** cada mensaje tiene un estado: **Por atender** → **Re
 
 Para probar el correo en local sin una cuenta real: `docker run -d --rm --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit`, con `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_FROM="INGELOP <no-responder@ingelop.test>"` y `CONTACTO_EMAIL=bandeja@ingelop.test`. Los correos se ven en http://localhost:8025.
 
+## App instalable (PWA)
+
+La intranet se instala como app en celulares (Android, iPhone) y computadoras (Chrome, Edge): ícono propio y ventana sin barra del navegador. Archivos: `frontend/public/manifest.webmanifest`, `frontend/public/sw.js` e íconos en `frontend/public/iconos/`. El *service worker* solo se registra en la versión compilada y guarda la «cáscara» de la app (HTML, JS, CSS, íconos); **nunca** guarda respuestas de `/api/`. Requiere HTTPS en producción (Caddy ya lo da); el `Caddyfile` sirve `sw.js` sin caché para que las versiones nuevas lleguen solas. En el menú lateral aparece **Instalar la app** mientras no esté instalada (en iPhone muestra los pasos de Safari).
+
 ## Auditoría y seguridad de accesos
 
 La intranet registra inicios de sesión (correctos, fallidos y bloqueados), accesos denegados, credenciales alteradas y **toda** creación, edición, eliminación, subida y descarga, con fecha, persona, **IP**, navegador y registro afectado. Los registros no se pueden editar ni borrar (trigger de PostgreSQL + cadena de huellas verificable). Incluye bloqueo por cuenta tras 5 fallos, alertas de seguridad (IP sospechosas, accesos desde una IP o navegador nuevo) y el último acceso de cada usuario. Cada persona cambia su contraseña en **Mi cuenta** o la recupera con un enlace por correo (un solo uso, 30 min); al cambiarla, o cuando la jefatura le asigna una nueva, se cierran sus sesiones abiertas. Detalle, conservación legal y cómo verificar la IP real en Render: [`docs/AUDITORIA.md`](docs/AUDITORIA.md).

@@ -44,5 +44,10 @@ www.{$DOMINIO_WEB} {
 		file_server
 		@assets path /assets/*
 		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# App instalable (PWA): el service worker siempre se revisa, así las versiones nuevas llegan solas
+		@sw path /sw.js
+		header @sw Cache-Control "no-cache"
+		@manifest path /manifest.webmanifest
+		header @manifest Content-Type "application/manifest+json"
 	}
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Building2, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning } from 'lucide-react';
+import { Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning } from 'lucide-react';
 import { Card, PageHeader } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 
@@ -17,6 +17,17 @@ interface Guia {
 const enlace = 'font-medium text-brand-700 hover:underline';
 
 const guias: Guia[] = [
+  {
+    icono: <Download className="size-5" />,
+    titulo: 'Instalar la intranet como app',
+    admin: false,
+    pasos: [
+      <>En la computadora (Chrome o Edge) o en un celular Android, abre el menú de la izquierda y pulsa <b>Instalar la app</b>. Confirma con <b>Instalar</b>.</>,
+      <>En iPhone o iPad, ábrela en <b>Safari</b>, toca <b>Compartir</b> y elige <b>Agregar a inicio</b>.</>,
+      <>Aparecerá el ícono de INGELOP en el escritorio o la pantalla de inicio. Se abre en su propia ventana y se actualiza sola.</>,
+    ],
+    consejo: <>Es la misma intranet: tus datos y permisos son los mismos. Necesita internet para ver la información.</>,
+  },
   {
     icono: <Layers className="size-5" />,
     titulo: 'Cambiar la página web',

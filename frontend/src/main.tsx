@@ -22,6 +22,11 @@ const queryClient = new QueryClient({
   },
 });
 
+// App instalable: el service worker solo se registra en la versión publicada (no en desarrollo)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => undefined); });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

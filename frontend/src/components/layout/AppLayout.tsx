@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useMensajesSinLeer } from '@/api/admin';
 import { useTiempoReal } from '@/api/tiempoReal';
+import { InstalarApp } from './InstalarApp';
 import { Campana } from './Campana';
 import { useAuth } from '@/context/AuthContext';
 import { Spinner } from '@/components/ui/Display';
@@ -123,6 +124,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
+      <InstalarApp />
       <div className="border-t border-slate-800 pt-4">
         <div className="flex items-center gap-1 px-1">
           <NavLink
