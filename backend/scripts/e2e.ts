@@ -603,6 +603,9 @@ async function main() {
   expectStatus('USUARIO no cambia el equipo', await call('PATCH', `/etapas/${E1}`, { token: U, json: { encargadosIds: [] } }), 403);
   const uno = await call('PATCH', `/etapas/${E1}`, { token: A, json: { encargadosIds: [usuarioId] } });
   check('quitar a alguien del equipo', uno.status === 200 && uno.body.encargados.length === 1 && uno.body.encargados[0].id === usuarioId, uno.body);
+  // Quien tiene acceso al proyecto pero no está en el equipo no puede enviar la etapa
+  const loginOtro = await call('POST', '/auth/login', { json: { email: `equipo.${sufijo}@gmail.com`, password: 'Clave12345' } });
+  expectStatus('fuera del equipo no envía a revisión', await call('POST', `/etapas/${E1}/enviar`, { token: loginOtro.body.token }), 403);
   await call('DELETE', `/usuarios/${otro.body.id}`, { token: A });
   expectStatus('no se repite la misma etapa', await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'EXPEDIENTE_TECNICO' } }), 409);
   expectStatus('no se vuelve a una etapa anterior', await call('POST', `/proyectos/${P}/etapas`, { token: A, json: { tipo: 'PREINVERSION' } }), 409);

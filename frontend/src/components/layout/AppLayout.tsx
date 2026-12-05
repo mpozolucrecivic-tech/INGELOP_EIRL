@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMensajesSinLeer } from '@/api/admin';
+import { useTiempoReal } from '@/api/tiempoReal';
 import { Campana } from './Campana';
 import { useAuth } from '@/context/AuthContext';
 import { Spinner } from '@/components/ui/Display';
@@ -174,6 +175,8 @@ function nombreSeccion(pathname: string) {
 export function AppLayout() {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const location = useLocation();
+  // Lo que cambian los demás y los avisos nuevos se ven al instante, sin recargar
+  useTiempoReal(true);
 
   useEffect(() => setMenuAbierto(false), [location.pathname]);
 

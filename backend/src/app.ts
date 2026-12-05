@@ -30,6 +30,7 @@ import sitioRoutes, { sitioPublicRoutes } from './modules/sitio/sitio.routes';
 import portafolioRoutes, { portafolioPublicRoutes } from './modules/portafolio/portafolio.routes';
 import cmsRoutes, { cmsPublicRoutes } from './modules/cms/cms.routes';
 import notificacionesRoutes from './modules/notificaciones/notificaciones.routes';
+import eventosRoutes, { avisarCambios } from './modules/eventos/eventos.routes';
 import cobrosRoutes from './modules/cobros/cobros.routes';
 import contratoRoutes from './modules/contrato/contrato.routes';
 
@@ -52,6 +53,7 @@ const api = Router();
 // 1) Rutas públicas: POST /auth/login (GET /auth/me aplica verifyToken en su propio router)
 //    y las que usa la web informativa: GET /servicios, GET /servicios/:id/foto, POST /contacto,
 //    GET /web (datos publicados + proyectos realizados) y GET /portafolio/:id/foto
+api.use(avisarCambios); // tras cada cambio, las pantallas abiertas de los demás se refrescan
 api.use(authRoutes);
 api.use(serviciosPublicRoutes);
 api.use(contactoPublicRoutes);
@@ -61,6 +63,7 @@ api.use(cmsPublicRoutes);
 
 // 2) A partir de aquí TODAS las rutas exigen JWT válido
 api.use(verifyToken);
+api.use(eventosRoutes); // conexión de actualización al instante (no se audita)
 // Registra en la auditoría todas las modificaciones, descargas y accesos denegados de la intranet
 api.use(auditarPeticion);
 api.use(auditoriaRoutes);

@@ -172,7 +172,8 @@ function CambiarEquipoModal({ etapa, proyectoId, onClose }: { etapa: Etapa; proy
 }
 
 function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; proyectoId: number; esUltima: boolean; documentos: Documento[] }) {
-  const { esAdmin } = useAuth();
+  const { esAdmin, usuario } = useAuth();
+  const enElEquipo = esAdmin || etapa.encargados.some((e) => e.id === usuario?.id);
   const accion = useAccionEtapa(proyectoId);
   const eliminarEtapa = useEliminarEtapa(proyectoId);
   const eliminarDoc = useEliminarDocumento();
@@ -181,7 +182,8 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
   const [subir, setSubir] = useState(false);
   const [cambiarEquipo, setCambiarEquipo] = useState(false);
   const aprobada = etapa.estado === 'APROBADO';
-  const puedeEnviar = etapa.estado === 'EN_ELABORACION' || etapa.estado === 'OBSERVADO';
+  // Solo el equipo de la etapa (o la jefatura) la envía a revisión
+  const puedeEnviar = enElEquipo && (etapa.estado === 'EN_ELABORACION' || etapa.estado === 'OBSERVADO');
 
   return (
     <Card>

@@ -101,6 +101,10 @@ export async function editarFechas(id: number, data: EditarEtapaInput) {
 export async function enviarARevision(usuario: UsuarioAutenticado, id: number) {
   const etapa = await buscar(id);
   await assertProjectAccess(usuario, etapa.proyectoId);
+  // Solo el equipo de la etapa (o la jefatura) la envía a revisión
+  if (usuario.rol !== 'ADMIN' && !(await prisma.etapaEncargado.findUnique({ where: { etapaId_usuarioId: { etapaId: id, usuarioId: usuario.id } } }))) {
+    throw AppError.forbidden('Solo el equipo de esta etapa puede enviarla a revisión');
+  }
   if (etapa.estado !== EstadoEtapa.EN_ELABORACION && etapa.estado !== EstadoEtapa.OBSERVADO) {
     throw AppError.conflict(etapa.estado === EstadoEtapa.EN_REVISION ? 'La etapa ya está en revisión' : 'La etapa ya está aprobada');
   }

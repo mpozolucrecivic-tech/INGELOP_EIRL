@@ -2,6 +2,7 @@ import { EstadoCobro, EstadoGarantia, EstadoObservacion, EstadoProyecto, EstadoR
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
 import type { ListarNotificacionesQuery } from './notificaciones.schema';
+import { publicarA } from '../eventos/eventos.service';
 
 export interface NuevaNotificacion {
   tipo: string;
@@ -31,6 +32,8 @@ export async function notificar(destinatarios: Iterable<number | null | undefine
     data: activos.map((u) => ({ usuarioId: u.id, tipo: n.tipo, titulo: n.titulo, mensaje: n.mensaje, enlace: n.enlace, clave: n.clave ? `${n.clave}:u${u.id}` : null })),
     skipDuplicates: true,
   });
+  // La campana de cada destinatario se actualiza al instante
+  if (count) publicarA(activos.map((u) => u.id), { tipo: 'notificacion' });
   return count;
 }
 

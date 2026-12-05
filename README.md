@@ -250,6 +250,8 @@ La campana de la barra superior muestra avisos para cada persona (se revisa cada
 | Ampliación de plazo aprobada | Responsable del proyecto y usuarios con acceso |
 | Factura emitida hace más de 30 días sin cobrar, o cobro programado cuya fecha pasó sin facturar | Jefatura |
 
+**Al instante:** la intranet mantiene una conexión de eventos del servidor (`GET /api/v1/eventos`, SSE). Cuando se crea un aviso, la campana de su destinatario se actualiza en el momento; y tras cada cambio que sale bien (POST/PUT/PATCH/DELETE), las pantallas abiertas de todos se refrescan solas. Los eventos no llevan datos: cada pantalla vuelve a pedir lo suyo con sus permisos. La conexión vive en memoria (una sola instancia de la API); se reconecta sola si se corta, y la campana además se revisa cada minuto como respaldo.
+
 Nadie recibe aviso de su propia acción. Los avisos se crean en segundo plano: si fallan, la acción original no se ve afectada. Los recordatorios de entregables y la limpieza de avisos con más de 90 días corren como máximo una vez por hora, al consultar la campana; no hace falta una tarea programada. Al eliminar un proyecto se borran sus avisos. Marcar como leída no se registra en la auditoría.
 
 ## Roles
