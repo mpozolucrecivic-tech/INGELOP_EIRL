@@ -798,7 +798,7 @@ export default function CmsEditorPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div>
           {contenido.tipo === 'pagina' ? (
             <EditorPagina contenido={contenido} onChange={setContenido} destinos={destinos} />

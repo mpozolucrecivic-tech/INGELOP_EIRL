@@ -43,3 +43,29 @@
     cursor: pointer;
   }
 }
+
+/* Tablas en el celular: cada fila es una tarjeta y cada dato lleva el nombre de su columna */
+@media (max-width: 639px) {
+  table.tabla-movil { min-width: 0 !important; table-layout: auto !important; }
+  table.tabla-movil thead { display: none; }
+  table.tabla-movil tbody, table.tabla-movil tr { display: block; }
+  table.tabla-movil tr { padding: 0.75rem 1rem; border-bottom: 1px solid var(--color-slate-100); }
+  table.tabla-movil td {
+    display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; column-gap: 1rem;
+    padding: 0.25rem 0 !important; border: 0 !important; width: auto !important; text-align: right;
+  }
+  table.tabla-movil td > * { grid-column: 2; justify-self: end; min-width: 0; }
+  table.tabla-movil td::before {
+    content: attr(data-titulo); grid-column: 1; grid-row: 1 / span 9; text-align: left;
+    font-size: 0.75rem; font-weight: 500; color: var(--color-slate-500);
+  }
+  table.tabla-movil td[data-titulo=''] { grid-template-columns: minmax(0, 1fr); }
+  table.tabla-movil td[data-titulo=''] > * { grid-column: 1; }
+  table.tabla-movil td[data-titulo='']::before { display: none; }
+  /* El primer dato (normalmente el nombre) va arriba, completo y sin rótulo */
+  table.tabla-movil td:first-child { display: block; text-align: left; padding-bottom: 0.375rem !important; }
+  table.tabla-movil td:first-child::before { display: none; }
+  table.tabla-movil td:first-child > *, table.tabla-movil td[colspan] > * { justify-self: auto; }
+  table.tabla-movil td[colspan] { display: block; text-align: center; }
+  table.tabla-movil td[colspan]::before { display: none; }
+}

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { AlertTriangle, Loader2 } from 'lucide-react';
 import { mensajeError } from '@/api/client';
@@ -129,11 +129,33 @@ export function PageHeader({ title, subtitle, actions, children }: { title: stri
   );
 }
 
-/** Tabla simple con scroll horizontal en pantallas chicas */
+/**
+ * Tabla: en computadora es una tabla normal; en el celular cada fila se muestra como una tarjeta
+ * con el nombre de la columna al lado de cada dato (los nombres se copian de la cabecera).
+ */
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const tabla = ref.current;
+    if (!tabla) return;
+    const rotular = () => {
+      const titulos = [...tabla.querySelectorAll('thead th')].map((th) => th.textContent?.trim() ?? '');
+      tabla.querySelectorAll('tbody tr').forEach((tr) => {
+        [...tr.children].forEach((celda, i) => {
+          const el = celda as HTMLElement;
+          const titulo = (el as HTMLTableCellElement).colSpan > 1 ? '' : titulos[i] ?? '';
+          if (el.dataset.titulo !== titulo) el.dataset.titulo = titulo;
+        });
+      });
+    };
+    rotular();
+    const obs = new MutationObserver(rotular);
+    obs.observe(tabla, { childList: true, subtree: true });
+    return () => obs.disconnect();
+  }, []);
   return (
     <div className="overflow-x-auto">
-      <table className={clsx('w-full min-w-[600px] text-left text-sm', className)}>{children}</table>
+      <table ref={ref} className={clsx('tabla-movil w-full min-w-[600px] text-left text-sm', className)}>{children}</table>
     </div>
   );
 }

@@ -49,7 +49,7 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
             )}
           </div>
           {esAdmin && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="secondary" icon={<ListPlus className="size-4" />} onClick={() => plantilla.mutate()} loading={plantilla.isPending}>
                 Cargar plantilla de expediente
               </Button>

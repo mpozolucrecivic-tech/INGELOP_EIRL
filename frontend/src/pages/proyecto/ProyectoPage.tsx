@@ -80,14 +80,14 @@ export default function ProyectoPage() {
 
       <div className="relative mb-5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-brand-100/60 blur-3xl" aria-hidden="true" />
-        <div className="relative flex flex-wrap items-start gap-4 px-6 pb-4 pt-6">
-          <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-sm"><Building2 className="size-7" /></span>
+        <div className="relative flex items-start gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
+          <span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 sm:flex text-white shadow-sm"><Building2 className="size-7" /></span>
           <div className="min-w-0 flex-1">
             <div className="mb-1 flex flex-wrap items-center gap-2">
               <EstadoProyectoBadge estado={proyecto.estado} />
               <span className="text-xs font-medium text-slate-500">{TIPO_SERVICIO[proyecto.tipoServicio]} · {RUBRO_OBRA[proyecto.rubro]}</span>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-950">{proyecto.nombre}</h1>
+            <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{proyecto.nombre}</h1>
             <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500">
               <span className="flex items-center gap-1.5"><Briefcase className="size-4" />{proyecto.cliente.nombre}</span>
               <span className="flex items-center gap-1.5"><MapPin className="size-4" />{proyecto.ubicacion}</span>
