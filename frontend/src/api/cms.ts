@@ -15,6 +15,7 @@ export interface PlantillaCms {
   campos: Record<string, string>; fotos: Record<string, number>;
   /** Orden de las partes de la página y las que no se muestran */
   orden?: string[]; ocultas?: string[];
+  bloques?: BloqueCms[];
 }
 export interface ConfiguracionCms {
   tipo: 'configuracion'; nombre: string; subtitulo: string; descripcion: string; logoId: number | null;

@@ -75,16 +75,78 @@ function fin_parte(): void
     $GLOBALS['PARTES'][$GLOBALS['PARTE_ACTUAL']] = (string) ob_get_clean();
 }
 
+function cms_html_bloque(array $b, bool &$primero, bool $previa): string
+{
+    global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
+    ob_start();
+    $marca = $previa && preg_match('/^[A-Za-z0-9_-]{1,80}$/', (string) ($b['id'] ?? '')) ? ' data-bloque="' . e((string) $b['id']) . '"' : '';
+    echo '<section class="seccion"' . $marca . '><div class="contenedor texto-largo">';
+    $tag = $primero ? 'h1' : 'h2';
+    $titulo = (string) ($b['titulo'] ?? '');
+    if ($titulo !== '') { echo '<' . $tag . '>' . e($titulo) . '</' . $tag . '>'; $primero = false; }
+    foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) as $parrafo) {
+        if (trim($parrafo) !== '') echo '<p>' . nl2br(e($parrafo)) . '</p>';
+    }
+    if (!empty($b['medioId'])) {
+        echo '<img class="cms-imagen" src="' . e(cms_medio_url((int) $b['medioId'])) . '" alt="' . e(cms_alt((int) $b['medioId'])) . '" loading="lazy">';
+    }
+    if (($b['tipo'] ?? '') === 'servicios') {
+        echo '<div class="tarjetas tarjetas--3">';
+        foreach (SERVICIOS as $s) {
+            echo '<article class="tarjeta" id="' . e($s['slug']) . '">';
+            if (!empty($s['foto'])) echo '<img class="cms-imagen" src="' . e($s['foto']) . '" alt="' . e($s['titulo']) . '" loading="lazy">';
+            echo '<h2>' . e($s['titulo']) . '</h2><p>' . e($s['resumen']) . '</p><ul class="lista-check">';
+            foreach ($s['items'] as $item) echo '<li>' . e($item) . '</li>';
+            echo '</ul><a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Cotizar este servicio</a></article>';
+        }
+        echo '</div>';
+    } elseif (($b['tipo'] ?? '') === 'portafolio') {
+        echo '<div class="tarjetas tarjetas--3">';
+        foreach (proyectos_realizados() as $p) {
+            echo '<article class="tarjeta">';
+            if ($p['imagen'] !== '') echo '<img class="cms-imagen" src="' . e($p['imagen']) . '" alt="' . e($p['titulo']) . '" loading="lazy">';
+            echo '<h2>' . e($p['titulo']) . '</h2><p>' . e(implode(' · ', array_filter([$p['cliente'], $p['ubicacion'], $p['anio'], $p['servicio']]))) . '</p></article>';
+        }
+        echo '</div>';
+    } elseif (($b['tipo'] ?? '') === 'contacto' && $pagina === 'contacto') {
+        require __DIR__ . '/contacto-form.php';
+    }
+    $url = (string) ($b['botonUrl'] ?? '');
+    if (!empty($b['botonTexto']) && cms_enlace_seguro($url)) echo '<p><a class="boton boton--primario" href="' . e($url) . '">' . e($b['botonTexto']) . '</a></p>';
+    echo '</div></section>';
+    return (string) ob_get_clean();
+}
+
 function imprimir_partes(): void
 {
     $partes = $GLOBALS['PARTES'];
     $doc = cms_plantilla();
-    $orden = array_values(array_filter((array) ($doc['orden'] ?? []), fn ($id) => is_string($id) && isset($partes[$id])));
-    foreach (array_keys($partes) as $id) if (!in_array($id, $orden, true)) $orden[] = $id; // las nuevas, al final
+    $bloques = [];
+    foreach (($doc['bloques'] ?? []) as $b) {
+        if (is_array($b) && !empty($b['id']) && is_string($b['id'])) {
+            $bloques[$b['id']] = $b;
+        }
+    }
+    $todos = array_merge(array_keys($partes), array_keys($bloques));
+    $orden = array_values(array_filter((array) ($doc['orden'] ?? []), fn ($id) => is_string($id) && in_array($id, $todos, true)));
+    foreach ($todos as $id) if (!in_array($id, $orden, true)) $orden[] = $id;
     $ocultas = array_filter((array) ($doc['ocultas'] ?? []), 'is_string');
+    $previa = cms_en_editor();
+
     foreach ($orden as $id) {
+        if (isset($bloques[$id])) {
+            $b = $bloques[$id];
+            $primero = false;
+            $html = cms_html_bloque($b, $primero, $previa);
+            if ($b['visible'] ?? true) {
+                echo $html;
+            } elseif ($previa) {
+                echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $html . '</div>';
+            }
+            continue;
+        }
         if (!in_array($id, $ocultas, true)) { echo $partes[$id]; continue; }
-        if (cms_en_editor()) echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $partes[$id] . '</div>';
+        if ($previa) echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $partes[$id] . '</div>';
     }
 }
 
@@ -124,49 +186,12 @@ function cms_enlace_seguro(string $url): bool
 
 function cms_renderizar(array $doc): void
 {
-    global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
     $previa = isset($_GET['vista_previa']);
-    // Fuera del editor de la intranet (enlace abierto en otra pestaña) se avisa que es un borrador
     if ($previa) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
     $primero = true;
     foreach (($doc['bloques'] ?? []) as $b) {
         if (!($b['visible'] ?? false)) continue;
-        // En la vista previa, cada bloque sabe cuál es para que la intranet lo abra al hacer clic
-        $marca = $previa && preg_match('/^[A-Za-z0-9_-]{1,80}$/', (string) ($b['id'] ?? '')) ? ' data-bloque="' . e((string) $b['id']) . '"' : '';
-        echo '<section class="seccion"' . $marca . '><div class="contenedor texto-largo">';
-        $tag = $primero ? 'h1' : 'h2';
-        $titulo = (string) ($b['titulo'] ?? '');
-        if ($titulo !== '') { echo '<' . $tag . '>' . e($titulo) . '</' . $tag . '>'; $primero = false; }
-        foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) as $parrafo) {
-            if (trim($parrafo) !== '') echo '<p>' . nl2br(e($parrafo)) . '</p>';
-        }
-        if (!empty($b['medioId'])) {
-            echo '<img class="cms-imagen" src="' . e(cms_medio_url((int) $b['medioId'])) . '" alt="' . e(cms_alt((int) $b['medioId'])) . '" loading="lazy">';
-        }
-        if (($b['tipo'] ?? '') === 'servicios') {
-            echo '<div class="tarjetas tarjetas--3">';
-            foreach (SERVICIOS as $s) {
-                echo '<article class="tarjeta" id="' . e($s['slug']) . '">';
-                if (!empty($s['foto'])) echo '<img class="cms-imagen" src="' . e($s['foto']) . '" alt="' . e($s['titulo']) . '" loading="lazy">';
-                echo '<h2>' . e($s['titulo']) . '</h2><p>' . e($s['resumen']) . '</p><ul class="lista-check">';
-                foreach ($s['items'] as $item) echo '<li>' . e($item) . '</li>';
-                echo '</ul><a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Cotizar este servicio</a></article>';
-            }
-            echo '</div>';
-        } elseif (($b['tipo'] ?? '') === 'portafolio') {
-            echo '<div class="tarjetas tarjetas--3">';
-            foreach (proyectos_realizados() as $p) {
-                echo '<article class="tarjeta">';
-                if ($p['imagen'] !== '') echo '<img class="cms-imagen" src="' . e($p['imagen']) . '" alt="' . e($p['titulo']) . '" loading="lazy">';
-                echo '<h2>' . e($p['titulo']) . '</h2><p>' . e(implode(' · ', array_filter([$p['cliente'], $p['ubicacion'], $p['anio'], $p['servicio']]))) . '</p></article>';
-            }
-            echo '</div>';
-        } elseif (($b['tipo'] ?? '') === 'contacto' && $pagina === 'contacto') {
-            require __DIR__ . '/contacto-form.php';
-        }
-        $url = (string) ($b['botonUrl'] ?? '');
-        if (!empty($b['botonTexto']) && cms_enlace_seguro($url)) echo '<p><a class="boton boton--primario" href="' . e($url) . '">' . e($b['botonTexto']) . '</a></p>';
-        echo '</div></section>';
+        echo cms_html_bloque($b, $primero, $previa);
     }
 }
 
