@@ -656,6 +656,14 @@ async function main() {
   const datosS2 = await call('GET', '/sitio', { token: A, headers: hS2 });
   check('GET /sitio con X-Sitio S2: datos propios, vacíos y ocultos (no hereda los de la principal)', datosS2.status === 200 && Array.isArray(datosS2.body) && datosS2.body.length > 0 && datosS2.body.every((d: any) => d.valor === '' && d.publicado === false), datosS2.body);
   expectStatus('GET /servicios/todos con X-Sitio inexistente', await call('GET', '/servicios/todos', { token: A, headers: { 'X-Sitio': '999999' } }), 404);
+  // El rol se comprueba antes que la web: un USUARIO recibe 403 (no 404) con X-Sitio inválido
+  expectStatus('USUARIO GET /servicios/todos con X-Sitio inexistente', await call('GET', '/servicios/todos', { token: U, headers: { 'X-Sitio': '999999' } }), 403);
+  expectStatus('USUARIO GET /servicios/todos con X-Sitio no numérico', await call('GET', '/servicios/todos', { token: U, headers: { 'X-Sitio': 'abc' } }), 403);
+  expectStatus('USUARIO GET /portafolio con X-Sitio inexistente', await call('GET', '/portafolio', { token: U, headers: { 'X-Sitio': '999999' } }), 403);
+  expectStatus('USUARIO POST /portafolio con X-Sitio inexistente', await call('POST', '/portafolio', { token: U, headers: { 'X-Sitio': '999999' }, json: { titulo: 'Proyecto de usuario', anio: 2025 } }), 403);
+  expectStatus('USUARIO POST /servicios con X-Sitio inexistente', await call('POST', '/servicios', { token: U, headers: { 'X-Sitio': '999999' }, json: { nombre: 'Servicio de usuario', descripcion: 'No debería poder crearlo', slug: `u-serv-${sufijo}` } }), 403);
+  expectStatus('ADMIN GET /portafolio con X-Sitio inexistente (sigue 404)', await call('GET', '/portafolio', { token: A, headers: { 'X-Sitio': '999999' } }), 404);
+  expectStatus('ADMIN GET /servicios/todos con X-Sitio no numérico (sigue 404)', await call('GET', '/servicios/todos', { token: A, headers: { 'X-Sitio': 'abc' } }), 404);
 
   // Web pública por slug
   expectStatus('GET /web?sitio=<slug S2>', await call('GET', `/web?sitio=${slugSitio}`), 200);
