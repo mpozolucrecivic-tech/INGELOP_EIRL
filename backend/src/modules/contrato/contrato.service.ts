@@ -1,4 +1,4 @@
-import { EstadoAmpliacion, EstadoObservacion, Prisma, Rol, TipoCorrespondencia } from '../../generated/prisma/client';
+import { EstadoAmpliacion, EstadoEntidad, EstadoObservacion, Prisma, Rol, TipoCorrespondencia } from '../../generated/prisma/client';
 import { ZodError } from 'zod';
 import { prisma } from '../../config/prisma';
 import { storage, toStorageKey } from '../../config/storage';
@@ -6,7 +6,9 @@ import { AppError } from '../../utils/AppError';
 import { assertProjectAccess } from '../../utils/access';
 import { verificarFirmaArchivo } from '../../utils/firmaArchivo';
 import type { UsuarioAutenticado } from '../../types/express';
+import { round2, toNumber } from '../../utils/helpers';
 import { hoyEnLima } from '../notificaciones/notificaciones.service';
+import { parametros } from '../parametros/parametros.service';
 import {
   CAMPOS_EQUIPO,
   ESTADOS_EQUIPO,
@@ -18,6 +20,7 @@ import {
   type CrearObservacionInput,
   type ListarCorrespondenciaQuery,
   type ListarObservacionesQuery,
+  type PenalidadQuery,
   type ResolverAmpliacionInput,
 } from './contrato.schema';
 
@@ -42,6 +45,7 @@ async function siguiente(modelo: 'observacionEntidad' | 'ampliacionPlazo', proye
 const incluirObservacion = {
   responsable: { select: { id: true, nombre: true } },
   etapa: { select: { id: true, tipo: true } },
+  entregable: { select: { id: true, nombre: true, estadoEntidad: true } },
   correspondencia: { select: { id: true, numero: true } },
 } as const;
 
@@ -51,10 +55,14 @@ function conPlazo<T extends { estado: EstadoObservacion; fechaLimite: Date | nul
 }
 
 /** La etapa, la carta y el responsable deben ser del mismo proyecto (el responsable, con acceso a él) */
-async function validarReferenciasObservacion(proyectoId: number, d: { etapaId?: number | null; correspondenciaId?: number | null; responsableId?: number | null }) {
+async function validarReferenciasObservacion(proyectoId: number, d: { etapaId?: number | null; entregableId?: number | null; correspondenciaId?: number | null; responsableId?: number | null }) {
   if (d.etapaId) {
     const etapa = await prisma.etapa.findUnique({ where: { id: d.etapaId }, select: { proyectoId: true } });
     if (etapa?.proyectoId !== proyectoId) throw invalido('etapaId', 'La etapa no pertenece a este proyecto');
+  }
+  if (d.entregableId) {
+    const entregable = await prisma.entregable.findUnique({ where: { id: d.entregableId }, select: { proyectoId: true } });
+    if (entregable?.proyectoId !== proyectoId) throw invalido('entregableId', 'El entregable no pertenece a este proyecto');
   }
   if (d.correspondenciaId) {
     const carta = await prisma.correspondencia.findUnique({ where: { id: d.correspondenciaId }, select: { proyectoId: true } });
@@ -99,6 +107,11 @@ export async function crearObservacion(proyectoId: number, data: CrearObservacio
     },
     include: incluirObservacion,
   }); // correlativo repetido por una carrera -> P2002 -> 409
+  // La entidad observó un entregable que estaba presentado: queda como observado
+  if (data.entregableId && !levantada) {
+    const { count } = await prisma.entregable.updateMany({ where: { id: data.entregableId, estadoEntidad: EstadoEntidad.PRESENTADO }, data: { estadoEntidad: EstadoEntidad.OBSERVADO } });
+    if (count && observacion.entregable) observacion.entregable.estadoEntidad = EstadoEntidad.OBSERVADO;
+  }
   return conPlazo(observacion);
 }
 
@@ -236,6 +249,42 @@ export async function listarAmpliaciones(proyectoId: number) {
       diasRestantes: diasEntre(hoy, proyecto.fechaFin), // negativo: plazo vencido
     },
     ampliaciones,
+  };
+}
+
+/**
+ * Penalidad diaria = factor × monto ÷ (F × plazo), con tope sobre el monto. Todos los valores son
+ * parámetros de negocio [por confirmar con la normativa vigente: Ley 32069 y su reglamento].
+ */
+export async function calcularPenalidad(proyectoId: number, q: PenalidadQuery) {
+  const proyecto = await prisma.proyecto.findUnique({ where: { id: proyectoId }, select: { montoContrato: true, fechaInicio: true, fechaFin: true } });
+  if (!proyecto) throw AppError.notFound('Proyecto no encontrado');
+  const p = await parametros('penalidad_factor', 'penalidad_f_corto', 'penalidad_f_largo', 'penalidad_f_obras', 'penalidad_umbral_dias', 'penalidad_tope_pct');
+  const monto = q.monto ?? toNumber(proyecto.montoContrato);
+  const plazoDias = q.plazoDias ?? Math.max(1, diasEntre(proyecto.fechaInicio, proyecto.fechaFin));
+  const diasAtraso = q.diasAtraso ?? Math.max(0, diasEntre(proyecto.fechaFin, hoyEnLima()));
+  const automatico = plazoDias > p.penalidad_umbral_dias ? ('largo' as const) : ('corto' as const);
+  const elegido = q.factor ?? automatico;
+  const F = { corto: p.penalidad_f_corto, largo: p.penalidad_f_largo, obras: p.penalidad_f_obras }[elegido];
+  if (F <= 0) throw AppError.conflict('El factor F de la penalidad es 0: corrígelo en Ajustes › Parámetros');
+  const diaria = (p.penalidad_factor * monto) / (F * plazoDias);
+  const tope = (monto * p.penalidad_tope_pct) / 100;
+  const calculada = diaria * diasAtraso;
+  return {
+    monto,
+    plazoDias,
+    diasAtraso,
+    factor: p.penalidad_factor,
+    factores: { corto: p.penalidad_f_corto, largo: p.penalidad_f_largo, obras: p.penalidad_f_obras },
+    umbralDias: p.penalidad_umbral_dias,
+    topePct: p.penalidad_tope_pct,
+    automatico,
+    F,
+    diaria: round2(diaria),
+    calculada: round2(calculada),
+    tope: round2(tope),
+    total: round2(Math.min(calculada, tope)),
+    superaTope: calculada > tope,
   };
 }
 

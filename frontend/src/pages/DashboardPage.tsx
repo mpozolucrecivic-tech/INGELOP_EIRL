@@ -1,11 +1,13 @@
 import { Link } from 'react-router';
-import { AlertTriangle, Briefcase, CheckCircle2, ChevronRight, Circle, Clock, FileStack, Wallet } from 'lucide-react';
+import { Briefcase, CheckCircle2, ChevronRight, Circle, Clock, FileStack, Wallet } from 'lucide-react';
 import clsx from 'clsx';
 import { useUsuarios } from '@/api/admin';
 import { useDashboardGeneral } from '@/api/proyectos';
+import { CobradoMensual } from '@/components/inicio/CobradoMensual';
 import { EmbudoComercial } from '@/components/inicio/EmbudoComercial';
 import { GastoCategoriaChart, GastoMensualApiladoChart } from '@/components/Charts';
 import { EstadoProyectoBadge } from '@/components/Common';
+import { VencimientosInicio } from '@/components/vencimientos/VencimientosInicio';
 import { Badge, Card, CardHeader, ErrorState, PageHeader, ProgressBar, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 import { CATEGORIA_GASTO_EMPRESA, ESPECIALIDAD, formatFecha, formatPorcentaje, formatSoles, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
@@ -114,15 +116,13 @@ export default function DashboardPage() {
         />
       </div>
 
-      <div className="mt-6">
-        <EmbudoComercial />
-      </div>
-
-      {(data.planosPorRevisar.length > 0 || data.entregablesVencidos.length > 0) && (
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader title="Planos esperando revisión" subtitle="Los más antiguos primero" />
-            {data.planosPorRevisar.length ? (
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+        <VencimientosInicio />
+        <div className="grid min-w-0 grid-cols-1 gap-6">
+          <EmbudoComercial />
+          {data.planosPorRevisar.length > 0 && (
+            <Card>
+              <CardHeader title="Planos esperando revisión" subtitle="Los más antiguos primero" />
               <ul className="divide-y divide-slate-100">
                 {data.planosPorRevisar.slice(0, 8).map((p) => (
                   <li key={p.id}>
@@ -139,33 +139,10 @@ export default function DashboardPage() {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="px-5 py-8 text-center text-sm text-slate-500">Sin planos pendientes.</p>
-            )}
-          </Card>
-          <Card>
-            <CardHeader title="Entregables vencidos" subtitle="Pasó la fecha límite y aún no están aprobados" />
-            {data.entregablesVencidos.length ? (
-              <ul className="divide-y divide-slate-100">
-                {data.entregablesVencidos.slice(0, 8).map((e) => (
-                  <li key={e.id}>
-                    <Link to={`/proyectos/${e.proyecto.id}/expediente/entregables`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-slate-50">
-                      <AlertTriangle className="size-4 shrink-0 text-red-500" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-slate-800">{e.nombre}</p>
-                        <p className="truncate text-xs text-slate-500">{e.proyecto.nombre}</p>
-                      </div>
-                      <span className="text-xs font-medium text-red-700">{formatFecha(e.fechaLimite)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-5 py-8 text-center text-sm text-slate-500">Todo al día.</p>
-            )}
-          </Card>
+            </Card>
+          )}
         </div>
-      )}
+      </div>
 
       <Card className="mt-6">
         <CardHeader title="Estado de los proyectos" subtitle="Cuántos planos están aprobados, cuántos entregables están listos y cuánto se ha gastado de lo contratado" />
@@ -234,6 +211,7 @@ export default function DashboardPage() {
       </Card>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <CobradoMensual data={data.cobranzas.porMes} className="xl:col-span-2" />
         <Card className="xl:col-span-2">
           <CardHeader title="Gasto mensual" subtitle="Últimos 12 meses: gastos de las obras y de la oficina" />
           <div className="p-4">

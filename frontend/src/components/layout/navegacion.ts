@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  CalendarClock,
   Building2,
   CircleHelp,
   Contact,
@@ -57,6 +58,7 @@ export const navGestion: NavGrupo[] = [
   {
     titulo: 'Contrato y cobros',
     items: [
+      { to: '/vencimientos', label: 'Vencimientos', icon: CalendarClock, acceso: 'todos' },
       { to: '/cobros', label: 'Cobros', icon: Landmark, acceso: 'admin' },
       { to: '/gastos-empresa', label: 'Gastos de la empresa', icon: Wallet, acceso: 'admin' },
     ],

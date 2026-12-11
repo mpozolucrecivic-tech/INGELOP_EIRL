@@ -287,7 +287,17 @@ export interface Entregable {
   responsableId: number | null;
   responsable: UsuarioRef | null;
   vencido: boolean;
+  especialidad: Especialidad | null;
+  /** Ante la entidad; null = todavía no se presenta */
+  estadoEntidad: EstadoEntidad | null;
+  fechaPresentacion: string | null;
+  fechaConformidad: string | null;
+  documentoConformidad: string | null;
+  /** Solo lo recibe la jefatura */
+  cobro?: { id: number; concepto: string; monto: number; estado: EstadoCobro } | null;
 }
+
+export type EstadoEntidad = 'PRESENTADO' | 'OBSERVADO' | 'CONFORME';
 
 export interface IndicadoresTiempo {
   diasTotales: number;
@@ -333,7 +343,7 @@ export interface DashboardProyecto {
 }
 
 export interface DashboardGeneral {
-  cobranzas: { cobrado: number; porCobrar: number; fianzasPorVencer: number };
+  cobranzas: { cobrado: number; porCobrar: number; fianzasPorVencer: number; avisoFianzaDias: number; porMes: { mes: string; monto: number }[] };
   proyectos: {
     total: number;
     porEstado: Record<EstadoProyecto, number>;
@@ -558,7 +568,12 @@ export interface Cobro {
   monto: number;
   detraccion: number;
   penalidad: number;
-  /** Lo que llega a la cuenta: monto - detracción - penalidad */
+  /** Parte del adelanto que se descuenta en este pago */
+  amortizacion: number;
+  tipo: TipoCobro;
+  entregable: { id: number; nombre: string; estado: EstadoRevision; estadoEntidad: EstadoEntidad | null; fechaConformidad: string | null } | null;
+  cartaAdelanto: { id: number; numero: string } | null;
+  /** Lo que llega a la cuenta: monto - detracción - penalidad - amortización */
   neto: number;
   fechaProgramada: string | null;
   comprobante: string | null;
@@ -583,11 +598,77 @@ export interface ResumenCobros {
   detracciones: number;
   penalidades: number;
   porcentajeCobrado: number;
+  adelantos: number;
+  amortizado: number;
+  saldoAdelanto: number;
+}
+
+/** Lo que calcula la API mientras se llena un cobro */
+export interface CalculoCobro {
+  detraccionPct: number;
+  sugerido: { detraccion: number; amortizacion: number; motivo: 'SIN_ADELANTO' | 'YA_INCLUIDO' | 'PROPORCIONAL' };
+  adelanto: number;
+  saldoAdelanto: number;
+  neto: number;
+}
+
+export interface SugerenciaCarta {
+  tipo: TipoGarantia;
+  monto: number | null;
+  porcentaje: number | null;
+  cobroAdelantoId: number | null;
+}
+
+// ---------- Vencimientos ----------
+
+export type TipoVencimiento = 'entregables' | 'etapas' | 'observaciones' | 'fianzas' | 'cobros' | 'plazos' | 'cotizaciones';
+export type RangoVencimiento = 'semana' | 'mes' | '30dias' | 'vencidos' | 'todos';
+
+export interface Vencimiento {
+  clave: string;
+  tipo: TipoVencimiento;
+  titulo: string;
+  detalle: string | null;
+  fecha: string;
+  /** Negativo: ya venció */
+  dias: number;
+  nivel: 'VENCIDO' | 'POR_VENCER' | 'AL_DIA';
+  proyecto: { id: number; nombre: string } | null;
+  enlace: string;
+  monto?: number;
+}
+
+export interface RespuestaVencimientos {
+  conteos: Record<RangoVencimiento, number>;
+  tipos: TipoVencimiento[];
+  proyectos: { id: number; nombre: string }[];
+  vencimientos: Vencimiento[];
+}
+
+export type FactorPenalidad = 'corto' | 'largo' | 'obras';
+
+export interface Penalidad {
+  monto: number;
+  plazoDias: number;
+  diasAtraso: number;
+  factor: number;
+  factores: Record<FactorPenalidad, number>;
+  umbralDias: number;
+  topePct: number;
+  automatico: FactorPenalidad;
+  F: number;
+  diaria: number;
+  calculada: number;
+  tope: number;
+  total: number;
+  superaTope: boolean;
 }
 
 export interface ResumenCobranzas {
   porCobrar: number;
-  facturasMas30Dias: number;
+  /** Días (parámetro) tras los que una factura sin pagar se considera atrasada */
+  diasSinCobrar: number;
+  facturasAtrasadas: number;
   programadoSinFacturar: number;
   cobradoAnio: number;
   netoRecibidoAnio: number;
@@ -607,6 +688,7 @@ export interface CartaFianza {
   observacion: string | null;
   renovadaDe: { id: number; numero: string } | null;
   renovadaPor: { id: number; numero: string } | null;
+  cobroAdelanto: { id: number; concepto: string; monto: number } | null;
   /** Solo las vigentes; negativo = vencida */
   diasParaVencer: number | null;
   proyecto?: ProyectoResumido;
@@ -631,6 +713,7 @@ export interface ObservacionEntidad {
   fechaRespuesta: string | null;
   responsable: { id: number; nombre: string } | null;
   etapa: { id: number; tipo: TipoEtapa } | null;
+  entregable: { id: number; nombre: string; estadoEntidad: EstadoEntidad | null } | null;
   correspondencia: { id: number; numero: string } | null;
   /** Solo las abiertas con plazo; negativo = vencida */
   diasParaVencer: number | null;

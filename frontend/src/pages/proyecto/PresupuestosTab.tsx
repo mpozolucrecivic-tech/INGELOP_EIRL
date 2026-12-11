@@ -27,6 +27,7 @@ import {
   usePresupuesto,
   usePresupuestos,
 } from '@/api/consultoria';
+import { useParametros } from '@/api/parametros';
 import { useProyecto } from '@/api/proyectos';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, Spinner, Table, td, th } from '@/components/ui/Display';
@@ -246,9 +247,21 @@ function Lista({ proyectoId, onAbrir }: { proyectoId: number; onAbrir: (id: numb
         }
       >
         <Input label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej. Presupuesto de obra – Estructuras" />
-        <p className="mt-2 text-xs text-slate-500">Por defecto: gastos generales 10 %, utilidad 5 % e IGV 18 % (editables).</p>
+        <PorcentajesIniciales />
       </Modal>
     </>
+  );
+}
+
+/** Los porcentajes con los que nace un presupuesto salen de Ajustes › Parámetros */
+function PorcentajesIniciales() {
+  const { data } = useParametros();
+  const pct = (clave: string) => data?.find((p) => p.clave === clave)?.valor;
+  if (!data) return null;
+  return (
+    <p className="mt-2 text-xs text-slate-600">
+      Empieza con gastos generales {pct('gastos_generales_pct')} %, utilidad {pct('utilidad_pct')} % e IGV {pct('igv_pct')} %. Puedes cambiarlos después.
+    </p>
   );
 }
 

@@ -1,18 +1,29 @@
 import { Link } from 'react-router';
-import { AlertTriangle, ArrowRight, Building2, ClipboardCheck, FileClock, Files } from 'lucide-react';
+import { ArrowRight, Building2, CalendarClock, ClipboardCheck, ClipboardList, MessageSquareWarning } from 'lucide-react';
 import { useListadoDocumentos } from '@/api/documentos';
 import { useProyectos } from '@/api/proyectos';
+import { useVencimientos } from '@/api/vencimientos';
+import { VencimientosInicio } from '@/components/vencimientos/VencimientosInicio';
 import { EstadoProyectoBadge } from '@/components/Common';
-import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
+import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, StatCard, Table, td, th } from '@/components/ui/Display';
+import { SkeletonBloque, SkeletonCifras } from '@/components/ui/Skeleton';
 import { useAuth } from '@/context/AuthContext';
 import { ESTADO_ETAPA, formatFecha, RUBRO_OBRA, TIPO_ETAPA } from '@/lib/format';
+import type { TipoVencimiento } from '@/types/api';
 
 export default function MiTrabajoPage() {
   const { usuario } = useAuth();
   const proyectosQ = useProyectos();
   const documentosQ = useListadoDocumentos('mios', { pagina: 1, porPagina: 100 });
+  const pendientesQ = useVencimientos({ rango: 'todos' });
 
-  if (proyectosQ.isLoading || documentosQ.isLoading) return <Spinner label="Preparando tu espacio de trabajo…" />;
+  if (proyectosQ.isLoading || documentosQ.isLoading)
+    return (
+      <div className="space-y-6">
+        <SkeletonCifras />
+        <SkeletonBloque lineas={6} />
+      </div>
+    );
   if (proyectosQ.error || documentosQ.error) {
     return (
       <ErrorState
@@ -31,6 +42,7 @@ export default function MiTrabajoPage() {
   const observados = documentos.filter((documento) => documento.etapa.estado === 'OBSERVADO');
   const enRevision = documentos.filter((documento) => documento.etapa.estado === 'EN_REVISION');
   const pendientes = [...observados, ...enRevision.filter((documento) => !observados.some((observado) => observado.id === documento.id))].slice(0, 6);
+  const contar = (tipo: TipoVencimiento) => pendientesQ.data?.vencimientos.filter((v) => v.tipo === tipo).length ?? 0;
   const primerNombre = usuario?.nombre.split(' ')[0] ?? 'equipo';
 
   return (
@@ -48,9 +60,13 @@ export default function MiTrabajoPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Proyectos activos" value={activos.length} icon={<Building2 className="size-5" />} />
-        <StatCard label="Observados recientes" value={observados.length} tone={observados.length ? 'warning' : 'default'} icon={<AlertTriangle className="size-5" />} />
-        <StatCard label="En revisión recientes" value={enRevision.length} icon={<FileClock className="size-5" />} />
-        <StatCard label="Mis documentos" value={documentosQ.data?.total ?? 0} icon={<Files className="size-5" />} />
+        <StatCard label="Mis entregables pendientes" value={contar('entregables')} icon={<ClipboardList className="size-5" />} />
+        <StatCard label="Observaciones de la entidad" value={contar('observaciones')} tone={contar('observaciones') ? 'warning' : 'default'} hint="Con plazo por cumplir" icon={<MessageSquareWarning className="size-5" />} />
+        <StatCard label="Vencen esta semana" value={pendientesQ.data?.conteos.semana ?? '…'} tone={pendientesQ.data?.conteos.vencidos ? 'danger' : 'default'} hint={pendientesQ.data?.conteos.vencidos ? `${pendientesQ.data.conteos.vencidos} ya ${pendientesQ.data.conteos.vencidos === 1 ? 'venció' : 'vencieron'}` : 'Nada vencido'} icon={<CalendarClock className="size-5" />} />
+      </div>
+
+      <div className="mt-6">
+        <VencimientosInicio />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.65fr)]">

@@ -1,4 +1,4 @@
-import { EstadoCobro, EstadoGarantia, EstadoObservacion, EstadoProyecto, EstadoRevision, Rol } from '../../generated/prisma/client';
+import { EstadoCobro, EstadoEntidad, EstadoGarantia, EstadoObservacion, EstadoProyecto, EstadoRevision, Rol } from '../../generated/prisma/client';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
 import type { ListarNotificacionesQuery } from './notificaciones.schema';
@@ -137,6 +137,8 @@ export function mantenimiento(forzar = false): Promise<void> {
       await recordarCobros();
       await recordarObservaciones();
       await recordarCotizaciones();
+      await recordarConformidades();
+      await recordarPlazos();
       await prisma.notificacion.deleteMany({ where: { creadoEn: { lt: new Date(Date.now() - RETENCION_DIAS * 86_400_000) } } });
       ultimoMantenimiento = Date.now();
     } catch (e) {
@@ -207,7 +209,7 @@ async function recordarCartasFianza() {
           tipo: vencida ? 'FIANZA_VENCIDA' : 'FIANZA_POR_VENCER',
           titulo: `Carta fianza ${vencida ? 'vencida' : 'por vencer'}: N.° ${c.numero}`,
           mensaje: `${c.proyecto.nombre} · ${c.entidadFinanciera} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(c.fechaVencimiento)}`,
-          enlace: `/proyectos/${c.proyecto.id}/recursos/cobros`,
+          enlace: `/vencimientos?tipo=fianzas`,
           clave: `fianza:${c.id}:${vencida ? 'vencida' : 'vence'}:${c.fechaVencimiento.toISOString().slice(0, 10)}`,
         },
       };
@@ -283,7 +285,7 @@ async function recordarObservaciones() {
           tipo: vencida ? 'OBSERVACION_VENCIDA' : 'OBSERVACION_POR_VENCER',
           titulo: `Observación N.° ${o.numero} ${vencida ? 'con plazo vencido' : 'por vencer'}`,
           mensaje: `${o.proyecto.nombre} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(fecha)}`,
-          enlace: `/proyectos/${o.proyecto.id}/contrato/observaciones`,
+          enlace: `/vencimientos?tipo=observaciones`,
           clave: `observacion:${o.id}:${vencida ? 'vencida' : 'vence'}:${fecha.toISOString().slice(0, 10)}`,
         },
       };
@@ -314,4 +316,61 @@ async function recordarCotizaciones() {
     ];
   });
   await notificarLote(avisos);
+}
+
+/** Entregables con la conformidad de la entidad cuyo cobro sigue sin facturar: a la jefatura */
+async function recordarConformidades() {
+  const cobros = await prisma.cobro.findMany({
+    where: { estado: EstadoCobro.PROGRAMADO, entregable: { estadoEntidad: EstadoEntidad.CONFORME }, proyecto: { archivadoEn: null } },
+    select: { id: true, concepto: true, entregable: { select: { nombre: true, fechaConformidad: true } }, proyecto: { select: { id: true, nombre: true } } },
+  });
+  if (!cobros.length) return;
+  const jefes = await jefaturas();
+  await notificarLote(
+    cobros.map((c) => ({
+      destinatarios: jefes,
+      n: {
+        tipo: 'ENTREGABLE_CONFORME_SIN_FACTURAR',
+        titulo: `Ya puedes facturar: ${c.concepto}`,
+        mensaje: `${c.proyecto.nombre} · ${c.entregable!.nombre} tiene la conformidad${c.entregable!.fechaConformidad ? ` del ${fechaCorta(c.entregable!.fechaConformidad)}` : ''}`,
+        enlace: `/proyectos/${c.proyecto.id}/recursos/cobros?cobro=${c.id}`,
+        clave: `conforme:${c.id}:${c.entregable!.fechaConformidad?.toISOString().slice(0, 10) ?? 'sin-fecha'}`,
+      },
+    })),
+  );
+}
+
+/** Proyectos cuyo plazo termina pronto y aún tienen entregables sin conformidad: responsable y jefatura */
+async function recordarPlazos() {
+  const hoy = hoyEnLima();
+  const dias = await parametro('aviso_plazo_proyecto_dias');
+  const proyectos = await prisma.proyecto.findMany({
+    where: {
+      archivadoEn: null,
+      estado: { not: EstadoProyecto.FINALIZADA },
+      fechaFin: { gte: hoy, lt: new Date(hoy.getTime() + (dias + 1) * 86_400_000) },
+      entregables: { some: { OR: [{ estadoEntidad: null }, { estadoEntidad: { not: EstadoEntidad.CONFORME } }] } },
+    },
+    select: {
+      id: true,
+      nombre: true,
+      fechaFin: true,
+      responsableId: true,
+      _count: { select: { entregables: { where: { OR: [{ estadoEntidad: null }, { estadoEntidad: { not: EstadoEntidad.CONFORME } }] } } } },
+    },
+  });
+  if (!proyectos.length) return;
+  const jefes = await jefaturas();
+  await notificarLote(
+    proyectos.map((p) => ({
+      destinatarios: [p.responsableId, ...jefes],
+      n: {
+        tipo: 'PLAZO_PROYECTO_POR_VENCER',
+        titulo: `El plazo termina el ${fechaCorta(p.fechaFin)}: ${p.nombre}`,
+        mensaje: `${p._count.entregables} ${p._count.entregables === 1 ? 'entregable' : 'entregables'} sin conformidad de la entidad`,
+        enlace: `/proyectos/${p.id}/contrato/plazo`,
+        clave: `plazo:${p.id}:vence:${p.fechaFin.toISOString().slice(0, 10)}`,
+      },
+    })),
+  );
 }

@@ -1,4 +1,4 @@
-import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion, EstadoCotizacion, MotivoPerdida, TipoCobro, TipoPartida } from '@/types/api';
+import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion, EstadoCotizacion, MotivoPerdida, TipoCobro, TipoPartida, EstadoEntidad, TipoVencimiento } from '@/types/api';
 
 const soles = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 });
 const solesCorto = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', notation: 'compact', maximumFractionDigits: 1 });
@@ -303,6 +303,22 @@ export const TIPO_PARTIDA: Record<TipoPartida, string> = {
   ENTREGABLE: 'Por entregable',
   ESPECIALIDAD: 'Por especialidad',
   OTRO: 'Otro',
+};
+
+export const ESTADO_ENTIDAD: Record<EstadoEntidad, { label: string; color: 'blue' | 'amber' | 'green' }> = {
+  PRESENTADO: { label: 'Presentado a la entidad', color: 'blue' },
+  OBSERVADO: { label: 'Observado por la entidad', color: 'amber' },
+  CONFORME: { label: 'Con conformidad', color: 'green' },
+};
+
+export const TIPO_VENCIMIENTO: Record<TipoVencimiento, { label: string; uno: string }> = {
+  entregables: { label: 'Entregables', uno: 'Entregable' },
+  etapas: { label: 'Etapas', uno: 'Etapa' },
+  observaciones: { label: 'Observaciones de la entidad', uno: 'Observación' },
+  fianzas: { label: 'Cartas fianza', uno: 'Carta fianza' },
+  cobros: { label: 'Cobros', uno: 'Cobro' },
+  plazos: { label: 'Plazos de contrato', uno: 'Plazo de contrato' },
+  cotizaciones: { label: 'Validez de cotizaciones', uno: 'Cotización' },
 };
 
 export const TIPO_COBRO: Record<TipoCobro, string> = {

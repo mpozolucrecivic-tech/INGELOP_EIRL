@@ -178,21 +178,26 @@ enum EstadoCobro {
 
 // Cada pago pactado con el cliente: por entregable, etapa, avance o adelanto
 model Cobro {
-  id              Int         @id @default(autoincrement())
+  id              Int          @id @default(autoincrement())
   proyectoId      Int
-  proyecto        Proyecto    @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  proyecto        Proyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
   concepto        String // ej. "Primer entregable – 30 %"
-  monto           Decimal     @db.Decimal(12, 2) // importe del comprobante, IGV incluido
-  detraccion      Decimal     @default(0) @db.Decimal(12, 2) // va a la cuenta del Banco de la Nación
-  penalidad       Decimal     @default(0) @db.Decimal(12, 2) // descontada por la entidad (mora u otras)
-  fechaProgramada DateTime?   @db.Date // cuándo se espera facturar
+  tipo            TipoCobro    @default(ENTREGABLE)
+  entregableId    Int?         @unique // entregable cuya conformidad permite facturar este cobro
+  entregable      Entregable?  @relation(fields: [entregableId], references: [id], onDelete: SetNull)
+  monto           Decimal      @db.Decimal(12, 2) // importe del comprobante, IGV incluido
+  detraccion      Decimal      @default(0) @db.Decimal(12, 2) // va a la cuenta del Banco de la Nación
+  penalidad       Decimal      @default(0) @db.Decimal(12, 2) // descontada por la entidad (mora u otras)
+  amortizacion    Decimal      @default(0) @db.Decimal(12, 2) // parte del adelanto que se descuenta en este pago
+  cartaAdelanto   CartaFianza? @relation("CartaDelAdelanto")
+  fechaProgramada DateTime?    @db.Date // cuándo se espera facturar
   comprobante     String? // serie y número, ej. E001-123
-  fechaEmision    DateTime?   @db.Date
-  fechaCobro      DateTime?   @db.Date
-  estado          EstadoCobro @default(PROGRAMADO)
+  fechaEmision    DateTime?    @db.Date
+  fechaCobro      DateTime?    @db.Date
+  estado          EstadoCobro  @default(PROGRAMADO)
   observacion     String?
-  creadoEn        DateTime    @default(now())
-  actualizadoEn   DateTime    @updatedAt
+  creadoEn        DateTime     @default(now())
+  actualizadoEn   DateTime     @updatedAt
 
   @@index([proyectoId])
   @@index([estado, fechaProgramada])
@@ -227,6 +232,9 @@ model CartaFianza {
   renovadaDeId      Int?           @unique
   renovadaDe        CartaFianza?   @relation("Renovacion", fields: [renovadaDeId], references: [id], onDelete: SetNull)
   renovadaPor       CartaFianza?   @relation("Renovacion")
+  // El adelanto (cobro tipo ADELANTO) que garantiza; al renovar pasa a la carta nueva
+  cobroAdelantoId   Int?           @unique
+  cobroAdelanto     Cobro?         @relation("CartaDelAdelanto", fields: [cobroAdelantoId], references: [id], onDelete: SetNull)
   creadoEn          DateTime       @default(now())
   actualizadoEn     DateTime       @updatedAt
 
@@ -256,6 +264,8 @@ model ObservacionEntidad {
   descripcion       String
   etapaId           Int?
   etapa             Etapa?            @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+  entregableId      Int?
+  entregable        Entregable?       @relation(fields: [entregableId], references: [id], onDelete: SetNull)
   responsableId     Int?
   responsable       Usuario?          @relation("ObservacionResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
   estado            EstadoObservacion @default(PENDIENTE)
@@ -269,6 +279,7 @@ model ObservacionEntidad {
 
   @@unique([proyectoId, numero])
   @@index([estado, fechaLimite])
+  @@index([entregableId])
 }
 
 enum TipoCorrespondencia {
@@ -746,6 +757,13 @@ model PartidaPresupuesto {
 
 // ---------- Entregables del expediente técnico ----------
 
+// Lo que pasa con el entregable ante la entidad o el cliente (la revisión interna sigue en EstadoRevision)
+enum EstadoEntidad {
+  PRESENTADO
+  OBSERVADO
+  CONFORME
+}
+
 model Entregable {
   id            Int            @id @default(autoincrement())
   proyectoId    Int
@@ -758,7 +776,18 @@ model Entregable {
   fechaEntrega  DateTime?      @db.Date
   responsableId Int?
   responsable   Usuario?       @relation("EntregableResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  especialidad  Especialidad?
   creadoEn      DateTime       @default(now())
+
+  // Ante la entidad: null = todavía no se presenta
+  estadoEntidad        EstadoEntidad?
+  fechaPresentacion    DateTime?            @db.Date
+  fechaConformidad     DateTime?            @db.Date
+  documentoConformidad String? // ej. "Informe N.° 045-2026-MDP/GDU"
+  cobro                Cobro?
+  observaciones        ObservacionEntidad[]
+
+  @@index([estadoEntidad])
 }
 
 // ---------- Web pública ----------

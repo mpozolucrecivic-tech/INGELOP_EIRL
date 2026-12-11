@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
 import { assertProjectAccess } from '../../utils/access';
 import { round2, toNumber } from '../../utils/helpers';
+import { parametros } from '../parametros/parametros.service';
 import type { UsuarioAutenticado } from '../../types/express';
 import type { ActualizarPresupuestoInput, CrearPresupuestoInput, PartidaInput } from './presupuestos.schema';
 import { calcularTotales } from '../../utils/totales';
@@ -81,7 +82,12 @@ export async function obtener(usuario: UsuarioAutenticado, id: number) {
 }
 
 export async function crear(proyectoId: number, data: CrearPresupuestoInput) {
-  const creado = await prisma.presupuesto.create({ data: { ...data, proyectoId }, include: { partidas: true } });
+  // Los porcentajes que no se indican salen de los parámetros del negocio
+  const p = await parametros('gastos_generales_pct', 'utilidad_pct', 'igv_pct');
+  const creado = await prisma.presupuesto.create({
+    data: { gastosGeneralesPct: p.gastos_generales_pct, utilidadPct: p.utilidad_pct, igvPct: p.igv_pct, ...data, proyectoId },
+    include: { partidas: true },
+  });
   return calcular(creado);
 }
 

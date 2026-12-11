@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { storage } from '../../config/storage';
 import * as avisos from '../notificaciones/notificaciones.eventos';
 import * as contratoService from './contrato.service';
-import type { ListarCorrespondenciaQuery, ListarObservacionesQuery } from './contrato.schema';
+import type { ListarCorrespondenciaQuery, ListarObservacionesQuery, PenalidadQuery } from './contrato.schema';
 
 // ---------- Observaciones de la entidad ----------
 
@@ -63,6 +63,10 @@ export async function eliminarCorrespondencia(req: Request, res: Response) {
 
 export async function listarAmpliaciones(req: Request, res: Response) {
   res.json(await contratoService.listarAmpliaciones(Number(req.params.id)));
+}
+
+export async function calcularPenalidad(req: Request, res: Response) {
+  res.json(await contratoService.calcularPenalidad(Number(req.params.id), req.query as unknown as PenalidadQuery));
 }
 
 export async function crearAmpliacion(req: Request, res: Response) {

@@ -1,18 +1,21 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { useApiMutation } from './mutation';
-import type { CartaFianza, Cobro, EstadoCobro, EstadoGarantia, ResumenCobranzas, ResumenCobros, TipoGarantia } from '@/types/api';
+import type { CalculoCobro, CartaFianza, Cobro, EstadoCobro, EstadoGarantia, ResumenCobranzas, ResumenCobros, SugerenciaCarta, TipoCobro, TipoGarantia } from '@/types/api';
 
 // Todo lo de cobros cuelga de ['cobros'] y lo de cartas de ['cartas-fianza']: cualquier cambio refresca
 // la pestaña del proyecto y la página de cobranzas
-const INVALIDAR_COBROS = [['cobros']];
-const INVALIDAR_CARTAS = [['cartas-fianza']];
+const INVALIDAR_COBROS = [['cobros'], ['vencimientos'], ['proyectos'], ['dashboard']];
+const INVALIDAR_CARTAS = [['cartas-fianza'], ['cobros'], ['vencimientos']];
 
 export interface CobroInput {
   concepto: string;
   monto: number;
   detraccion: number;
   penalidad: number;
+  amortizacion: number;
+  tipo: TipoCobro;
+  entregableId: number | null;
   fechaProgramada: string | null;
   comprobante: string | null;
   fechaEmision: string | null;
@@ -28,11 +31,31 @@ export interface CartaInput {
   monto: number;
   fechaEmision: string;
   fechaVencimiento: string;
+  cobroAdelantoId: number | null;
   observacion: string | null;
 }
 
-export const useCobrosProyecto = (proyectoId: number) =>
+/** Detracción y amortización sugeridas, y el neto de lo escrito: las reglas viven en la API */
+export const useCalcularCobro = (proyectoId: number, datos: { cobroId?: number; tipo: TipoCobro; monto: number; detraccion: number; penalidad: number; amortizacion: number }, enabled: boolean) =>
   useQuery({
+    queryKey: ['cobros', 'calculo', proyectoId, datos],
+    placeholderData: keepPreviousData,
+    gcTime: 60_000,
+    queryFn: async ({ signal }) => (await api.post<CalculoCobro>(`/proyectos/${proyectoId}/cobros/calcular`, datos, { signal })).data,
+    enabled,
+  });
+
+/** Monto habitual de una carta nueva: porcentaje del contrato o el adelanto sin garantizar */
+export const useSugerenciaCarta = (proyectoId: number, tipo: TipoGarantia, enabled: boolean) =>
+  useQuery({
+    queryKey: ['cartas-fianza', 'sugerencia', proyectoId, tipo],
+    queryFn: async () => (await api.get<SugerenciaCarta>(`/proyectos/${proyectoId}/cartas-fianza/sugerencia`, { params: { tipo } })).data,
+    enabled,
+  });
+
+export const useCobrosProyecto = (proyectoId: number, enabled = true) =>
+  useQuery({
+    enabled,
     queryKey: ['cobros', 'proyecto', proyectoId],
     queryFn: async () => (await api.get<{ resumen: ResumenCobros; cobros: Cobro[] }>(`/proyectos/${proyectoId}/cobros`)).data,
   });

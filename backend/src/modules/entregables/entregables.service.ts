@@ -1,7 +1,10 @@
-import { EstadoRevision } from '../../generated/prisma/client';
+import { ZodError } from 'zod';
+import { EstadoCobro, EstadoEntidad, EstadoRevision } from '../../generated/prisma/client';
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
-import type { ActualizarEntregableInput, CrearEntregableInput } from './entregables.schema';
+import { toNumber } from '../../utils/helpers';
+import { hoyEnLima } from '../notificaciones/notificaciones.service';
+import type { ActualizarEntregableInput, CrearEntregableInput, EstadoEntidadInput } from './entregables.schema';
 
 /** Contenido típico de un expediente técnico de obra (Perú) */
 export const PLANTILLA_EXPEDIENTE = [
@@ -22,11 +25,12 @@ export const PLANTILLA_EXPEDIENTE = [
 ];
 
 const include = { responsable: { select: { id: true, nombre: true } } } as const;
+const invalido = (campo: string, message: string) => new ZodError([{ code: 'custom', path: ['body', campo], message }]);
 
 /** Vencido: pasó la fecha límite y aún no está aprobado */
-const conVencimiento = <T extends { fechaLimite: Date | null; estado: EstadoRevision }>(e: T, hoy = new Date()) => ({
+const conVencimiento = <T extends { fechaLimite: Date | null; estado: EstadoRevision }>(e: T, hoy = hoyEnLima()) => ({
   ...e,
-  vencido: !!e.fechaLimite && e.estado !== EstadoRevision.APROBADO && e.fechaLimite < new Date(hoy.toISOString().slice(0, 10)),
+  vencido: !!e.fechaLimite && e.estado !== EstadoRevision.APROBADO && e.fechaLimite < hoy,
 });
 
 async function assertResponsable(id: number | null | undefined) {
@@ -42,6 +46,50 @@ export async function listarPorProyecto(proyectoId: number) {
     orderBy: [{ orden: 'asc' }, { id: 'asc' }],
   });
   return entregables.map((e) => conVencimiento(e));
+}
+
+/** Para la jefatura: con el cobro enlazado (el equipo técnico no ve dinero) */
+export async function listarConCobros(proyectoId: number) {
+  const [entregables, cobros] = await Promise.all([
+    listarPorProyecto(proyectoId),
+    prisma.cobro.findMany({ where: { proyectoId, entregableId: { not: null } }, select: { id: true, entregableId: true, concepto: true, monto: true, estado: true } }),
+  ]);
+  const porEntregable = new Map(cobros.map(({ entregableId, ...c }) => [entregableId, { ...c, monto: toNumber(c.monto) }]));
+  return entregables.map((e) => ({ ...e, cobro: porEntregable.get(e.id) ?? null }));
+}
+
+/**
+ * Registro ante la entidad: presentar (exige la aprobación interna) → observado → presentar otra vez → conforme.
+ * Devuelve el cobro enlazado si quedó listo para facturar.
+ */
+export async function registrarEntidad(id: number, data: EstadoEntidadInput) {
+  const e = await prisma.entregable.findUnique({ where: { id }, include: { cobro: { select: { id: true, estado: true } } } });
+  if (!e) throw AppError.notFound('Entregable no encontrado');
+  const desde = e.estadoEntidad;
+  let cambios: Partial<Pick<typeof e, 'estadoEntidad' | 'fechaPresentacion' | 'fechaConformidad' | 'documentoConformidad'>>;
+
+  if (data.estado === 'PENDIENTE') {
+    if (e.cobro && (e.cobro.estado === EstadoCobro.FACTURADO || e.cobro.estado === EstadoCobro.COBRADO)) throw AppError.conflict('Su cobro ya se facturó: no se puede deshacer la conformidad');
+    cambios = { estadoEntidad: null, fechaPresentacion: null, fechaConformidad: null, documentoConformidad: null };
+  } else if (data.estado === EstadoEntidad.PRESENTADO) {
+    if (e.estado !== EstadoRevision.APROBADO) throw AppError.conflict('Primero aprueba el entregable en la revisión interna');
+    if (desde === EstadoEntidad.PRESENTADO) throw AppError.conflict('Ya está presentado: registra si la entidad lo observó o dio su conformidad');
+    if (desde === EstadoEntidad.CONFORME) throw AppError.conflict('Ya tiene la conformidad de la entidad');
+    cambios = { estadoEntidad: EstadoEntidad.PRESENTADO, fechaPresentacion: data.fechaPresentacion ?? hoyEnLima() };
+  } else {
+    if (desde !== EstadoEntidad.PRESENTADO) throw AppError.conflict(desde === EstadoEntidad.CONFORME ? 'Ya tiene la conformidad de la entidad' : 'Primero registra que se presentó a la entidad');
+    if (data.estado === EstadoEntidad.OBSERVADO) cambios = { estadoEntidad: EstadoEntidad.OBSERVADO };
+    else {
+      if (e.fechaPresentacion && data.fechaConformidad < e.fechaPresentacion) throw invalido('fechaConformidad', 'La conformidad no puede ser anterior a la presentación');
+      if (data.fechaConformidad > hoyEnLima()) throw invalido('fechaConformidad', 'La fecha de conformidad no puede ser futura');
+      cambios = { estadoEntidad: EstadoEntidad.CONFORME, fechaConformidad: data.fechaConformidad, documentoConformidad: data.documentoConformidad ?? null };
+    }
+  }
+  // Condicionado al estado leído: si otra persona lo cambió mientras tanto, 409
+  const { count } = await prisma.entregable.updateMany({ where: { id, estadoEntidad: desde }, data: cambios });
+  if (count === 0) throw AppError.conflict('El entregable cambió mientras tanto: vuelve a cargarlo');
+  const actual = await prisma.entregable.findUniqueOrThrow({ where: { id }, include });
+  return { ...conVencimiento(actual), cobroPorFacturar: cambios.estadoEntidad === EstadoEntidad.CONFORME && e.cobro?.estado === EstadoCobro.PROGRAMADO ? e.cobro.id : null };
 }
 
 export async function crear(proyectoId: number, data: CrearEntregableInput) {
@@ -73,10 +121,14 @@ export async function actualizar(id: number, data: ActualizarEntregableInput) {
   const actual = await prisma.entregable.findUnique({ where: { id } });
   if (!actual) throw AppError.notFound('Entregable no encontrado');
 
+  if (data.estado && data.estado !== EstadoRevision.APROBADO && (actual.estadoEntidad === EstadoEntidad.PRESENTADO || actual.estadoEntidad === EstadoEntidad.CONFORME)) {
+    throw AppError.conflict('Ya se presentó a la entidad: primero deshaz ese registro');
+  }
+
   // Al aprobar sin fecha de entrega se registra la fecha de hoy
   const fechaEntrega =
     data.estado === EstadoRevision.APROBADO && data.fechaEntrega === undefined && !actual.fechaEntrega
-      ? new Date(new Date().toISOString().slice(0, 10))
+      ? hoyEnLima()
       : data.fechaEntrega;
 
   const actualizado = await prisma.entregable.update({ where: { id }, data: { ...data, fechaEntrega }, include });

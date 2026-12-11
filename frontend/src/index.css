@@ -88,3 +88,10 @@
   table.tabla-movil td a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; }
   label:has(> input[type='checkbox']), label:has(> input[type='radio']) { min-height: 2.75rem; min-width: 2.75rem; }
 }
+
+/* El botón de cerrar los avisos (sonner) mide 20 px: en el celular se agranda solo su área táctil */
+[data-sonner-toast] [data-close-button]::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+}

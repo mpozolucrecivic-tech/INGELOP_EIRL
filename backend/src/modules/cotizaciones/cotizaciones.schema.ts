@@ -7,7 +7,7 @@ const fecha = z.coerce
   .refine((d) => d.getUTCFullYear() >= 1990 && d.getUTCFullYear() <= 2100, { message: 'Fecha fuera de rango' });
 const vacioANull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
 const textoOpcional = (max: number) => z.preprocess(vacioANull, z.string().trim().max(max).nullable().optional());
-const pct = z.coerce.number({ invalid_type_error: 'Debe ser un número' }).min(0, 'No puede ser negativo').max(100, 'No puede superar 100');
+const pct = z.coerce.number({ invalid_type_error: 'Debe ser un número' }).min(0, 'No puede ser negativo').max(100, 'No puede superar 100').refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, { message: 'Máximo 2 decimales' });
 const monto = decimal.refine((n) => n < 1e10, { message: 'Monto demasiado grande' });
 
 // ---------- Cabecera ----------
@@ -52,7 +52,7 @@ const partidaSchema = z.object({
 const hitoSchema = z.object({
   concepto: z.string().trim().min(2, 'Indica el concepto').max(200),
   tipo: z.nativeEnum(TipoCobro).default(TipoCobro.ENTREGABLE),
-  porcentaje: z.coerce.number().gt(0, 'Mayor a 0').max(100, 'No puede superar 100'),
+  porcentaje: pct.refine((n) => n > 0, { message: 'Mayor a 0' }),
   // Posición (desde 0) de la partida cuya conformidad dispara el pago
   partidaIndice: z.coerce.number().int().min(0).nullable().optional(),
 });
@@ -86,7 +86,7 @@ export const calcularSchema = z.object({
 
 // ---------- Resultado ----------
 
-const resultadoComun = { fechaResultado: fecha.optional(), detalleResultado: textoOpcional(1000) };
+const resultadoComun = { fechaResultado: z.preprocess((v) => vacioANull(v) ?? undefined, fecha.optional()), detalleResultado: textoOpcional(1000) };
 
 export const cambiarEstadoSchema = z.discriminatedUnion('estado', [
   z.object({ estado: z.literal(EstadoCotizacion.EN_EVALUACION) }),

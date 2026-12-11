@@ -30,6 +30,17 @@ const EN_CURSO: EstadoCotizacion[] = [EstadoCotizacion.ENVIADA, EstadoCotizacion
 
 // ---------- Formato ----------
 
+/** Monto de cada hito. Si suman 100 %, el último absorbe el redondeo para que den exactamente el total */
+function montosDeHitos(total: number, porcentajes: number[]) {
+  const completos = Math.abs(porcentajes.reduce((s, p) => s + p, 0) - 100) < 0.001;
+  let acumulado = 0;
+  return porcentajes.map((p, i) => {
+    const monto = completos && i === porcentajes.length - 1 ? round2(total - acumulado) : round2((total * p) / 100);
+    acumulado = round2(acumulado + monto);
+    return monto;
+  });
+}
+
 const incluirVersion = {
   partidas: { orderBy: { orden: 'asc' } },
   hitos: { orderBy: { orden: 'asc' } },
@@ -53,11 +64,12 @@ export function formatearVersion(v: VersionCompleta) {
     toNumber(v.igvPct),
   );
   const indicePartida = new Map(partidas.map((p, i) => [p.id, i]));
-  const hitos = v.hitos.map((h) => ({
+  const montos = montosDeHitos(totales.total, v.hitos.map((h) => toNumber(h.porcentaje)));
+  const hitos = v.hitos.map((h, i) => ({
     ...h,
     porcentaje: toNumber(h.porcentaje),
     partidaIndice: h.partidaId != null ? (indicePartida.get(h.partidaId) ?? null) : null,
-    monto: round2((totales.total * toNumber(h.porcentaje)) / 100),
+    monto: montos[i]!,
   }));
   return {
     ...v,
@@ -79,7 +91,7 @@ export function calcular(d: CalcularInput) {
   return {
     parciales,
     totales,
-    montosHitos: d.hitos.map((h) => round2((totales.total * h.porcentaje) / 100)),
+    montosHitos: montosDeHitos(totales.total, d.hitos.map((h) => h.porcentaje)),
     sumaHitos: round2(d.hitos.reduce((s, h) => s + h.porcentaje, 0)),
   };
 }
@@ -113,11 +125,13 @@ export async function listar({ estado, clienteId, q }: ListarCotizacionesQuery) 
       cliente: { select: { id: true, nombre: true, tipo: true } },
       responsable: { select: { id: true, nombre: true } },
       proyecto: { select: { id: true, nombre: true } },
-      versiones: { orderBy: { numero: 'desc' }, take: 1, include: incluirVersion },
+      versiones: { orderBy: { numero: 'desc' }, take: 2, include: incluirVersion },
     },
   });
   return filas.map(({ versiones, ...c }) => {
-    const v = versiones[0] ? formatearVersion(versiones[0]) : null;
+    // Con una versión ante el cliente manda la enviada, no el borrador que se esté preparando
+    const elegida = (c.estado !== EstadoCotizacion.BORRADOR && versiones.find((x) => x.enviadaEn)) || versiones[0];
+    const v = elegida ? formatearVersion(elegida) : null;
     return { ...c, montoAdjudicado: c.montoAdjudicado === null ? null : toNumber(c.montoAdjudicado), version: v?.numero ?? null, total: v?.totales.total ?? 0, ...vigencia(c, hoy) };
   });
 }
@@ -142,7 +156,7 @@ export async function obtener(id: number) {
     adjuntos: c.adjuntos.map(({ ruta: _ruta, ...a }) => ({ ...a, descargaUrl: `/api/v1/adjuntos-cotizacion/${a.id}/archivo` })),
     versiones,
     // La versión que se edita (si hay borrador) y la última enviada (la que vale ante el cliente)
-    borrador: versiones.find((v) => !v.enviada) ?? null,
+    borrador: FINALES.includes(c.estado) ? null : (versiones.find((v) => !v.enviada) ?? null),
     vigente: versiones.find((v) => v.enviada) ?? null,
     ...vigencia(c),
   };
@@ -152,8 +166,10 @@ export async function obtener(id: number) {
 export async function resumen(anio = hoyEnLima().getUTCFullYear()) {
   const desde = new Date(Date.UTC(anio, 0, 1));
   const hasta = new Date(Date.UTC(anio + 1, 0, 1));
+  // creadoEn es una hora real: el año empieza a medianoche de Lima (UTC-5). fechaEnvio es solo fecha.
+  const enLima = (d: Date) => new Date(d.getTime() + 5 * 3_600_000);
   const filas = await prisma.cotizacion.findMany({
-    where: { OR: [{ creadoEn: { gte: desde, lt: hasta } }, { fechaEnvio: { gte: desde, lt: hasta } }] },
+    where: { OR: [{ creadoEn: { gte: enLima(desde), lt: enLima(hasta) } }, { fechaEnvio: { gte: desde, lt: hasta } }] },
     include: { versiones: { where: { enviadaEn: { not: null } }, orderBy: { numero: 'desc' }, take: 1, include: incluirVersion } },
   });
   const porEstado = Object.fromEntries(Object.values(EstadoCotizacion).map((e) => [e, { cantidad: 0, monto: 0 }])) as Record<EstadoCotizacion, { cantidad: number; monto: number }>;
@@ -319,7 +335,9 @@ export async function actualizar(id: number, data: ActualizarCotizacionInput) {
     data.clienteId && data.clienteId !== c.clienteId ? assertClienteActivo(data.clienteId) : null,
     data.responsableId ? assertResponsableJefatura(data.responsableId) : null,
   ]);
-  await prisma.cotizacion.update({ where: { id }, data });
+  if (data.plazoDias === 0 && c.estado !== EstadoCotizacion.BORRADOR) throw invalido('plazoDias', 'Indica el plazo de ejecución en días');
+  const { count } = await prisma.cotizacion.updateMany({ where: { id, estado: { notIn: FINALES } }, data });
+  if (count === 0) throw AppError.conflict('La cotización cambió mientras tanto: vuelve a cargarla');
   return obtener(id);
 }
 
@@ -328,7 +346,8 @@ export async function eliminar(id: number) {
   const c = await prisma.cotizacion.findUnique({ where: { id }, include: { adjuntos: true, mensaje: { select: { adjuntoRuta: true } } } });
   if (!c) throw AppError.notFound('Cotización no encontrada');
   if (c.fechaEnvio || c.estado !== EstadoCotizacion.BORRADOR) throw AppError.conflict('Solo se elimina una cotización que nunca se envió');
-  await prisma.cotizacion.delete({ where: { id } });
+  const { count } = await prisma.cotizacion.deleteMany({ where: { id, estado: EstadoCotizacion.BORRADOR, fechaEnvio: null } });
+  if (count === 0) throw AppError.conflict('La cotización cambió mientras tanto: vuelve a cargarla');
   for (const a of c.adjuntos) {
     if (a.ruta === c.mensaje?.adjuntoRuta) continue; // el archivo sigue siendo del mensaje
     await storage.remove(a.ruta).catch((e) => console.error('[COTIZACIONES] No se pudo borrar el adjunto', a.ruta, e));
@@ -349,6 +368,9 @@ export async function guardarVersion(id: number, data: GuardarVersionInput) {
   if (!borrador) throw AppError.conflict('La versión vigente ya se envió: crea una versión nueva para cambiarla');
   const { partidas, hitos, ...cabecera } = data;
   await prisma.$transaction(async (tx) => {
+    // Primero la cabecera: bloquea la fila, así ni otro guardado ni un envío simultáneo mezclan las partidas
+    const { count } = await tx.cotizacionVersion.updateMany({ where: { id: borrador.id, enviadaEn: null }, data: cabecera });
+    if (count === 0) throw AppError.conflict('Esta versión ya se envió: crea una versión nueva para cambiarla');
     await tx.hitoPago.deleteMany({ where: { versionId: borrador.id } });
     await tx.partidaHonorario.deleteMany({ where: { versionId: borrador.id } });
     const creadas = partidas.length
@@ -363,7 +385,6 @@ export async function guardarVersion(id: number, data: GuardarVersionInput) {
         data: hitos.map(({ partidaIndice, ...h }, orden) => ({ ...h, orden, versionId: borrador.id, partidaId: partidaIndice != null ? idPorOrden.get(partidaIndice) : null })),
       });
     }
-    await tx.cotizacionVersion.update({ where: { id: borrador.id }, data: cabecera });
     await tx.cotizacion.update({ where: { id }, data: { actualizadoEn: new Date() } });
   });
   return obtener(id);
@@ -498,24 +519,31 @@ export async function convertir(id: number, data: ConvertirInput) {
     if (count === 0) throw AppError.conflict('Esta cotización ya tiene su proyecto');
 
     const entregables = v.partidas.filter((x) => x.esEntregable);
+    const entregablePorPartida = new Map<number, number>();
     if (entregables.length) {
-      await tx.entregable.createMany({
+      const creados = await tx.entregable.createManyAndReturn({
+        select: { id: true, orden: true },
         data: entregables.map((x, orden) => ({
           proyectoId: p.id,
           orden,
           nombre: x.descripcion.slice(0, 200),
+          especialidad: x.especialidad,
           fechaLimite: x.diasDesdeInicio != null ? sumarDias(inicio, x.diasDesdeInicio) : null,
         })),
       });
+      const idPorOrden = new Map(creados.map((e) => [e.orden, e.id]));
+      entregables.forEach((x, orden) => entregablePorPartida.set(v.partidas.indexOf(x), idPorOrden.get(orden)!));
     }
-    // El último hito absorbe el redondeo para que los cobros sumen exactamente el monto del contrato
-    let acumulado = 0;
+    // Un entregable tiene un solo cobro: si dos hitos dependen de la misma partida, se enlaza el primero
+    const enlazados = new Set<number>();
+    const montos = montosDeHitos(montoContrato, v.hitos.map((h) => h.porcentaje));
     const cobros = v.hitos.map((h, i) => {
-      const montoHito = i === v.hitos.length - 1 ? round2(montoContrato - acumulado) : round2((montoContrato * h.porcentaje) / 100);
-      acumulado = round2(acumulado + montoHito);
       const partida = h.partidaIndice != null ? v.partidas[h.partidaIndice] : null;
       const fechaProgramada = h.tipo === TipoCobro.ADELANTO ? inicio : partida?.diasDesdeInicio != null ? sumarDias(inicio, partida.diasDesdeInicio) : null;
-      return { proyectoId: p.id, concepto: `${h.concepto} – ${h.porcentaje} %`.slice(0, 200), monto: montoHito, fechaProgramada };
+      const candidato = h.tipo === TipoCobro.ADELANTO || h.partidaIndice == null ? undefined : entregablePorPartida.get(h.partidaIndice);
+      const entregableId = candidato !== undefined && !enlazados.has(candidato) ? candidato : null;
+      if (entregableId !== null) enlazados.add(entregableId);
+      return { proyectoId: p.id, concepto: `${h.concepto} – ${h.porcentaje} %`.slice(0, 200), tipo: h.tipo, entregableId, monto: montos[i]!, fechaProgramada };
     });
     if (cobros.length) await tx.cobro.createMany({ data: cobros });
     return { id: p.id, nombre: p.nombre, entregables: entregables.length, cobros: cobros.length };
@@ -543,6 +571,8 @@ export async function archivoAdjunto(id: number) {
 }
 
 export async function eliminarAdjunto(id: number) {
+  const previo = await prisma.adjuntoCotizacion.findUnique({ where: { id }, select: { cotizacion: { select: { estado: true } } } });
+  if (previo) assertNoFinal(previo.cotizacion); // los documentos de una cotización resuelta quedan como historial
   const a = await prisma.adjuntoCotizacion.delete({ where: { id }, include: { cotizacion: { select: { mensaje: { select: { adjuntoRuta: true } } } } } }); // P2025 -> 404
   if (a.ruta !== a.cotizacion.mensaje?.adjuntoRuta) {
     await storage.remove(a.ruta).catch((e) => console.error('[COTIZACIONES] No se pudo borrar el adjunto', a.ruta, e));

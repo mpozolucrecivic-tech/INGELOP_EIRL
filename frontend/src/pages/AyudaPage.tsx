@@ -60,7 +60,7 @@ const guias: Guia[] = [
     admin: false,
     pasos: [
       <>En el proyecto, abre <b>Contrato</b>. En <b>Observaciones de la entidad</b>, la jefatura registra cada observación con su oficio, el plazo y el responsable.</>,
-      <>El responsable la marca <b>En proceso</b> y redacta la respuesta. La campana avisa 2 días antes de que venza.</>,
+      <>El responsable la marca <b>En proceso</b> y redacta la respuesta. La campana avisa unos días antes de que venza (la jefatura elige cuántos en Ajustes).</>,
       <>En <b>Correspondencia</b> se guardan las cartas enviadas y los oficios recibidos, con su PDF. Al presentar la respuesta, la jefatura marca la observación como <b>Levantada</b> y elige la carta.</>,
       <>En <b>Plazo</b> se registran las ampliaciones. Al aprobar una, la fecha de término del proyecto se corre los días aprobados.</>,
     ],
@@ -73,11 +73,11 @@ const guias: Guia[] = [
     pasos: [
       <>Entra al proyecto, abre <b>Cobros y gastos</b> y luego <b>Cobros y cartas fianza</b>.</>,
       <>Pulsa <b>Cobro</b> por cada pago pactado en el contrato (ej. «Primer entregable – 30 %»), con su monto y la fecha en que esperas facturar.</>,
-      <>Al emitir la factura, edita el cobro: estado <b>Facturado</b>, número de comprobante y fecha. Con <b>Calcular 12 %</b> se llena la detracción.</>,
+      <>Al emitir la factura, pulsa <b>Facturar</b> y escribe el número de comprobante. La detracción y la parte del adelanto que se descuenta ya vienen calculadas.</>,
       <>Cuando llegue el dinero, cámbialo a <b>Cobrado</b> con la fecha de pago y, si la entidad descontó alguna, la penalidad.</>,
       <>Registra la carta fianza con su banco y vencimiento. Antes de que venza, pulsa <b>Renovar</b> y anota la carta nueva.</>,
     ],
-    consejo: <>En <Link to="/cobros" className={enlace}>Cobros</Link> ves todo lo pendiente de cobrar y las cartas por vencer. La campana avisa 15 días antes del vencimiento.</>,
+    consejo: <>En <Link to="/cobros" className={enlace}>Cobros</Link> ves todo lo pendiente de cobrar, y en <Link to="/vencimientos" className={enlace}>Vencimientos</Link>, las cartas fianza y los demás plazos por fecha. La campana avisa unos días antes (se elige en Ajustes).</>,
   },
   {
     icono: <FileSpreadsheet className="size-5" />,

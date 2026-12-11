@@ -6,6 +6,7 @@ import { listarPorProyecto as listarEntregables } from '../entregables/entregabl
 import { CATEGORIAS_EMPRESA, CATEGORIAS_PROYECTO } from '../gastos/gastos.schema';
 import { resumen as resumenGastos } from '../gastos/gastos.service';
 import { hoyEnLima } from '../notificaciones/notificaciones.service';
+import { parametro } from '../parametros/parametros.service';
 import { listarPorProyecto as listarPresupuestos } from '../presupuestos/presupuestos.service';
 import { avancePromedio, conteoPorEstado } from '../sprints/sprints.service';
 
@@ -217,16 +218,30 @@ export async function dashboardGeneral(meses: number) {
   const contar = (filas: { proyectoId: number; estado: EstadoRevision; _count: { _all: number } }[], proyectoId: number, estado?: EstadoRevision) =>
     filas.filter((f) => f.proyectoId === proyectoId && (!estado || f.estado === estado)).reduce((s, f) => s + f._count._all, 0);
 
-  // Cobranzas: lo cobrado, lo facturado sin cobrar y las garantías que vencen en 15 días
-  const [cobrado, porCobrar, fianzasPorVencer] = await Promise.all([
-    prisma.cobro.aggregate({ where: { estado: EstadoCobro.COBRADO }, _sum: { monto: true } }),
-    prisma.cobro.aggregate({ where: { estado: EstadoCobro.FACTURADO }, _sum: { monto: true } }),
-    prisma.cartaFianza.count({ where: { estado: EstadoGarantia.VIGENTE, fechaVencimiento: { lte: new Date(Date.now() + 15 * 86_400_000) } } }),
+  // Cobranzas: lo cobrado, lo facturado sin cobrar y las garantías por vencer (días del parámetro)
+  const avisoFianzaDias = await parametro('aviso_fianza_dias');
+  const [cobrado, porCobrar, fianzasPorVencer, cobrosVentana] = await Promise.all([
+    prisma.cobro.aggregate({ where: { estado: EstadoCobro.COBRADO }, _sum: { monto: true, amortizacion: true } }),
+    prisma.cobro.aggregate({ where: { estado: EstadoCobro.FACTURADO }, _sum: { monto: true, amortizacion: true } }),
+    prisma.cartaFianza.count({ where: { estado: EstadoGarantia.VIGENTE, fechaVencimiento: { lte: new Date(hoy.getTime() + avisoFianzaDias * DIA_MS) } } }),
+    prisma.cobro.findMany({ where: { estado: EstadoCobro.COBRADO, fechaCobro: { gte: inicioVentana } }, select: { fechaCobro: true, monto: true, amortizacion: true } }),
   ]);
+
+  const cobradoPorMes = new Map([...porMes.keys()].map((m) => [m, 0]));
+  for (const c of cobrosVentana) {
+    const mes = claveMes(c.fechaCobro!);
+    if (cobradoPorMes.has(mes)) cobradoPorMes.set(mes, cobradoPorMes.get(mes)! + toNumber(c.monto) - toNumber(c.amortizacion));
+  }
 
   return {
     proyectos: { total: proyectos.length, porEstado, porTipoServicio, porRubro },
-    cobranzas: { cobrado: toNumber(cobrado._sum.monto), porCobrar: toNumber(porCobrar._sum.monto), fianzasPorVencer },
+    cobranzas: { 
+      cobrado: round2(toNumber(cobrado._sum.monto) - toNumber(cobrado._sum.amortizacion)),
+      porCobrar: round2(toNumber(porCobrar._sum.monto) - toNumber(porCobrar._sum.amortizacion)),
+      fianzasPorVencer,
+      avisoFianzaDias,
+      porMes: [...cobradoPorMes.entries()].map(([mes, monto]) => ({ mes, monto: round2(monto) })),
+    },
     finanzas: {
       montoContratado: montoTotal,
       gastoTotal,
