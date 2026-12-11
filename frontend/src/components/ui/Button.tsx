@@ -33,6 +33,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={clsx(
         'inline-flex shrink-0 items-center justify-center rounded-md font-semibold transition-colors',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
@@ -52,19 +53,26 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export function IconButton({
   label,
   className,
+  loading,
+  disabled,
+  children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; loading?: boolean }) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={clsx(
         'inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40',
         className,
       )}
       {...props}
-    />
+    >
+      {loading ? <Loader2 className="size-4 animate-spin" /> : children}
+    </button>
   );
 }

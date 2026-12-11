@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import clsx from 'clsx';
-import { Camera, Download, ExternalLink, FileText, MessageSquareText, Trash2, Upload, X } from 'lucide-react';
+import { Camera, Download, ExternalLink, FileText, Loader2, MessageSquareText, Trash2, Upload, X } from 'lucide-react';
 import { useActividades, useSprints } from '@/api/proyectos';
 import { useCrearEvidencia, useEliminarEvidencia, useEvidencias } from '@/api/recursos';
-import { obtenerArchivo } from '@/api/client';
-import { abrirArchivo, AuthImage, TextoAyuda } from '@/components/Common';
+import { useDescarga, type PeticionDescarga } from '@/api/descarga';
+import { AuthImage, TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, Spinner } from '@/components/ui/Display';
 import { Input, Select, Textarea } from '@/components/ui/Field';
@@ -24,6 +24,11 @@ const ACCEPT: Record<TipoEvidencia, string> = {
 
 const esImagen = (e: Evidencia) => !!e.archivoUrl && /\.(jpe?g|png|webp|gif)$/i.test(e.archivoUrl);
 
+// Solo para evidencias con archivo (descargaUrl)
+const nombreEvidencia = (e: Evidencia) => `${e.titulo}.${e.archivoUrl?.split('.').pop() ?? ''}`;
+const abrirEvidencia = (e: Evidencia): PeticionDescarga => ({ url: e.descargaUrl!, modo: 'abrir', nombre: nombreEvidencia(e) });
+const descargarEvidencia = (e: Evidencia): PeticionDescarga => ({ url: `${e.descargaUrl}?descargar=true`, modo: 'descargar', nombre: nombreEvidencia(e) });
+
 export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin } = useAuth();
   const [tipo, setTipo] = useState<TipoEvidencia | ''>('');
@@ -32,6 +37,7 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
   const { data: evidencias, isLoading, error, refetch } = useEvidencias(proyectoId, tipo ? { tipo } : {});
   const eliminar = useEliminarEvidencia(proyectoId);
   const { confirm, dialog } = useConfirm();
+  const { descargar, descargando } = useDescarga();
 
   return (
     <>
@@ -76,15 +82,17 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
               {e.archivoUrl ? (
                 <button
                   type="button"
-                  onClick={() => (esImagen(e) ? setViendo(e) : e.descargaUrl && abrirArchivo(e.descargaUrl))}
-                  className="group relative aspect-[4/3] w-full bg-slate-100"
+                  onClick={() => (esImagen(e) ? setViendo(e) : e.descargaUrl && descargar(abrirEvidencia(e)))}
+                  disabled={!!e.descargaUrl && descargando(e.descargaUrl)}
+                  aria-busy={(!!e.descargaUrl && descargando(e.descargaUrl)) || undefined}
+                  className="group relative aspect-[4/3] w-full bg-slate-100 disabled:cursor-wait disabled:opacity-60"
                   aria-label={`Ver ${e.titulo}`}
                 >
                   {esImagen(e) && e.descargaUrl ? (
                     <AuthImage url={e.descargaUrl} alt={e.titulo} className="size-full object-cover transition-opacity group-hover:opacity-90" />
                   ) : (
                     <div className="flex size-full flex-col items-center justify-center gap-2 text-slate-400">
-                      <FileText className="size-10" />
+                      {e.descargaUrl && descargando(e.descargaUrl) ? <Loader2 className="size-10 animate-spin" /> : <FileText className="size-10" />}
                       <span className="text-xs font-medium uppercase">{e.archivoUrl.split('.').pop()}</span>
                     </div>
                   )}
@@ -108,7 +116,7 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
                   </span>
                   <div className="flex shrink-0">
                     {e.descargaUrl && (
-                      <IconButton label="Descargar" className="size-7" onClick={() => descargar(e)}>
+                      <IconButton label="Descargar" className="size-7" loading={descargando(descargarEvidencia(e).url)} onClick={() => descargar(descargarEvidencia(e))}>
                         <Download className="size-3.5" />
                       </IconButton>
                     )}
@@ -141,7 +149,7 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
           <div className="space-y-3">
             <AuthImage url={viendo.descargaUrl} alt={viendo.titulo} className="max-h-[65vh] w-full rounded-lg object-contain" />
             <div className="flex justify-end">
-              <Button variant="secondary" size="sm" icon={<ExternalLink className="size-4" />} onClick={() => abrirArchivo(viendo.descargaUrl!)}>
+              <Button variant="secondary" size="sm" icon={<ExternalLink className="size-4" />} loading={descargando(viendo.descargaUrl)} onClick={() => descargar(abrirEvidencia(viendo))}>
                 Abrir en pestaña nueva
               </Button>
             </div>
@@ -151,16 +159,6 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
       {dialog}
     </>
   );
-}
-
-async function descargar(e: Evidencia) {
-  if (!e.descargaUrl) return;
-  const url = await obtenerArchivo(`${e.descargaUrl}?descargar=true`);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${e.titulo}.${e.archivoUrl?.split('.').pop() ?? ''}`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function SubirModal({ proyectoId, open, onClose }: { proyectoId: number; open: boolean; onClose: () => void }) {

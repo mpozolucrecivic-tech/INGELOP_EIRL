@@ -3,7 +3,6 @@ import clsx from 'clsx';
 import { CheckCircle2, Circle, Download, FileText, MessageSquareWarning, Plus, Send, Trash2, Upload, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  descargarDocumento,
   useAccionEtapa,
   useDocumentosProyecto,
   useEliminarDocumento,
@@ -13,7 +12,7 @@ import {
   useIniciarEtapa,
   useSubirDocumento,
 } from '@/api/documentos';
-import { mensajeError } from '@/api/client';
+import { useDescarga } from '@/api/descarga';
 import { useUsuarios } from '@/api/admin';
 import { useProyecto } from '@/api/proyectos';
 import { TextoAyuda } from '@/components/Common';
@@ -178,6 +177,7 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
   const eliminarEtapa = useEliminarEtapa(proyectoId);
   const eliminarDoc = useEliminarDocumento();
   const { confirm, dialog } = useConfirm();
+  const { descargar, descargando } = useDescarga();
   const [observar, setObservar] = useState(false);
   const [subir, setSubir] = useState(false);
   const [cambiarEquipo, setCambiarEquipo] = useState(false);
@@ -289,7 +289,7 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
                     {d.descripcion && ` · ${d.descripcion}`}
                   </p>
                 </div>
-                <IconButton label="Descargar" onClick={() => descargarDocumento(d).catch((e) => toast.error(mensajeError(e)))}>
+                <IconButton label="Descargar" loading={descargando(d.descargaUrl)} onClick={() => descargar({ url: d.descargaUrl, modo: 'descargar', nombre: d.nombreArchivo })}>
                   <Download className="size-4" />
                 </IconButton>
                 {esAdmin && (

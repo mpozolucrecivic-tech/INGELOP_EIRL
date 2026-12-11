@@ -2,10 +2,9 @@ import { useDeferredValue, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Download, Mail, Paperclip, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { mensajeError } from '@/api/client';
+import { Download, Loader2, Mail, Paperclip, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useActualizarCorrespondencia, useCorrespondencia, useCrearCorrespondencia, useEliminarCorrespondencia, useSiguienteNumeroCarta } from '@/api/contrato';
-import { descargarDocumento } from '@/api/documentos';
+import { useDescarga } from '@/api/descarga';
 import { TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, Spinner, Table, td, th } from '@/components/ui/Display';
@@ -14,7 +13,6 @@ import { Modal, useConfirm } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
 import { aInputFecha, formatBytes, formatFecha, FORMATOS_DOCUMENTO, hoyInput, TIPO_CORRESPONDENCIA } from '@/lib/format';
 import type { Correspondencia, TipoCorrespondencia } from '@/types/api';
-import { toast } from 'sonner';
 
 export default function CorrespondenciaTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin } = useAuth();
@@ -26,8 +24,8 @@ export default function CorrespondenciaTab({ proyectoId }: { proyectoId: number 
   const { confirm, dialog } = useConfirm();
   const [modal, setModal] = useState<{ carta?: Correspondencia } | null>(null);
 
-  const descargar = (c: Correspondencia) =>
-    descargarDocumento({ descargaUrl: c.descargaUrl!, nombreArchivo: c.nombreArchivo ?? 'documento' }).catch((e) => toast.error(mensajeError(e)));
+  const { descargar: descargarArchivo, descargando } = useDescarga();
+  const descargar = (c: Correspondencia) => descargarArchivo({ url: c.descargaUrl!, modo: 'descargar', nombre: c.nombreArchivo ?? 'documento' });
 
   return (
     <div className="space-y-6">
@@ -92,8 +90,14 @@ export default function CorrespondenciaTab({ proyectoId }: { proyectoId: number 
                   </td>
                   <td className={td}>
                     {c.tieneArchivo ? (
-                      <button onClick={() => descargar(c)} className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-                        <Download className="size-3.5" />
+                      <button
+                        type="button"
+                        onClick={() => descargar(c)}
+                        disabled={descargando(c.descargaUrl!)}
+                        aria-busy={descargando(c.descargaUrl!) || undefined}
+                        className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {descargando(c.descargaUrl!) ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
                         {c.tamano ? formatBytes(c.tamano) : 'Descargar'}
                       </button>
                     ) : (

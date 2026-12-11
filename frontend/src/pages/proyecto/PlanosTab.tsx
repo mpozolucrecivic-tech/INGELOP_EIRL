@@ -3,7 +3,7 @@ import { TextoAyuda } from '@/components/Common';
 import clsx from 'clsx';
 import { CheckCircle2, Download, Eye, FileStack, History, MessageSquareWarning, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useUsuarios } from '@/api/admin';
-import { obtenerArchivo } from '@/api/client';
+import { useDescarga, type PeticionDescarga } from '@/api/descarga';
 import { useActualizarPlano, useCrearPlano, useEliminarPlano, usePlano, usePlanos, useSubirVersion } from '@/api/consultoria';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, Spinner, Table, td, th } from '@/components/ui/Display';
@@ -18,20 +18,9 @@ const EXTENSIONES = '.pdf,.dwg,.dxf,.rvt,.ifc,.skp,.jpg,.jpeg,.png,.zip';
 const MAX_MB = 50;
 const visible = (nombre: string) => /\.(pdf|png|jpe?g)$/i.test(nombre);
 
-/** Descarga (o abre, si es PDF/imagen y ver=true) una revisión protegida con JWT */
-async function abrirVersion(v: PlanoVersion, ver = false) {
-  const ventana = ver ? window.open('', '_blank') : null;
-  const url = await obtenerArchivo(`${v.descargaUrl}${ver ? '?ver=true' : ''}`);
-  if (ver && ventana) {
-    ventana.location.href = url;
-    return;
-  }
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = v.nombreArchivo;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
+/** Petición para descargar (o abrir, si es PDF/imagen y ver=true) una revisión protegida con JWT */
+const peticionVersion = (v: PlanoVersion, ver = false): PeticionDescarga =>
+  ver ? { url: `${v.descargaUrl}?ver=true`, modo: 'abrir', nombre: v.nombreArchivo } : { url: v.descargaUrl, modo: 'descargar', nombre: v.nombreArchivo };
 
 export default function PlanosTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin } = useAuth();
@@ -48,6 +37,9 @@ export default function PlanosTab({ proyectoId }: { proyectoId: number }) {
   });
   const eliminar = useEliminarPlano(proyectoId);
   const { confirm, dialog } = useConfirm();
+  const { descargar, descargando } = useDescarga();
+  const abrirVersion = (v: PlanoVersion, ver = false) => descargar(peticionVersion(v, ver));
+  const cargandoVersion = (v: PlanoVersion, ver = false) => descargando(peticionVersion(v, ver).url);
 
   const grupos = useMemo(() => {
     const m = new Map<Especialidad, Plano[]>();
@@ -64,12 +56,12 @@ export default function PlanosTab({ proyectoId }: { proyectoId: number }) {
   const acciones = (p: Plano) => (
     <div className="flex flex-wrap justify-end gap-1">
     {p.ultimaVersion && visible(p.ultimaVersion.nombreArchivo) && (
-      <IconButton label="Ver" onClick={() => abrirVersion(p.ultimaVersion!, true)}>
+      <IconButton label="Ver" loading={cargandoVersion(p.ultimaVersion, true)} onClick={() => abrirVersion(p.ultimaVersion!, true)}>
         <Eye className="size-4" />
       </IconButton>
     )}
     {p.ultimaVersion && (
-      <IconButton label="Descargar última revisión" onClick={() => abrirVersion(p.ultimaVersion!)}>
+      <IconButton label="Descargar última revisión" loading={cargandoVersion(p.ultimaVersion)} onClick={() => abrirVersion(p.ultimaVersion!)}>
         <Download className="size-4" />
       </IconButton>
     )}
@@ -460,6 +452,7 @@ function SubirVersionModal({ proyectoId, plano, onClose }: { proyectoId: number;
 
 function HistorialModal({ planoId, onClose }: { planoId: number | null; onClose: () => void }) {
   const { data, isLoading, error } = usePlano(planoId);
+  const { descargar, descargando } = useDescarga();
   return (
     <Modal open={!!planoId} onClose={onClose} title={data ? `${data.codigo} · Historial de revisiones` : 'Historial'} description={data?.titulo} size="lg">
       {isLoading ? (
@@ -485,11 +478,11 @@ function HistorialModal({ planoId, onClose }: { planoId: number | null; onClose:
                 </div>
                 <div className="flex gap-1">
                   {visible(v.nombreArchivo) && (
-                    <Button size="sm" variant="secondary" icon={<Eye className="size-4" />} onClick={() => abrirVersion(v, true)}>
+                    <Button size="sm" variant="secondary" icon={<Eye className="size-4" />} loading={descargando(peticionVersion(v, true).url)} onClick={() => descargar(peticionVersion(v, true))}>
                       Ver
                     </Button>
                   )}
-                  <Button size="sm" variant="secondary" icon={<Download className="size-4" />} onClick={() => abrirVersion(v)}>
+                  <Button size="sm" variant="secondary" icon={<Download className="size-4" />} loading={descargando(peticionVersion(v).url)} onClick={() => descargar(peticionVersion(v))}>
                     Descargar
                   </Button>
                 </div>

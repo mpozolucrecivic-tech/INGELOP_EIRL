@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Download, FileText, Search, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { descargarDocumento, useEliminarDocumento, useListadoDocumentos, type FiltrosDocumentos } from '@/api/documentos';
+import { useDescarga } from '@/api/descarga';
+import { useEliminarDocumento, useListadoDocumentos, type FiltrosDocumentos } from '@/api/documentos';
 import { useUsuarios } from '@/api/admin';
 import { useProyectos } from '@/api/proyectos';
-import { mensajeError } from '@/api/client';
 import { TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
@@ -24,6 +23,7 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
   const { data: usuarios } = useUsuarios({}, modo === 'todos');
   const eliminar = useEliminarDocumento();
   const { confirm, dialog } = useConfirm();
+  const { descargar, descargando } = useDescarga();
   const filtrar = (cambio: Partial<FiltrosDocumentos>) => setFiltros((f) => ({ ...f, ...cambio, pagina: 1 }));
   const paginas = data ? Math.max(1, Math.ceil(data.total / data.porPagina)) : 1;
   const todos = modo === 'todos';
@@ -138,7 +138,7 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
                     <td className={`${td} whitespace-nowrap text-xs`}>{formatFechaHora(d.fecha)}</td>
                     <td className={td}>
                       <div className="flex justify-end">
-                        <IconButton label="Descargar" onClick={() => descargarDocumento(d).catch((e) => toast.error(mensajeError(e)))}>
+                        <IconButton label="Descargar" loading={descargando(d.descargaUrl)} onClick={() => descargar({ url: d.descargaUrl, modo: 'descargar', nombre: d.nombreArchivo })}>
                           <Download className="size-4" />
                         </IconButton>
                         {todos && (
