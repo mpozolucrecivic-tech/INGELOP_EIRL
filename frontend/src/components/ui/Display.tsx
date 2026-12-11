@@ -7,7 +7,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={clsx('rounded-lg border border-slate-200 bg-white', className)}>{children}</div>;
 }
 
-export function CardHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function CardHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
       <div className="min-w-0">

@@ -18,6 +18,6 @@ export const useActualizarParametro = () =>
     fn: async ({ clave, ...data }: { clave: string; valor?: number; confirmado?: boolean; fuente?: string | null }) =>
       (await api.put<ParametroNegocio>(`/parametros/${clave}`, data)).data,
     // Los días de aviso y los porcentajes cambian lo que calculan otras pantallas
-    invalidate: [['parametros'], ['cobros'], ['contrato'], ['vencimientos']],
+    invalidate: [['parametros'], ['cobros'], ['contrato'], ['vencimientos'], ['dashboard'], ['proyectos']],
     exito: 'Parámetro guardado',
   });

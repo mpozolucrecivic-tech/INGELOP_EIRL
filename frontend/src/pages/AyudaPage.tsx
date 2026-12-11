@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Award, Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning } from 'lucide-react';
+import { Award, Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning, Wallet } from 'lucide-react';
 import { Card, PageHeader } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 
@@ -90,6 +90,18 @@ const guias: Guia[] = [
       <>Si las bases de un procedimiento exigen una categoría, indícala en <b>Datos</b> de la cotización. Si el RNP no alcanza, al enviarla te pedirá un motivo.</>,
     ],
     consejo: <>La campana y <Link to="/vencimientos?tipo=empresa" className={enlace}>Vencimientos</Link> avisan antes de que algo venza.</>,
+  },
+  {
+    icono: <Wallet className="size-5" />,
+    titulo: 'Saber si un proyecto gana o pierde plata',
+    admin: true,
+    pasos: [
+      <>Si el proyecto viene de una cotización, su costo previsto ya está puesto: son los honorarios que cotizaste.</>,
+      <>Si no, entra a <b>Cobros y gastos</b> → <b>Gastos</b> y pulsa <b>Definir costo previsto</b>.</>,
+      <>Registra cada gasto del proyecto, también lo que pagas a especialistas.</>,
+      <>En <Link to="/" className={enlace}>Inicio</Link>, <b>Margen por proyecto</b> muestra primero los que más se acercan a su límite.</>,
+    ],
+    consejo: <>El ámbar y el rojo aparecen con los porcentajes de <Link to="/ajustes" className={enlace}>Ajustes</Link>. Los gastos de la oficina no se reparten entre proyectos.</>,
   },
   {
     icono: <FileSpreadsheet className="size-5" />,

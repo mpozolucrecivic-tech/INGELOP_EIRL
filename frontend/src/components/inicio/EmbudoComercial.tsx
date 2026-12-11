@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import { useResumenComercial } from '@/api/cotizaciones';
 import { Card, CardHeader, ErrorState } from '@/components/ui/Display';
 import { SkeletonBloque } from '@/components/ui/Skeleton';
-import { ESTADO_COTIZACION, formatPorcentaje, formatSoles } from '@/lib/format';
+import { ESTADO_COTIZACION, formatSoles } from '@/lib/format';
 import type { EstadoCotizacion } from '@/types/api';
 
 const ETAPAS: EstadoCotizacion[] = ['BORRADOR', 'ENVIADA', 'EN_EVALUACION', 'GANADA'];
@@ -22,7 +22,7 @@ export function EmbudoComercial() {
     <Card>
       <CardHeader
         title={`Cotizaciones de ${data.anio}`}
-        subtitle={data.tasaExito === null ? 'La tasa de éxito aparece cuando registres el primer resultado.' : `Tasa de éxito ${formatPorcentaje(data.tasaExito)}: ${data.porEstado.GANADA.cantidad} ${data.porEstado.GANADA.cantidad === 1 ? 'ganada' : 'ganadas'} de ${data.resueltas} con resultado`}
+        subtitle="Cuántas hay en cada etapa y por cuánto"
         action={
           <Link to="/cotizaciones" className="inline-flex items-center text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
             Ver cotizaciones

@@ -9,6 +9,7 @@ import type {
   EstadoProyecto,
   Proyecto,
   ProyectoDetalle,
+  RentabilidadProyecto,
   RubroObra,
   Sprint,
   TipoServicio,
@@ -36,6 +37,7 @@ export interface ProyectoInput {
   fechaInicio: string;
   fechaFin: string;
   montoContrato: number;
+  costoPrevisto?: number | null;
   estado: EstadoProyecto;
   responsableId: number;
 }
@@ -190,6 +192,14 @@ export const useDashboardProyecto = (id: number) =>
   useQuery({
     queryKey: keys.dashboardProyecto(id),
     queryFn: async () => (await api.get<DashboardProyecto>(`/proyectos/${id}/dashboard`)).data,
+  });
+
+/** Cuelga del resumen del proyecto: se refresca cuando cambian sus gastos (jefatura) */
+export const useRentabilidad = (id: number, enabled = true) =>
+  useQuery({
+    queryKey: [...keys.dashboardProyecto(id), 'rentabilidad'],
+    queryFn: async () => (await api.get<RentabilidadProyecto>(`/proyectos/${id}/rentabilidad`)).data,
+    enabled,
   });
 
 export const useDashboardGeneral = (meses = 12) =>

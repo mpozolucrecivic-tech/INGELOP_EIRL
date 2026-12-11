@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useClientes, useUsuarios } from '@/api/admin';
 import { useActualizarProyecto, useCrearProyecto, type ProyectoInput } from '@/api/proyectos';
+import { costoPrevisto } from '@/components/rentabilidad/CostoPrevistoModal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
 import { CancelarModal, Modal } from '@/components/ui/Modal';
@@ -21,6 +22,7 @@ const schema = z
     fechaInicio: z.string().min(1, 'Requerido'),
     fechaFin: z.string().min(1, 'Requerido'),
     montoContrato: z.number({ invalid_type_error: 'Ingresa un monto', required_error: 'Ingresa un monto' }).positive('Debe ser mayor a 0'),
+    costoPrevisto,
     estado: z.enum(['PLANIFICADA', 'EN_EJECUCION', 'FINALIZADA']),
     responsableId: z.number({ invalid_type_error: 'Selecciona un responsable', required_error: 'Selecciona un responsable' }),
   })
@@ -66,6 +68,7 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
             fechaInicio: aInputFecha(proyecto.fechaInicio),
             fechaFin: aInputFecha(proyecto.fechaFin),
             montoContrato: proyecto.montoContrato,
+            costoPrevisto: proyecto.costoPrevisto ?? undefined,
             estado: proyecto.estado,
             responsableId: proyecto.responsableId,
           }
@@ -79,6 +82,7 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
             fechaInicio: '',
             fechaFin: '',
             montoContrato: undefined,
+            costoPrevisto: undefined,
             estado: 'PLANIFICADA',
             responsableId: undefined,
           },
@@ -88,7 +92,7 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
   }, [open, proyecto?.id, reset]);
 
   const onSubmit = async (data: FormData) => {
-    const payload: ProyectoInput = data;
+    const payload: ProyectoInput = { ...data, costoPrevisto: data.costoPrevisto ?? null };
     if (proyecto) {
       await actualizar.mutateAsync(payload);
     } else {
@@ -160,6 +164,15 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
           error={errors.montoContrato?.message}
           {...register('montoContrato', { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) })}
         />
+        <Input
+          label="Costo previsto (S/, opcional)"
+          type="number"
+          step="0.01"
+          min="0"
+          hint="Lo que esperas gastar; con esto se calcula el margen previsto"
+          error={errors.costoPrevisto?.message}
+          {...register('costoPrevisto', { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) })}
+        />
         <Select label="Estado" error={errors.estado?.message} {...register('estado')}>
           {(Object.keys(ESTADO_PROYECTO) as EstadoProyecto[]).map((e) => (
             <option key={e} value={e}>
@@ -169,7 +182,6 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
         </Select>
         <Select
           label="Responsable"
-          wrapperClassName="sm:col-span-2"
           error={errors.responsableId?.message}
           {...register('responsableId', { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) })}
         >

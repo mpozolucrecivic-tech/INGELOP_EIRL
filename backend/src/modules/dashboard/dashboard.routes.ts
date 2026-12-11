@@ -10,6 +10,8 @@ import { dashboardGeneralQuery } from './dashboard.schema';
 const router = Router();
 
 router.get('/proyectos/:id/dashboard', validate({ params: idParamSchema }), requireProjectAccess(), controller.proyecto);
+// Costo previsto frente a gasto: sale de la cotización, solo jefatura
+router.get('/proyectos/:id/rentabilidad', requireRole(Rol.ADMIN), validate({ params: idParamSchema }), requireProjectAccess(), controller.rentabilidad);
 router.get('/dashboard/general', requireRole(Rol.ADMIN), validate({ query: dashboardGeneralQuery }), controller.general);
 
 export default router;

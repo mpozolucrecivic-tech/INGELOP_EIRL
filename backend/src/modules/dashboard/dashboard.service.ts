@@ -8,6 +8,7 @@ import { resumen as resumenGastos } from '../gastos/gastos.service';
 import { hoyEnLima } from '../notificaciones/notificaciones.service';
 import { parametro } from '../parametros/parametros.service';
 import { listarPorProyecto as listarPresupuestos } from '../presupuestos/presupuestos.service';
+import { evaluar, umbralesCosto } from './rentabilidad.service';
 import { avancePromedio, conteoPorEstado } from '../sprints/sprints.service';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -153,6 +154,7 @@ export async function dashboardGeneral(meses: number) {
         rubro: true,
         estado: true,
         montoContrato: true,
+        costoPrevisto: true,
         fechaInicio: true,
         fechaFin: true,
       },
@@ -219,7 +221,7 @@ export async function dashboardGeneral(meses: number) {
     filas.filter((f) => f.proyectoId === proyectoId && (!estado || f.estado === estado)).reduce((s, f) => s + f._count._all, 0);
 
   // Cobranzas: lo cobrado, lo facturado sin cobrar y las garantías por vencer (días del parámetro)
-  const avisoFianzaDias = await parametro('aviso_fianza_dias');
+  const [avisoFianzaDias, umbrales] = await Promise.all([parametro('aviso_fianza_dias'), umbralesCosto()]);
   const [cobrado, porCobrar, fianzasPorVencer, cobrosVentana] = await Promise.all([
     prisma.cobro.aggregate({ where: { estado: EstadoCobro.COBRADO }, _sum: { monto: true, amortizacion: true } }),
     prisma.cobro.aggregate({ where: { estado: EstadoCobro.FACTURADO }, _sum: { monto: true, amortizacion: true } }),
@@ -235,7 +237,7 @@ export async function dashboardGeneral(meses: number) {
 
   return {
     proyectos: { total: proyectos.length, porEstado, porTipoServicio, porRubro },
-    cobranzas: { 
+    cobranzas: {
       cobrado: round2(toNumber(cobrado._sum.monto) - toNumber(cobrado._sum.amortizacion)),
       porCobrar: round2(toNumber(porCobrar._sum.monto) - toNumber(porCobrar._sum.amortizacion)),
       fianzasPorVencer,
@@ -261,6 +263,7 @@ export async function dashboardGeneral(meses: number) {
       })),
       porMes: [...porMes.entries()].map(([mes, m]) => ({ mes, obras: round2(m.obras), empresa: round2(m.empresa) })),
     },
+    umbralesCosto: umbrales,
     planosPorRevisar,
     entregablesVencidos,
     clientesActivos,
@@ -271,7 +274,7 @@ export async function dashboardGeneral(meses: number) {
       const totalEntregables = contar(entregables, p.id);
       return {
         ...p,
-        gastado,
+        ...evaluar(monto, p.costoPrevisto === null ? null : toNumber(p.costoPrevisto), gastado, umbrales),
         porcentajeEjecutado: porcentaje(gastado, monto),
         sobrepresupuesto: gastado > monto,
         avance: avancePromedio(actividades.filter((a) => a.sprint.proyectoId === p.id)),

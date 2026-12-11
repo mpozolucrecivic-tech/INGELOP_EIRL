@@ -13,6 +13,8 @@ const proyectoBase = z.object({
   fechaInicio: z.coerce.date({ invalid_type_error: 'Fecha inválida' }),
   fechaFin: z.coerce.date({ invalid_type_error: 'Fecha inválida' }),
   montoContrato: decimal, // honorarios pactados
+  // Lo que se espera gastar; sale de la cotización ganada o se escribe a mano. null = sin definir
+  costoPrevisto: z.preprocess(vacioANull, decimal.refine((n) => n > 0, 'Debe ser mayor que 0').nullable().optional()),
   estado: z.nativeEnum(EstadoProyecto).default(EstadoProyecto.PLANIFICADA),
   responsableId: z.coerce.number().int().positive(),
   numeroContrato: z.preprocess(vacioANull, z.string().trim().max(100).nullable().optional()),

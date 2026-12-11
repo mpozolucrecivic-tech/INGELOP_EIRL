@@ -212,7 +212,7 @@ export default function ProyectoPage() {
         {esAdmin && (
           <>
             <Route path="recursos" element={<Navigate to={`${base}/recursos/cobros`} replace />} />
-            <Route path="recursos/gastos" element={<GastosTab proyectoId={id} />} />
+            <Route path="recursos/gastos" element={<GastosTab proyecto={proyecto} />} />
             <Route path="recursos/cobros" element={<CobrosTab proyectoId={id} />} />
             <Route path="ajustes" element={<AjustesTab proyecto={proyecto} />} />
             {/* Direcciones antiguas */}

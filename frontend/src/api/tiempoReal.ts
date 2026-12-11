@@ -25,7 +25,7 @@ const CLAVES: Record<string, QueryKey[]> = {
   rnp: [['empresa'], ['cotizaciones'], ['vencimientos']],
   experiencias: [['empresa']],
   'documentos-empresa': [['empresa'], ['vencimientos']],
-  parametros: [['empresa'], ['cotizaciones'], ['parametros'], ['contrato'], ['cobros'], ['vencimientos']],
+  parametros: [['empresa'], ['cotizaciones'], ['parametros'], ['contrato'], ['cobros'], ['vencimientos'], ...PROYECTOS],
   proyectos: [...DINERO, ['empresa'], ['contrato'], ['etapas'], ['documentos'], ['cotizaciones']],
   cobros: DINERO,
   'cartas-fianza': DINERO,

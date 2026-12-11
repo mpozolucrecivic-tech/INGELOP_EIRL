@@ -29,7 +29,9 @@ export type ClaveParametro =
   | 'aviso_plazo_proyecto_dias'
   | 'aviso_cotizacion_dias'
   | 'aviso_rnp_dias'
-  | 'aviso_documento_dias';
+  | 'aviso_documento_dias'
+  | 'costo_aviso_pct'
+  | 'costo_limite_pct';
 
 let cache: Map<string, number> | null = null;
 
@@ -70,7 +72,12 @@ function validarValor(unidad: string, valor: number) {
 export async function actualizar(clave: string, data: ActualizarParametroInput) {
   const actual = await prisma.parametroNegocio.findUnique({ where: { clave } });
   if (!actual) throw AppError.notFound('Parámetro no encontrado');
-  if (data.valor !== undefined) validarValor(actual.unidad, data.valor);
+  if (data.valor !== undefined) {
+    validarValor(actual.unidad, data.valor);
+    // El aviso tiene que saltar antes que el límite
+    if (clave === 'costo_aviso_pct' && data.valor >= (await parametro('costo_limite_pct'))) throw invalido('Debe ser menor que el porcentaje que marca el proyecto en rojo');
+    if (clave === 'costo_limite_pct' && data.valor <= (await parametro('costo_aviso_pct'))) throw invalido('Debe ser mayor que el porcentaje del aviso');
+  }
   const fila = await prisma.parametroNegocio.update({ where: { clave }, data });
   cache = null;
   return { ...fila, valor: toNumber(fila.valor) };

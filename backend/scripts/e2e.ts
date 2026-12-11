@@ -195,6 +195,74 @@ async function pruebasVencimientos(t: { A: string; U: string; adminId: number; u
   await prisma.notificacion.deleteMany({ where: { OR: [{ enlace: { startsWith: `/proyectos/${P}/` } }, { clave: { startsWith: `fianza:${ren.body.id}:` } }, { clave: { startsWith: `observacion:${obs.body.id}:` } }] } });
 }
 
+/** Fase 4: costo previsto frente a gasto real de cada proyecto */
+async function pruebasRentabilidad(t: { A: string; U: string; adminId: number; usuarioId: number; clienteId: number; sufijo: number }) {
+  const { A, U, sufijo } = t;
+  const umbrales = await prisma.parametroNegocio.findMany({ where: { clave: { in: ['costo_aviso_pct', 'costo_limite_pct'] } } });
+  const original = Object.fromEntries(umbrales.map((u) => [u.clave, Number(u.valor)]));
+  let R = 0;
+  try {
+    seccion('Rentabilidad por proyecto');
+    const base = { nombre: `Rentabilidad E2E ${sufijo}`, clienteId: t.clienteId, ubicacion: 'Chiclayo', fechaInicio: '2026-09-01', fechaFin: '2027-02-28', montoContrato: 10000, responsableId: t.adminId };
+    expectStatus('costo previsto negativo', await call('POST', '/proyectos', { token: A, json: { ...base, costoPrevisto: -1 } }), 422);
+    expectStatus('costo previsto cero', await call('POST', '/proyectos', { token: A, json: { ...base, costoPrevisto: 0 } }), 422);
+    const creado = await call('POST', '/proyectos', { token: A, json: { ...base, costoPrevisto: '' } });
+    R = creado.body.id;
+    check('el costo previsto es opcional', creado.status === 201 && creado.body.costoPrevisto === null, creado.body);
+    const ver = async () => (await call('GET', `/proyectos/${R}/rentabilidad`, { token: A })).body;
+    const enInicio = async () => (await call('GET', '/dashboard/general', { token: A })).body;
+    const sin = await ver();
+    check('sin costo previsto no hay desviación ni nivel', sin.costoPrevisto === null && sin.desviacion === null && sin.porcentajeCosto === null && sin.nivel === null && sin.margen === 10000, sin);
+
+    expectStatus('rentabilidad sin token', await call('GET', `/proyectos/${R}/rentabilidad`), 401);
+    expectStatus('USUARIO no asignado', await call('GET', `/proyectos/${R}/rentabilidad`, { token: U }), 403);
+    await call('POST', `/proyectos/${R}/usuarios`, { token: A, json: { usuarioId: t.usuarioId } });
+    expectStatus('USUARIO asignado tampoco la ve', await call('GET', `/proyectos/${R}/rentabilidad`, { token: U }), 403);
+    expectStatus('proyecto inexistente', await call('GET', '/proyectos/999999/rentabilidad', { token: A }), 404);
+
+    await call('PUT', '/parametros/costo_limite_pct', { token: A, json: { valor: 100 } });
+    await call('PUT', '/parametros/costo_aviso_pct', { token: A, json: { valor: 80 } });
+    expectStatus('PUT costo previsto', await call('PUT', `/proyectos/${R}`, { token: A, json: { costoPrevisto: 5000 } }), 200);
+    const gasto = (monto: number, proyectoId: number | null = R) =>
+      call('POST', proyectoId ? `/proyectos/${proyectoId}/gastos` : '/gastos/empresa', { token: A, json: { categoria: proyectoId ? 'OTROS' : 'ALQUILER', descripcion: 'Gasto E2E rentabilidad', monto, fecha: '2026-10-01' } });
+    expectStatus('gasto hasta el 80 %', await gasto(4000), 201);
+    const ochenta = await ver();
+    check('80 % justo sigue al día', ochenta.nivel === 'AL_DIA' && ochenta.porcentajeCosto === 80 && ochenta.desviacion === -1000 && ochenta.margen === 6000 && ochenta.margenPrevisto === 5000, ochenta);
+    await gasto(0.01);
+    check('un céntimo más ya avisa', (await ver()).nivel === 'AVISO');
+    await gasto(999.99);
+    const cien = await ver();
+    check('100 % justo todavía es aviso', cien.nivel === 'AVISO' && cien.gastado === 5000 && cien.desviacion === 0, cien);
+    await gasto(500);
+    const pasado = await ver();
+    check('pasado el 100 %: excedido y desviación positiva', pasado.nivel === 'EXCEDIDO' && pasado.desviacion === 500 && pasado.porcentajeCosto === 110, pasado);
+    const oficina = await gasto(3000, null);
+    check('un gasto de la oficina no cambia el margen del proyecto', oficina.status === 201 && (await ver()).margen === pasado.margen, oficina.body);
+    if (oficina.body?.id) await call('DELETE', `/gastos/${oficina.body.id}`, { token: A });
+
+    const general = await enInicio();
+    const fila = general.resumenProyectos?.find((p: any) => p.id === R);
+    check('el inicio trae el mismo nivel y los umbrales', fila?.nivel === 'EXCEDIDO' && fila.costoPrevisto === 5000 && fila.gastado === 5500 && general.umbralesCosto?.avisoPct === 80 && general.umbralesCosto?.limitePct === 100, fila);
+
+    expectStatus('el aviso no puede llegar al límite', await call('PUT', '/parametros/costo_aviso_pct', { token: A, json: { valor: 100 } }), 422);
+    expectStatus('el límite no puede bajar del aviso', await call('PUT', '/parametros/costo_limite_pct', { token: A, json: { valor: 80 } }), 422);
+    await call('PUT', '/parametros/costo_aviso_pct', { token: A, json: { valor: 50 } });
+    await call('PUT', `/proyectos/${R}`, { token: A, json: { costoPrevisto: 10000 } });
+    const cambiado = await ver();
+    check('los umbrales salen de los parámetros', cambiado.nivel === 'AVISO' && cambiado.porcentajeCosto === 55 && cambiado.umbrales.avisoPct === 50, cambiado);
+    const quitado = await call('PUT', `/proyectos/${R}`, { token: A, json: { costoPrevisto: null } });
+    check('se puede quitar el costo previsto', quitado.status === 200 && quitado.body.costoPrevisto === null && (await ver()).nivel === null, quitado.body);
+    expectStatus('USUARIO no cambia el costo previsto', await call('PUT', `/proyectos/${R}`, { token: U, json: { costoPrevisto: 1 } }), 403);
+  } finally {
+    // El servidor guarda los parámetros en memoria: se restauran por la API (primero el límite, que siempre es mayor)
+    for (const clave of ['costo_limite_pct', 'costo_aviso_pct']) await call('PUT', `/parametros/${clave}`, { token: A, json: { valor: original[clave] } });
+    if (R) {
+      await call('POST', `/proyectos/${R}/archivar`, { token: A });
+      await call('DELETE', `/proyectos/${R}`, { token: A });
+    }
+  }
+}
+
 /** Fase 3: RNP, experiencia acreditada y documentos de la empresa. El RNP es un dato real: se deja como estaba. */
 async function pruebasEmpresa(t: { A: string; U: string; adminId: number; clienteId: number; sufijo: number }) {
   const { A, U, sufijo } = t;
@@ -1412,6 +1480,7 @@ async function main() {
   await pruebasComercial({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
   await pruebasVencimientos({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
   await pruebasEmpresa({ A, U, adminId: me.body.id, clienteId: C, sufijo });
+  await pruebasRentabilidad({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
 
   seccion('Varios');
   expectStatus('ruta inexistente', await call('GET', '/no-existe', { token: A }), 404);

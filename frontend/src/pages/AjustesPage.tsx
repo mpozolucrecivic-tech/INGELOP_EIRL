@@ -11,6 +11,7 @@ import type { ParametroNegocio } from '@/types/api';
 const GRUPOS: { titulo: string; descripcion: string; incluye: (clave: string) => boolean }[] = [
   { titulo: 'Cotizaciones e impuestos', descripcion: 'Se copian en cada versión nueva; las que ya existen no cambian.', incluye: (c) => /^(igv|gastos_generales|utilidad|detraccion|cotizacion_)/.test(c) },
   { titulo: 'Contrato', descripcion: 'Cartas fianza, adelanto y penalidad por mora.', incluye: (c) => /^(penalidad_|fianza_|amortizacion_)/.test(c) },
+  { titulo: 'Costo de los proyectos', descripcion: 'Cuándo un proyecto se marca en ámbar o en rojo frente a su costo previsto.', incluye: (c) => /^costo_/.test(c) },
   { titulo: 'Avisos', descripcion: 'Con cuántos días de anticipación avisa la campana y cuándo algo se marca «por vencer».', incluye: () => true },
 ];
 

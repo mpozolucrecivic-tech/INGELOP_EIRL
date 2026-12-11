@@ -342,7 +342,29 @@ export interface DashboardProyecto {
   };
 }
 
+export type NivelCosto = 'AL_DIA' | 'AVISO' | 'EXCEDIDO';
+export interface UmbralesCosto {
+  avisoPct: number;
+  limitePct: number;
+}
+/** Costo previsto frente a gasto real. Sin costo previsto, todo lo que depende de él es null */
+export interface Rentabilidad {
+  costoPrevisto: number | null;
+  gastado: number;
+  margen: number;
+  margenPrevisto: number | null;
+  desviacion: number | null;
+  porcentajeCosto: number | null;
+  nivel: NivelCosto | null;
+}
+export interface RentabilidadProyecto extends Rentabilidad {
+  montoContrato: number;
+  cotizacion: { id: number; codigo: string } | null;
+  umbrales: UmbralesCosto;
+}
+
 export interface DashboardGeneral {
+  umbralesCosto: UmbralesCosto;
   cobranzas: { cobrado: number; porCobrar: number; fianzasPorVencer: number; avisoFianzaDias: number; porMes: { mes: string; monto: number }[] };
   proyectos: {
     total: number;
@@ -373,7 +395,6 @@ export interface DashboardGeneral {
   usuariosActivos: number;
   resumenProyectos: (Pick<Proyecto, 'id' | 'nombre' | 'tipoServicio' | 'rubro' | 'estado' | 'montoContrato' | 'fechaInicio' | 'fechaFin'> & {
     cliente: UsuarioRef;
-    gastado: number;
     porcentajeEjecutado: number;
     sobrepresupuesto: boolean;
     avance: number;
@@ -381,7 +402,7 @@ export interface DashboardGeneral {
     entregables: { total: number; aprobados: number };
     planosPorRevisar: number;
     tiempo: IndicadoresTiempo;
-  })[];
+  } & Rentabilidad)[];
 }
 
 export interface ApiErrorBody {
