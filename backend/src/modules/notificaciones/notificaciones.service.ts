@@ -37,6 +37,36 @@ export async function notificar(destinatarios: Iterable<number | null | undefine
   return count;
 }
 
+interface Aviso {
+  destinatarios: Iterable<number | null | undefined>;
+  n: NuevaNotificacion;
+}
+
+/**
+ * Como notificar(), pero para muchos avisos a la vez (recordatorios): una sola consulta de usuarios
+ * activos y una sola inserción. Conserva la clave de deduplicación por destinatario y avisa a la
+ * campana solo de quien recibió algo nuevo.
+ */
+async function notificarLote(avisos: Aviso[]) {
+  const porAviso = avisos.map(({ destinatarios, n }) => ({
+    n,
+    ids: [...new Set([...destinatarios].filter((id): id is number => typeof id === 'number'))],
+  }));
+  const todos = [...new Set(porAviso.flatMap((a) => a.ids))];
+  if (!todos.length) return 0;
+  const activos = new Set((await prisma.usuario.findMany({ where: { id: { in: todos }, activo: true }, select: { id: true } })).map((u) => u.id));
+  const data = porAviso.flatMap(({ n, ids }) =>
+    ids
+      .filter((id) => activos.has(id))
+      .map((id) => ({ usuarioId: id, tipo: n.tipo, titulo: n.titulo, mensaje: n.mensaje, enlace: n.enlace, clave: n.clave ? `${n.clave}:u${id}` : null })),
+  );
+  if (!data.length) return 0;
+  // createManyAndReturn = createMany + RETURNING: sabemos a quién se le creó algo de verdad
+  const creadas = await prisma.notificacion.createManyAndReturn({ data, skipDuplicates: true, select: { usuarioId: true } });
+  if (creadas.length) publicarA([...new Set(creadas.map((c) => c.usuarioId))], { tipo: 'notificacion' });
+  return creadas.length;
+}
+
 /** Los avisos nunca deben hacer fallar la acción que los origina */
 export function enSegundoPlano(fn: () => Promise<unknown>, contexto: string) {
   fn().catch((e: unknown) => console.error(`[NOTIFICACIONES] No se pudo notificar (${contexto}):`, e instanceof Error ? e.message : e));
@@ -54,8 +84,13 @@ export async function equipoProyecto(proyectoId: number) {
 
 // ---------- Bandeja de cada usuario ----------
 
+/** Los recordatorios se generan sin hacer esperar a la campana: si crean algo, publicarA la refresca */
+function mantenimientoEnSegundoPlano() {
+  enSegundoPlano(() => mantenimiento(), 'mantenimiento');
+}
+
 export async function listar(usuarioId: number, { soloNoLeidas, limite }: ListarNotificacionesQuery) {
-  await mantenimiento();
+  mantenimientoEnSegundoPlano();
   const [notificaciones, noLeidas] = await Promise.all([
     prisma.notificacion.findMany({
       where: { usuarioId, ...(soloNoLeidas && { leidaEn: null }) },
@@ -69,7 +104,7 @@ export async function listar(usuarioId: number, { soloNoLeidas, limite }: Listar
 }
 
 export async function contador(usuarioId: number) {
-  await mantenimiento();
+  mantenimientoEnSegundoPlano();
   return { noLeidas: await prisma.notificacion.count({ where: { usuarioId, leidaEn: null } }) };
 }
 
@@ -134,19 +169,24 @@ async function recordarEntregables() {
   });
   if (!entregables.length) return;
   const jefes = await jefaturas();
-  for (const e of entregables) {
-    const fecha = e.fechaLimite!;
-    const vencido = fecha < hoy;
-    const iso = fecha.toISOString().slice(0, 10);
-    await notificar(e.responsableId ? [e.responsableId] : jefes, {
-      tipo: vencido ? 'ENTREGABLE_VENCIDO' : 'ENTREGABLE_POR_VENCER',
-      titulo: vencido ? `Entregable vencido: ${e.nombre}` : `Entregable por vencer: ${e.nombre}`,
-      mensaje: `${e.proyecto.nombre} · ${vencido ? 'venció' : 'vence'} el ${fechaCorta(fecha)}`,
-      enlace: `/proyectos/${e.proyecto.id}/expediente/entregables`,
-      // Un aviso "por vencer" y otro "vencido" por cada fecha límite (si la cambian, se vuelve a avisar)
-      clave: `entregable:${e.id}:${vencido ? 'vencido' : 'vence'}:${iso}`,
-    });
-  }
+  await notificarLote(
+    entregables.map((e) => {
+      const fecha = e.fechaLimite!;
+      const vencido = fecha < hoy;
+      const iso = fecha.toISOString().slice(0, 10);
+      return {
+        destinatarios: e.responsableId ? [e.responsableId] : jefes,
+        n: {
+          tipo: vencido ? 'ENTREGABLE_VENCIDO' : 'ENTREGABLE_POR_VENCER',
+          titulo: vencido ? `Entregable vencido: ${e.nombre}` : `Entregable por vencer: ${e.nombre}`,
+          mensaje: `${e.proyecto.nombre} · ${vencido ? 'venció' : 'vence'} el ${fechaCorta(fecha)}`,
+          enlace: `/proyectos/${e.proyecto.id}/expediente/entregables`,
+          // Un aviso "por vencer" y otro "vencido" por cada fecha límite (si la cambian, se vuelve a avisar)
+          clave: `entregable:${e.id}:${vencido ? 'vencido' : 'vence'}:${iso}`,
+        },
+      };
+    }),
+  );
 }
 
 /** Cartas fianza vigentes que vencen pronto o ya vencieron (sin renovar ni devolver): a la jefatura */
@@ -158,16 +198,21 @@ async function recordarCartasFianza() {
   });
   if (!cartas.length) return;
   const jefes = await jefaturas();
-  for (const c of cartas) {
-    const vencida = c.fechaVencimiento < hoy;
-    await notificar(jefes, {
-      tipo: vencida ? 'FIANZA_VENCIDA' : 'FIANZA_POR_VENCER',
-      titulo: `Carta fianza ${vencida ? 'vencida' : 'por vencer'}: N.° ${c.numero}`,
-      mensaje: `${c.proyecto.nombre} · ${c.entidadFinanciera} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(c.fechaVencimiento)}`,
-      enlace: `/proyectos/${c.proyecto.id}/recursos/cobros`,
-      clave: `fianza:${c.id}:${vencida ? 'vencida' : 'vence'}:${c.fechaVencimiento.toISOString().slice(0, 10)}`,
-    });
-  }
+  await notificarLote(
+    cartas.map((c) => {
+      const vencida = c.fechaVencimiento < hoy;
+      return {
+        destinatarios: jefes,
+        n: {
+          tipo: vencida ? 'FIANZA_VENCIDA' : 'FIANZA_POR_VENCER',
+          titulo: `Carta fianza ${vencida ? 'vencida' : 'por vencer'}: N.° ${c.numero}`,
+          mensaje: `${c.proyecto.nombre} · ${c.entidadFinanciera} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(c.fechaVencimiento)}`,
+          enlace: `/proyectos/${c.proyecto.id}/recursos/cobros`,
+          clave: `fianza:${c.id}:${vencida ? 'vencida' : 'vence'}:${c.fechaVencimiento.toISOString().slice(0, 10)}`,
+        },
+      };
+    }),
+  );
 }
 
 /** Facturas emitidas hace más de 30 días sin cobrar, y cobros programados cuya fecha pasó sin facturar */
@@ -184,17 +229,22 @@ async function recordarCobros() {
   });
   if (!cobros.length) return;
   const jefes = await jefaturas();
-  for (const c of cobros) {
-    const facturado = c.estado === EstadoCobro.FACTURADO;
-    const fecha = (facturado ? c.fechaEmision : c.fechaProgramada)!;
-    await notificar(jefes, {
-      tipo: facturado ? 'COBRO_ATRASADO' : 'COBRO_SIN_FACTURAR',
-      titulo: facturado ? `Factura ${c.comprobante} sin cobrar hace más de ${FACTURA_SIN_COBRAR_DIAS} días` : `Cobro programado sin facturar: ${c.concepto}`,
-      mensaje: `${c.proyecto.nombre} · ${facturado ? 'emitida' : 'programado para'} el ${fechaCorta(fecha)}`,
-      enlace: `/proyectos/${c.proyecto.id}/recursos/cobros`,
-      clave: `cobro:${c.id}:${facturado ? 'atrasado' : 'sin-facturar'}:${fecha.toISOString().slice(0, 10)}`,
-    });
-  }
+  await notificarLote(
+    cobros.map((c) => {
+      const facturado = c.estado === EstadoCobro.FACTURADO;
+      const fecha = (facturado ? c.fechaEmision : c.fechaProgramada)!;
+      return {
+        destinatarios: jefes,
+        n: {
+          tipo: facturado ? 'COBRO_ATRASADO' : 'COBRO_SIN_FACTURAR',
+          titulo: facturado ? `Factura ${c.comprobante} sin cobrar hace más de ${FACTURA_SIN_COBRAR_DIAS} días` : `Cobro programado sin facturar: ${c.concepto}`,
+          mensaje: `${c.proyecto.nombre} · ${facturado ? 'emitida' : 'programado para'} el ${fechaCorta(fecha)}`,
+          enlace: `/proyectos/${c.proyecto.id}/recursos/cobros`,
+          clave: `cobro:${c.id}:${facturado ? 'atrasado' : 'sin-facturar'}:${fecha.toISOString().slice(0, 10)}`,
+        },
+      };
+    }),
+  );
 }
 
 /** Observaciones de la entidad sin levantar que vencen en 2 días o ya vencieron: responsable (o equipo) y jefatura */
@@ -210,15 +260,32 @@ async function recordarObservaciones() {
   });
   if (!observaciones.length) return;
   const jefes = await jefaturas();
-  for (const o of observaciones) {
-    const fecha = o.fechaLimite!;
-    const vencida = fecha < hoy;
-    await notificar([...(o.responsableId ? [o.responsableId] : await equipoProyecto(o.proyecto.id)), ...jefes], {
-      tipo: vencida ? 'OBSERVACION_VENCIDA' : 'OBSERVACION_POR_VENCER',
-      titulo: `Observación N.° ${o.numero} ${vencida ? 'con plazo vencido' : 'por vencer'}`,
-      mensaje: `${o.proyecto.nombre} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(fecha)}`,
-      enlace: `/proyectos/${o.proyecto.id}/contrato/observaciones`,
-      clave: `observacion:${o.id}:${vencida ? 'vencida' : 'vence'}:${fecha.toISOString().slice(0, 10)}`,
-    });
-  }
+  // Equipo (responsable y usuarios con acceso) de los proyectos cuyas observaciones no tienen responsable, en una consulta
+  const sinResponsable = [...new Set(observaciones.filter((o) => !o.responsableId).map((o) => o.proyecto.id))];
+  const equipos = new Map(
+    sinResponsable.length
+      ? (
+          await prisma.proyecto.findMany({
+            where: { id: { in: sinResponsable } },
+            select: { id: true, responsableId: true, usuarios: { select: { usuarioId: true } } },
+          })
+        ).map((p) => [p.id, [p.responsableId, ...p.usuarios.map((u) => u.usuarioId)]])
+      : [],
+  );
+  await notificarLote(
+    observaciones.map((o) => {
+      const fecha = o.fechaLimite!;
+      const vencida = fecha < hoy;
+      return {
+        destinatarios: [...(o.responsableId ? [o.responsableId] : (equipos.get(o.proyecto.id) ?? [])), ...jefes],
+        n: {
+          tipo: vencida ? 'OBSERVACION_VENCIDA' : 'OBSERVACION_POR_VENCER',
+          titulo: `Observación N.° ${o.numero} ${vencida ? 'con plazo vencido' : 'por vencer'}`,
+          mensaje: `${o.proyecto.nombre} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(fecha)}`,
+          enlace: `/proyectos/${o.proyecto.id}/contrato/observaciones`,
+          clave: `observacion:${o.id}:${vencida ? 'vencida' : 'vence'}:${fecha.toISOString().slice(0, 10)}`,
+        },
+      };
+    }),
+  );
 }
