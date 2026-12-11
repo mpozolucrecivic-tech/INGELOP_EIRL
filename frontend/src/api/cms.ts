@@ -4,7 +4,7 @@ import { useApiMutation } from './mutation';
 import { DISENOS, PALETAS, WEB_URL } from '@/lib/cms';
 
 export interface BloqueCms {
-  id: string; tipo: 'texto' | 'servicios' | 'portafolio' | 'contacto'; visible: boolean;
+  id: string; tipo: 'texto' | 'servicios' | 'portafolio' | 'credibilidad' | 'contacto'; visible: boolean;
   titulo: string; texto: string; medioId: number | null; botonTexto: string; botonUrl: string;
   /** Cómo se ve (p. ej. "foto-derecha"). Sin variante, la que fija la plantilla de la web */
   variante?: string;

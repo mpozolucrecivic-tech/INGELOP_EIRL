@@ -364,7 +364,31 @@ async function pruebasEmpresa(t: { A: string; U: string; adminId: number; client
     expectStatus('descargar la conformidad', await call('GET', `/experiencias/${exp.body.id}/archivo`, { token: A }), 200);
     const lista = await call('GET', `/experiencias?rubro=SANEAMIENTO&q=${sufijo}&desde=${fechaRel(-30)}`, { token: A });
     check('filtra por especialidad, texto y fecha, con su total', lista.body.experiencias?.length === 1 && lista.body.total === 50000.5 && lista.body.sinDocumento === 0, lista.body);
+    // Publicar en la web un servicio ya acreditado
+    const webDe = async () => (await call('GET', '/web')).body;
+    const enWeb = { titulo: `Saneamiento E2E ${sufijo}`, servicio: 'Expediente técnico', rubro: 'SANEAMIENTO', experienciaId: exp.body.id };
+    expectStatus('especialidad inválida en la web', await call('POST', '/portafolio', { token: A, json: { ...enWeb, rubro: 'MINERIA' } }), 422);
+    expectStatus('servicio acreditado inexistente', await call('POST', '/portafolio', { token: A, json: { ...enWeb, experienciaId: 99999999 } }), 422);
+    expectStatus('USUARIO no publica proyectos', await call('POST', '/portafolio', { token: U, json: enWeb }), 403);
+    const pub = await call('POST', '/portafolio', { token: A, json: enWeb });
+    check('publicar con especialidad y servicio acreditado', pub.status === 201 && pub.body.rubro === 'SANEAMIENTO' && pub.body.experienciaId === exp.body.id, pub.body);
+    expectStatus('el mismo servicio no se publica dos veces', await call('POST', '/portafolio', { token: A, json: enWeb }), 409);
+    expectStatus('guardarlo de nuevo con su propio servicio', await call('PUT', `/portafolio/${pub.body.id}`, { token: A, json: { experienciaId: exp.body.id } }), 200);
+    const publico = (await webDe()).proyectos.find((p: any) => p.id === pub.body.id);
+    check('la web recibe la especialidad, no el registro interno', publico?.rubro === 'SANEAMIENTO' && !('experienciaId' in publico), publico);
     expectStatus('eliminar experiencia', await call('DELETE', `/experiencias/${exp.body.id}`, { token: A }), 204);
+    check('borrar la experiencia no borra el proyecto de la web', (await prisma.proyectoWeb.findUnique({ where: { id: pub.body.id } }))?.experienciaId === null);
+    const sinRubro = await call('PUT', `/portafolio/${pub.body.id}`, { token: A, json: { rubro: '' } });
+    check('se puede quitar la especialidad', sinRubro.status === 200 && sinRubro.body.rubro === null, sinRubro.body);
+    await prisma.proyectoWeb.delete({ where: { id: pub.body.id } });
+
+    // El RNP que publica la web
+    await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'D', vigenteHasta: '' } });
+    const w1 = await webDe();
+    check('la web recibe las categorías del RNP sin fechas', w1.rnp?.find((r: any) => r.rubro === 'VIALES')?.categoria === 'D' && w1.rnp.every((r: any) => Object.keys(r).length === 2), w1.rnp);
+    check('y el tamaño máximo del adjunto', typeof w1.adjuntoMaxMb === 'number' && w1.adjuntoMaxMb > 0);
+    await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'D', vigenteHasta: fechaRel(-2) } });
+    check('una inscripción vencida no se publica', !(await webDe()).rnp.some((r: any) => r.rubro === 'VIALES'));
 
     // Dos ampliaciones aprobadas a la vez suman las dos
     const amps = [];
@@ -1182,6 +1206,7 @@ async function main() {
     json: { titulo: `Proyecto web E2E ${sufijo}`, anio: 2025 },
   });
   expectStatus('POST /portafolio en segunda web (X-Sitio)', pwS2, 201);
+  check('el RNP solo sale en la web principal', !('rnp' in (await call('GET', `/web?sitio=${slugSitio}`)).body));
   const PW2 = pwS2.body.id as number;
   const portPrin = await call('GET', '/portafolio', { token: A });
   check('GET /portafolio sin cabecera NO incluye el proyecto de S2', portPrin.status === 200 && !portPrin.body.some((p: any) => p.id === PW2), portPrin.body);

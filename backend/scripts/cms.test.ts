@@ -25,6 +25,7 @@ test('Enlaces y formularios rechazan contenido peligroso o ambiguo', () => {
   assert.equal(contenidoSchema.safeParse({ ...pagina, bloques: [bloque, { ...bloque }] }).success, false, 'ids repetidos');
   // El formulario de contacto solo va en la página contacto
   assert.equal(contenidoSchema.safeParse({ ...pagina, bloques: [{ ...bloque, tipo: 'contacto' }] }).success, false);
+  assert.equal(contenidoSchema.safeParse({ ...pagina, bloques: [{ ...bloque, tipo: 'credibilidad' }] }).success, true, 'bloque de credibilidad');
   // Páginas originales: solo textos y fotos por clave segura
   const plantilla = structuredClone(predeterminados['pagina.contacto']);
   assert.equal(plantilla.tipo, 'plantilla');
@@ -95,6 +96,7 @@ test('API CMS: permisos, aislamiento de borradores, publicación, conflictos, hi
   Object.assign(prisma.mensajeContacto, { groupBy: async () => [] });
   Object.assign(prisma.proyectoWeb, { findMany: async () => [] });
   Object.assign(prisma.servicio, { findMany: async () => [] });
+  Object.assign(prisma.inscripcionRnp, { findMany: async () => [] });
   Object.assign(prisma.medioCms, { findMany: async () => [], count: async () => 0 });
   (prisma as any).$transaction = async (fn: any) => fn(prisma);
   // Auditoría simulada: se comprueba qué eventos registra la API

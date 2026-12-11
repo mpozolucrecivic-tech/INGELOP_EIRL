@@ -23,7 +23,7 @@ const CLAVES: Record<string, QueryKey[]> = {
   contacto: [['mensajes']],
   clientes: [['clientes'], ['cotizaciones'], ...PROYECTOS],
   rnp: [['empresa'], ['cotizaciones'], ['vencimientos']],
-  experiencias: [['empresa']],
+  experiencias: [['empresa'], ['portafolio']],
   'documentos-empresa': [['empresa'], ['vencimientos']],
   parametros: [['empresa'], ['cotizaciones'], ['parametros'], ['contrato'], ['cobros'], ['vencimientos'], ...PROYECTOS],
   proyectos: [...DINERO, ['empresa'], ['contrato'], ['etapas'], ['documentos'], ['cotizaciones']],

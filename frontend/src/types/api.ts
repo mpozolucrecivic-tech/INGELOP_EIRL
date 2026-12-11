@@ -475,6 +475,10 @@ export interface ProyectoWeb {
   ubicacion: string | null;
   anio: number | null;
   servicio: string | null;
+  /** Especialidad: la web filtra los proyectos por ella */
+  rubro: RubroObra | null;
+  /** Servicio acreditado (experiencia) del que salió */
+  experienciaId: number | null;
   /** Relativa a la URL base de la API; null si no tiene foto */
   fotoUrl: string | null;
   orden: number;

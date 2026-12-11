@@ -898,6 +898,10 @@ model ProyectoWeb {
   ubicacion     String?
   anio          Int?
   servicio      String? // texto libre, ej. "Expediente técnico"
+  rubro         RubroObra? // filtro por especialidad en la web
+  // De qué servicio acreditado salió: para no publicar dos veces el mismo
+  experienciaId Int?                   @unique
+  experiencia   ExperienciaAcreditada? @relation(fields: [experienciaId], references: [id], onDelete: SetNull)
   foto          String? // key del archivo en UPLOAD_DIR (portafolio/...)
   orden         Int      @default(0)
   activo        Boolean  @default(true)
@@ -1065,6 +1069,7 @@ model ExperienciaAcreditada {
   ruta             String?       @unique
   nombreArchivo    String?
   tamano           Int?
+  proyectoWeb      ProyectoWeb? // publicado en la web
   creadoEn         DateTime      @default(now())
 
   @@index([rubro, fechaConformidad])

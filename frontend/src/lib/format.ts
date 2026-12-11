@@ -100,7 +100,7 @@ export const TIPO_CLIENTE: Record<TipoCliente, string> = {
 };
 
 export const TIPO_MENSAJE: Record<TipoMensaje, { label: string; color: 'slate' | 'blue' }> = {
-  CONTACTO: { label: 'Contacto', color: 'slate' },
+  CONTACTO: { label: 'Cotización o contacto', color: 'slate' },
   CONSULTA_TECNICA: { label: 'Consulta técnica', color: 'blue' },
 };
 

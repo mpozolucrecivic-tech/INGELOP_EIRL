@@ -4,19 +4,23 @@
 .diseno-oscuro {
   --pizarra-50: #161c1a; --pizarra-100: #1d2422; --pizarra-200: #2a3330; --pizarra-300: #3a4542; --pizarra-400: #8b9692;
   --pizarra-500: #a3ada9; --pizarra-600: #c2cac7; --pizarra-700: #d6dcda; --pizarra-800: #e6eae8; --pizarra-900: #f4f6f5;
-  --fondo: #0d1211; --borde: #26302d;
+  --fondo: #0d1211; --borde: #26302d; --texto: var(--pizarra-700); --texto-suave: var(--pizarra-500);
   --marca-50: rgb(var(--marca-500-rgb) / 0.10); --marca-100: rgb(var(--marca-500-rgb) / 0.18); --marca-200: rgb(var(--marca-500-rgb) / 0.32);
   --marca-700: var(--marca-300);
   --sombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.35);
 }
 .diseno-oscuro .tarjeta, .diseno-oscuro .paso, .diseno-oscuro .sector, .diseno-oscuro .dato, .diseno-oscuro .ficha, .diseno-oscuro .tabla-envoltura,
-.diseno-oscuro .expediente, .diseno-oscuro .profesional, .diseno-oscuro .contacto__form, .diseno-oscuro .boton--contorno, .diseno-oscuro .cta__lista li {
+.diseno-oscuro .expediente, .diseno-oscuro .profesional, .diseno-oscuro .contacto__form, .diseno-oscuro .boton--contorno, .diseno-oscuro .cta__lista li,
+.diseno-oscuro .credibilidad__caja, .diseno-oscuro .filtro a, .diseno-oscuro .campo input[type='file'] {
   background: #141a18;
 }
 .diseno-oscuro .sector--destacado { background: linear-gradient(180deg, rgb(var(--marca-500-rgb) / 0.16), #141a18); }
 .diseno-oscuro .tabla th, .diseno-oscuro .profesional__sigla, .diseno-oscuro .sector__icono, .diseno-oscuro .expediente__total,
 .diseno-oscuro .tarjeta--destacada .boton, .diseno-oscuro .proyecto, .diseno-oscuro .saltar { background: #070a09; color: var(--marca-300); }
 .diseno-oscuro .tabla th { color: #fff; }
+.diseno-oscuro .filtro a[aria-current] { background: var(--pizarra-900); color: #070a09; }
+.diseno-oscuro .campo input[type='file']::file-selector-button { color: #070a09; }
+.diseno-oscuro .pie__base a { color: var(--pizarra-500); }
 .diseno-oscuro .especialidad__categoria, .diseno-oscuro .proyecto__meta { color: #070a09; }
 .diseno-oscuro .cabecera, .diseno-oscuro .cabecera--transparente.cabecera--scroll { background: rgb(13 18 17 / 0.94); }
 .diseno-oscuro .cabecera--transparente:not(.cabecera--scroll) { background: transparent; }

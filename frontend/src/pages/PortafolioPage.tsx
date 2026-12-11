@@ -9,16 +9,19 @@ import {
   useCrearProyectoWeb,
   useOcultarProyectoWeb,
   usePortafolio,
+  useServicios,
   useQuitarFotoProyectoWeb,
   useSubirFotoProyectoWeb,
 } from '@/api/admin';
 import { API_URL } from '@/api/client';
+import { useExperiencias } from '@/api/empresa';
 import { TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
-import { Input } from '@/components/ui/Field';
+import { Input, Select } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
-import type { ProyectoWeb } from '@/types/api';
+import { RUBRO_OBRA } from '@/lib/format';
+import type { ProyectoWeb, RubroObra } from '@/types/api';
 import { VolverWeb } from '@/components/cms/VolverWeb';
 
 /** Mismos formatos y tamaño que valida la API (MAX_FOTO_MB) */
@@ -106,7 +109,7 @@ export default function PortafolioPage() {
                   </td>
                   <td className={td}>
                     <span className="font-medium text-slate-900">{p.titulo}</span>
-                    <p className="text-xs text-slate-500">{[p.servicio, p.cliente, p.ubicacion, p.anio].filter(Boolean).join(' · ') || '—'}</p>
+                    <p className="text-xs text-slate-500">{[p.rubro && RUBRO_OBRA[p.rubro], p.servicio, p.cliente, p.ubicacion, p.anio].filter(Boolean).join(' · ') || '—'}</p>
                   </td>
                   <td className={td}>{p.activo ? <Badge color="green">Visible</Badge> : <Badge color="red">Oculto</Badge>}</td>
                   <td className={td}>
@@ -149,12 +152,15 @@ export default function PortafolioPage() {
   );
 }
 
+const RUBROS = Object.keys(RUBRO_OBRA) as RubroObra[];
 const anioActual = new Date().getFullYear();
 const schema = z.object({
   titulo: z.string().trim().min(5, 'Mínimo 5 caracteres').max(200),
   cliente: z.string().trim().max(150),
   ubicacion: z.string().trim().max(120),
   servicio: z.string().trim().max(120),
+  rubro: z.string(),
+  experienciaId: z.string(),
   anio: z
     .string()
     .trim()
@@ -168,6 +174,9 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
   const actualizar = useActualizarProyectoWeb();
   const subirFoto = useSubirFotoProyectoWeb();
   const quitarFoto = useQuitarFotoProyectoWeb();
+  const { data: servicios } = useServicios();
+  const { data: acreditados } = useExperiencias({});
+  const { data: publicados } = usePortafolio();
   const inputRef = useRef<HTMLInputElement>(null);
   const [archivo, setArchivo] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -175,8 +184,10 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
     register,
     handleSubmit,
     reset,
-    formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+    getValues,
+    setValue,
+    formState: { errors, dirtyFields },
+  } = useForm<FormData>({ resolver: zodResolver(schema), mode: 'onTouched' });
 
   useEffect(() => {
     if (!state) return;
@@ -185,6 +196,8 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
       cliente: proyecto?.cliente ?? '',
       ubicacion: proyecto?.ubicacion ?? '',
       servicio: proyecto?.servicio ?? '',
+      rubro: proyecto?.rubro ?? '',
+      experienciaId: proyecto?.experienciaId ? String(proyecto.experienciaId) : '',
       anio: proyecto?.anio ? String(proyecto.anio) : '',
     });
     setArchivo(null);
@@ -206,12 +219,28 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
     setArchivo(f);
   };
 
+  // Un servicio acreditado solo puede estar una vez en la web
+  const usadas = new Set(publicados?.filter((p) => p.id !== proyecto?.id).map((p) => p.experienciaId));
+  const experiencias = acreditados?.experiencias.filter((x) => !usadas.has(x.id)) ?? [];
+
+  // Al elegirlo se llenan los datos que estén vacíos; lo ya escrito no se toca
+  const usarExperiencia = (id: string) => {
+    const x = experiencias.find((e) => String(e.id) === id);
+    if (!x) return;
+    const datos = { titulo: x.objeto.slice(0, 200), cliente: x.cliente.slice(0, 150), rubro: x.rubro, anio: +x.fechaConformidad.slice(0, 4) >= 2000 ? x.fechaConformidad.slice(0, 4) : '' };
+    for (const [campo, valor] of Object.entries(datos) as [keyof typeof datos, string][])
+      if (valor && !getValues(campo)) setValue(campo, valor, { shouldDirty: true, shouldValidate: true });
+  };
+  const elegirExperiencia = register('experienciaId', { onChange: (e: ChangeEvent<HTMLSelectElement>) => usarExperiencia(e.target.value) });
+
   const onSubmit = async (data: FormData) => {
     const payload = {
       titulo: data.titulo,
       cliente: data.cliente || null,
       ubicacion: data.ubicacion || null,
       servicio: data.servicio || null,
+      rubro: (data.rubro as RubroObra) || null,
+      experienciaId: data.experienciaId ? Number(data.experienciaId) : null,
       anio: data.anio ? Number(data.anio) : null,
     };
     const guardado = proyecto ? await actualizar.mutateAsync({ id: proyecto.id, ...payload }) : await crear.mutateAsync(payload);
@@ -226,6 +255,7 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
       open={!!state}
       onClose={onClose}
       size="lg"
+      cambiosSinGuardar={Object.keys(dirtyFields).length > 0 || !!archivo}
       title={proyecto ? 'Editar proyecto realizado' : 'Nuevo proyecto realizado'}
       footer={
         <>
@@ -238,14 +268,25 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
         </>
       }
     >
-      <form id="proyecto-web-form" onSubmit={handleSubmit(onSubmit)} className="grid grid-cols-2 gap-4" noValidate>
-        <Input label="Título" wrapperClassName="col-span-2" placeholder="Ej. Mejoramiento de la I.E. N° 10125" error={errors.titulo?.message} {...register('titulo')} />
+      <form id="proyecto-web-form" onSubmit={handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2" noValidate>
+        {(experiencias.length > 0 || proyecto?.experienciaId) && (
+          <Select label="Servicio acreditado (opcional)" wrapperClassName="sm:col-span-2" hint="Al elegirlo se llenan los datos vacíos. El monto no se publica." {...elegirExperiencia}>
+            <option value="">Ninguno</option>
+            {experiencias.map((x) => <option key={x.id} value={x.id}>{x.objeto} · {x.cliente}</option>)}
+          </Select>
+        )}
+        <Input label="Título" wrapperClassName="sm:col-span-2" placeholder="Ej. Mejoramiento de la I.E. N° 10125" error={errors.titulo?.message} {...register('titulo')} />
         <Input label="Cliente" placeholder="Ej. Municipalidad Distrital de La Victoria" error={errors.cliente?.message} {...register('cliente')} />
-        <Input label="Servicio realizado" placeholder="Ej. Expediente técnico" error={errors.servicio?.message} {...register('servicio')} />
+        <Select label="Especialidad" hint="Los visitantes filtran los proyectos por ella." error={errors.rubro?.message} {...register('rubro')}>
+          <option value="">Sin especificar</option>
+          {RUBROS.map((r) => <option key={r} value={r}>{RUBRO_OBRA[r]}</option>)}
+        </Select>
+        <Input label="Servicio realizado" placeholder="Ej. Expedientes técnicos" list="servicios-web" hint="Elige uno de la lista para que salga también en la página de ese servicio." error={errors.servicio?.message} {...register('servicio')} />
+        <datalist id="servicios-web">{servicios?.map((s) => <option key={s.slug} value={s.nombre} />)}</datalist>
         <Input label="Ubicación" placeholder="Ej. La Victoria, Chiclayo" error={errors.ubicacion?.message} {...register('ubicacion')} />
         <Input label="Año" inputMode="numeric" maxLength={4} placeholder={String(anioActual)} error={errors.anio?.message} {...register('anio')} />
 
-        <div className="col-span-2">
+        <div className="sm:col-span-2">
           <p className="mb-1.5 text-sm font-medium text-slate-700">
             Foto <span className="font-normal text-slate-500">(opcional · JPG, PNG o WEBP · máx. {MAX_FOTO_MB} MB)</span>
           </p>
@@ -254,7 +295,7 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
             {preview || fotoActual ? (
               <img src={preview ?? fotoActual!} alt="" className="h-16 w-28 rounded object-cover" />
             ) : (
-              <div className="flex h-16 w-28 items-center justify-center rounded bg-slate-100 text-xs text-slate-500">Sin foto</div>
+              <div className="flex h-16 w-28 items-center justify-center rounded bg-slate-100 text-xs text-slate-600">Sin foto</div>
             )}
             <div className="flex flex-1 flex-wrap gap-2">
               <Button type="button" size="sm" variant="secondary" onClick={() => inputRef.current?.click()}>

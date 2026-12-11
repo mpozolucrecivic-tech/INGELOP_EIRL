@@ -23,7 +23,7 @@
             <h2 class="pie__titulo">Servicios</h2>
             <ul class="pie__lista" data-servicios="pie">
                 <?php foreach (SERVICIOS as $s): ?>
-                    <li><a href="servicios.php#<?= e($s['slug']) ?>"><?= e($s['titulo']) ?></a></li>
+                    <li><a href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></li>
                 <?php endforeach; ?>
             </ul>
         </div>

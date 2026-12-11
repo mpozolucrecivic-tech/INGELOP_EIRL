@@ -8,7 +8,8 @@
  *   captura.webp → vista previa para la galería de la intranet
  *   estilos.css  → estilos propios del tema
  *   y, si los necesita, su propio HTML: cabecera.php, pie.php, inicio.php, nosotros.php, servicios.php,
- *   proyectos.php, contacto.php, pagina.php y partes/<bloque>.php (texto, servicios, portafolio, contacto).
+ *   servicio.php, proyectos.php, contacto.php, pagina.php y partes/<bloque>.php (texto, servicios, portafolio,
+ *   credibilidad, contacto).
  *
  * Variantes de bloque (como los patrones de WordPress): un bloque del CMS puede pedir cómo se ve
  * ("variante"). Si no la pide, se usa la que fija el tema en "variantes"; si el tema tampoco fija una,

@@ -13,7 +13,13 @@
   var enviando = false;
 
   // Nombre del campo en la API -> nombre del campo en el formulario
-  var CAMPOS = { nombre: 'nombre', correo: 'email', telefono: 'telefono', entidad: 'entidad', servicio: 'servicio', tipo: 'tipo', mensaje: 'mensaje' };
+  var CAMPOS = { nombre: 'nombre', correo: 'email', telefono: 'telefono', entidad: 'entidad', servicio: 'servicio', tipo: 'tipo', tipoCliente: 'tipoCliente', ubicacion: 'ubicacion', plazoDeseado: 'plazoDeseado', mensaje: 'mensaje', archivo: 'archivo' };
+
+  // Con JavaScript el PDF va a la API, que acepta archivos más grandes que PHP
+  var MB = 1024 * 1024;
+  var archivo = form.elements.archivo;
+  var ayuda = form.querySelector('[data-max]');
+  if (archivo && ayuda) ayuda.textContent = archivo.getAttribute('data-max-api');
 
   function valor(nombre) {
     var campo = form.elements[nombre];
@@ -63,15 +69,27 @@
 
   // Respaldo: envío normal del formulario a contacto.php (form.submit() no vuelve a disparar este evento)
   function enviarPorPhp() {
+    // Un PDF que PHP no puede recibir haría fallar todo el envío: se manda el mensaje sin él y se avisa al cliente
+    if (archivo && archivo.files[0] && archivo.files[0].size > archivo.getAttribute('data-max-php') * MB) {
+      archivo.value = '';
+      form.elements.adjunto_perdido.value = '1';
+    }
     form.submit();
   }
 
   form.addEventListener('submit', function (evento) {
     evento.preventDefault();
     if (enviando) return;
+    limpiarAvisos();
+    var pdf = archivo && archivo.files[0];
+    var maximo = archivo && archivo.getAttribute('data-max-api');
+    if (pdf && (pdf.size > maximo * MB || !/\.pdf$/i.test(pdf.name))) {
+      errorDeCampo('archivo', pdf.size > maximo * MB ? 'El PDF debe pesar como máximo ' + maximo + ' MB.' : 'Adjunta los términos de referencia en PDF.');
+      archivo.focus();
+      return;
+    }
     enviando = true;
     boton.disabled = true;
-    limpiarAvisos();
 
     var datos = {
       nombre: valor('nombre'),
@@ -80,17 +98,31 @@
       entidad: valor('entidad'),
       servicio: valor('servicio'),
       tipo: valor('tipo') || 'CONTACTO',
+      tipoCliente: valor('tipoCliente'),
+      ubicacion: valor('ubicacion'),
+      plazoDeseado: valor('plazoDeseado'),
       mensaje: valor('mensaje'),
       sitio_web: valor('sitio_web'), // campo trampa
     };
 
+    // Con PDF se envía como formulario (el navegador pone la cabecera); sin él, como JSON
+    var cuerpoEnvio = JSON.stringify(datos);
+    var cabeceras = { Accept: 'application/json' };
+    if (pdf) {
+      cuerpoEnvio = new FormData();
+      Object.keys(datos).forEach(function (k) { cuerpoEnvio.append(k, datos[k]); });
+      cuerpoEnvio.append('archivo', pdf);
+    } else {
+      cabeceras['Content-Type'] = 'application/json';
+    }
+
     var control = window.AbortController ? new AbortController() : null;
-    var limite = setTimeout(function () { if (control) control.abort(); }, 8000);
+    var limite = setTimeout(function () { if (control) control.abort(); }, pdf ? 120000 : 8000);
 
     fetch(API + '/contacto' + (SITIO ? '?sitio=' + encodeURIComponent(SITIO) : ''), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(datos),
+      headers: cabeceras,
+      body: cuerpoEnvio,
       signal: control ? control.signal : undefined,
     })
       // Segundo argumento de then(): solo fallas de red o tiempo agotado van al respaldo PHP.

@@ -24,7 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/estilos.css?v=4">
+    <link rel="stylesheet" href="assets/css/estilos.css?v=5">
     <link rel="stylesheet" href="assets/css/temas.css?v=5">
 <?php foreach (tema_estilos() as $hojaTema): ?>
     <link rel="stylesheet" href="<?= e($hojaTema) ?>" data-tema-css>
@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="assets/css/conexion-api.css?v=1">
     <script>document.documentElement.classList.add('js')</script>
     <script type="application/ld+json"><?= json_encode($jsonLd, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+    <?php if (!empty($jsonLdPagina)): ?><script type="application/ld+json"><?= json_encode($jsonLdPagina, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script><?php endif; ?>
 </head>
 <body class="pagina-<?= e($pagina) ?> diseno-<?= e($disenoWeb) ?> paleta-<?= e($paletaWeb) ?>"<?= API_URL !== '' ? ' data-api="' . e(API_URL) . '"' . (SITIO !== '' ? ' data-sitio="' . e(SITIO) . '"' : '') : '' ?>>
 <?php if (isset($_GET['vista_previa'])) cms_script_editor(); ?>

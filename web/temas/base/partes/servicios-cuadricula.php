@@ -5,8 +5,8 @@ echo '<div class="variante__cabeza texto-largo">'; cms_bloque_titulo($b); cms_bl
 echo '<div class="variante__rejilla">';
 foreach (SERVICIOS as $s) {
     echo '<article class="variante__tarjeta" id="' . e($s['slug']) . '"><span class="variante__icono">' . icono($s['icono']) . '</span>'
-        . '<h3>' . e($s['titulo']) . '</h3><p>' . e($s['resumen']) . '</p>'
-        . '<a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Cotizar este servicio ' . icono('flecha') . '</a></article>';
+        . '<h3><a class="servicio-enlace" href="' . e(servicio_url($s)) . '">' . e($s['titulo']) . '</a></h3><p>' . e($s['resumen']) . '</p>'
+        . '<a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Solicitar cotización ' . icono('flecha') . '</a></article>';
 }
 echo '</div>';
 cms_bloque_boton($b);

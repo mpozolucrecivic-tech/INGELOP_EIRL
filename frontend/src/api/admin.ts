@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { useApiMutation } from './mutation';
-import type { Cliente, DatoSitio, EstadoMensaje, MensajeContacto, ProyectoWeb, Rol, Servicio, TipoCliente, TipoMensaje, Usuario } from '@/types/api';
+import type { Cliente, DatoSitio, EstadoMensaje, MensajeContacto, ProyectoWeb, Rol, RubroObra, Servicio, TipoCliente, TipoMensaje, Usuario } from '@/types/api';
 
 // ---------- Usuarios ----------
 
@@ -228,6 +228,8 @@ export interface ProyectoWebInput {
   ubicacion?: string | null;
   anio?: number | null;
   servicio?: string | null;
+  rubro?: RubroObra | null;
+  experienciaId?: number | null;
   orden?: number;
   activo?: boolean;
 }

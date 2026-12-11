@@ -7,13 +7,14 @@
                     <div>
                         <strong>¡Mensaje enviado!</strong>
                         <p>Gracias por escribirnos. Te responderemos a la brevedad.</p>
+                        <?php if ($adjuntoPerdido): ?><p>No pudimos recibir tu PDF con los términos de referencia: te lo pediremos al responderte.</p><?php endif; ?>
                     </div>
                 </div>
             <?php elseif (isset($errores['general'])): ?>
                 <div class="alerta alerta--error" role="alert"><?= e($errores['general']) ?></div>
             <?php endif; ?>
 
-            <form method="post" action="contacto.php" novalidate data-contacto-api>
+            <form method="post" action="contacto.php" enctype="multipart/form-data" novalidate data-contacto-api>
                 <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                 <!-- Campo trampa: los usuarios no lo ven; los bots suelen llenarlo -->
                 <div class="trampa" aria-hidden="true">
@@ -42,7 +43,7 @@
                         <input id="telefono" name="telefono" type="tel" maxlength="20" value="<?= e($datos['telefono']) ?>" autocomplete="tel" placeholder="Opcional"<?= isset($errores['telefono']) ? ' aria-invalid="true"' : '' ?>>
                         <?= $error('telefono') ?>
                     </div>
-                    <div class="campo campo--ancho">
+                    <div class="campo">
                         <label for="tipo">Tipo de consulta</label>
                         <select id="tipo" name="tipo"<?= isset($errores['tipo']) ? ' aria-invalid="true"' : '' ?>>
                             <?php foreach ($tipos as $valorTipo => $nombreTipo): ?>
@@ -50,6 +51,16 @@
                             <?php endforeach; ?>
                         </select>
                         <?= $error('tipo') ?>
+                    </div>
+                    <div class="campo">
+                        <label for="tipoCliente">Tipo de cliente</label>
+                        <select id="tipoCliente" name="tipoCliente"<?= isset($errores['tipoCliente']) ? ' aria-invalid="true"' : '' ?>>
+                            <option value="">Selecciona…</option>
+                            <?php foreach ($tiposCliente as $valorCliente => $nombreCliente): ?>
+                                <option value="<?= e($valorCliente) ?>"<?= $datos['tipoCliente'] === $valorCliente ? ' selected' : '' ?>><?= e($nombreCliente) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= $error('tipoCliente') ?>
                     </div>
                     <div class="campo campo--ancho">
                         <label for="servicio">Servicio de interés</label>
@@ -61,13 +72,31 @@
                         </select>
                         <?= $error('servicio') ?>
                     </div>
+                    <div class="campo">
+                        <label for="ubicacion">Ubicación de la obra</label>
+                        <input id="ubicacion" name="ubicacion" maxlength="200" value="<?= e($datos['ubicacion']) ?>" placeholder="Distrito y provincia"<?= isset($errores['ubicacion']) ? ' aria-invalid="true"' : '' ?>>
+                        <?= $error('ubicacion') ?>
+                    </div>
+                    <div class="campo">
+                        <label for="plazoDeseado">Plazo deseado</label>
+                        <input id="plazoDeseado" name="plazoDeseado" maxlength="80" value="<?= e($datos['plazoDeseado']) ?>" placeholder="Ej. 60 días"<?= isset($errores['plazoDeseado']) ? ' aria-invalid="true"' : '' ?>>
+                        <?= $error('plazoDeseado') ?>
+                    </div>
                     <div class="campo campo--ancho">
                         <label for="mensaje">Cuéntanos sobre tu proyecto *</label>
-                        <textarea id="mensaje" name="mensaje" rows="6" required maxlength="3000" placeholder="Tipo de obra, ubicación, etapa en la que se encuentra, plazos…"<?= isset($errores['mensaje']) ? ' aria-invalid="true"' : '' ?>><?= e($datos['mensaje']) ?></textarea>
+                        <textarea id="mensaje" name="mensaje" rows="6" required maxlength="3000" placeholder="Tipo de obra, etapa en la que se encuentra y qué necesitas…"<?= isset($errores['mensaje']) ? ' aria-invalid="true"' : '' ?>><?= e($datos['mensaje']) ?></textarea>
                         <?= $error('mensaje') ?>
                     </div>
+                    <div class="campo campo--ancho">
+                        <label for="archivo">Términos de referencia (TDR)</label>
+                        <!-- Sin JavaScript el archivo lo recibe PHP, con su propio límite; contacto.js lo cambia por el de la API -->
+                        <input id="archivo" name="archivo" type="file" accept="application/pdf,.pdf" aria-describedby="archivo-ayuda" data-max-api="<?= adjunto_max_mb() ?>" data-max-php="<?= $maxPhpMb ?>"<?= isset($errores['archivo']) ? ' aria-invalid="true"' : '' ?>>
+                        <p class="campo__ayuda" id="archivo-ayuda">Opcional. Un PDF de hasta <span data-max><?= $maxPhpMb ?></span> MB.</p>
+                        <input type="hidden" name="adjunto_perdido" value="">
+                        <?= $error('archivo') ?>
+                    </div>
                 </div>
-                <button class="boton boton--primario" type="submit">Enviar mensaje <?= icono('flecha') ?></button>
+                <button class="boton boton--primario" type="submit">Enviar solicitud <?= icono('flecha') ?></button>
                 <p class="nota">Tus datos solo se usan para responder tu consulta. <a href="privacidad.php">Política de privacidad</a>.</p>
             </form>
         </div>

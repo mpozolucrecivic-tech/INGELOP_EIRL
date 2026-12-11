@@ -57,6 +57,16 @@ export async function listarRnp() {
   });
 }
 
+/** Para la web pública: especialidad y categoría de lo que sigue vigente (o sin fecha registrada). Nunca la fecha. */
+export async function rnpPublico() {
+  const filas = await prisma.inscripcionRnp.findMany({
+    where: { OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: hoyEnLima() } }] },
+    select: { rubro: true, categoria: true },
+  });
+  const orden = Object.values(RubroObra);
+  return filas.sort((a, b) => orden.indexOf(a.rubro) - orden.indexOf(b.rubro));
+}
+
 export async function guardarInscripcion(rubro: RubroObra, { categoria, vigenteHasta }: InscripcionInput) {
   await prisma.inscripcionRnp.upsert({
     where: { rubro },

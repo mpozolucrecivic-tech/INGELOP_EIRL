@@ -7,8 +7,8 @@ foreach (SERVICIOS as $s) {
     $foto = foto_servicio($s);
     echo '<article class="variante__tarjeta" id="' . e($s['slug']) . '">'
         . ($foto !== '' ? '<img src="' . e($foto) . '" alt="" loading="lazy">' : '<span class="variante__icono">' . icono($s['icono']) . '</span>')
-        . '<h3>' . e($s['titulo']) . '</h3><p>' . e($s['resumen']) . '</p>'
-        . '<a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Cotizar ' . icono('flecha') . '</a></article>';
+        . '<h3><a class="servicio-enlace" href="' . e(servicio_url($s)) . '">' . e($s['titulo']) . '</a></h3><p>' . e($s['resumen']) . '</p>'
+        . '<a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Solicitar cotización ' . icono('flecha') . '</a></article>';
 }
 echo '</div>';
 cms_bloque_boton($b);
