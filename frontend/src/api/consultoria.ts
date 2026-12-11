@@ -17,6 +17,8 @@ const ck = {
 export const usePlanos = (proyectoId: number, filtros: { especialidad?: Especialidad; estado?: EstadoRevision } = {}) =>
   useQuery({
     queryKey: [...ck.planos(proyectoId), filtros],
+    // Al cambiar el filtro se sigue viendo la lista anterior, solo si es del mismo proyecto
+    placeholderData: (anterior, consulta) => (consulta?.queryKey[1] === proyectoId ? anterior : undefined),
     queryFn: async () => (await api.get<Plano[]>(`/proyectos/${proyectoId}/planos`, { params: filtros })).data,
   });
 

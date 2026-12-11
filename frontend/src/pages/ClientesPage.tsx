@@ -9,12 +9,16 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
 import { Input, Select } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
+import { useFiltrosUrl } from '@/lib/filtrosUrl';
 import { TIPO_CLIENTE } from '@/lib/format';
 import type { Cliente, TipoCliente } from '@/types/api';
 
+const FILTROS = ['q', 'inactivos'] as const;
+
 export default function ClientesPage() {
-  const [q, setQ] = useState('');
-  const [verInactivos, setVerInactivos] = useState(false);
+  const [filtros, cambiarFiltros] = useFiltrosUrl(FILTROS);
+  const verInactivos = filtros.inactivos === '1';
+  const [q, setQ] = useState(filtros.q);
   const [modal, setModal] = useState<{ cliente?: Cliente } | null>(null);
   const busqueda = useDeferredValue(q.trim());
   const { data: clientes, isLoading, error, refetch } = useClientes({
@@ -40,10 +44,10 @@ export default function ClientesPage() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input placeholder="Buscar por nombre, RUC/DNI o contacto…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" aria-label="Buscar clientes" />
+          <Input placeholder="Buscar por nombre, RUC/DNI o contacto…" value={q} onChange={(e) => { setQ(e.target.value); cambiarFiltros({ q: e.target.value.trim() }); }} className="pl-9" aria-label="Buscar clientes" />
         </div>
         <label className="inline-flex items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" className="size-4 accent-brand-600" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} />
+          <input type="checkbox" className="size-4 accent-brand-600" checked={verInactivos} onChange={(e) => cambiarFiltros({ inactivos: e.target.checked ? '1' : '' })} />
           Incluir inactivos
         </label>
       </div>

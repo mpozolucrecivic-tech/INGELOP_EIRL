@@ -74,6 +74,8 @@ export interface CorrespondenciaInput {
 export const useCorrespondencia = (proyectoId: number, filtros: { tipo?: TipoCorrespondencia; q?: string } = {}) =>
   useQuery({
     queryKey: clave(proyectoId, 'correspondencia', filtros),
+    // Al cambiar el filtro se sigue viendo la lista anterior, solo si es del mismo proyecto
+    placeholderData: (anterior, consulta) => (consulta?.queryKey[1] === proyectoId ? anterior : undefined),
     queryFn: async () => (await api.get<Correspondencia[]>(`/proyectos/${proyectoId}/correspondencia`, { params: filtros })).data,
   });
 

@@ -17,6 +17,7 @@ export interface UsuarioInput {
 export const useUsuarios = (filtros: { rol?: Rol; activo?: boolean } = {}, enabled = true) =>
   useQuery({
     queryKey: ['usuarios', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<Usuario[]>('/usuarios', { params: filtros })).data,
     enabled,
   });
@@ -60,6 +61,7 @@ export interface ClienteInput {
 export const useClientes = (filtros: { q?: string; activo?: boolean } = {}, enabled = true) =>
   useQuery({
     queryKey: ['clientes', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<Cliente[]>('/clientes', { params: filtros })).data,
     enabled,
   });

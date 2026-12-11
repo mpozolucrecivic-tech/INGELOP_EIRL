@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import {
@@ -34,6 +34,7 @@ import { InstalarApp } from './InstalarApp';
 import { Campana } from './Campana';
 import { useAuth } from '@/context/AuthContext';
 import { Spinner } from '@/components/ui/Display';
+import { useCapaModal } from '@/components/ui/useCapaModal';
 import { ROL } from '@/lib/format';
 import { WEB_URL } from '@/lib/cms';
 
@@ -298,6 +299,18 @@ export function AppLayout() {
 
   useEffect(() => setMenuAbierto(false), [location.pathname]);
 
+  // Menú móvil como capa modal (igual que Modal): Escape lo cierra, el foco no sale de él y el fondo no se desplaza
+  const menuRef = useRef<HTMLElement>(null);
+  useCapaModal(menuAbierto, menuRef, () => setMenuAbierto(false), 'a[aria-current="page"]');
+  // Si la ventana se ensancha hasta mostrar el menú fijo, se cierra (si no, el bloqueo del scroll seguiría activo)
+  useEffect(() => {
+    if (!menuAbierto) return;
+    const escritorio = window.matchMedia('(min-width: 1024px)');
+    const alCambiar = () => escritorio.matches && setMenuAbierto(false);
+    escritorio.addEventListener('change', alCambiar);
+    return () => escritorio.removeEventListener('change', alCambiar);
+  }, [menuAbierto]);
+
   return (
     <div className="min-h-full bg-slate-100">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
@@ -307,7 +320,7 @@ export function AppLayout() {
       {menuAbierto && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-950/70" onClick={() => setMenuAbierto(false)} aria-hidden />
-          <aside className="absolute inset-y-0 left-0 w-72 shadow-2xl" aria-label="Menú móvil">
+          <aside ref={menuRef} tabIndex={-1} role="dialog" aria-modal="true" className="absolute inset-y-0 left-0 w-72 shadow-2xl focus:outline-none" aria-label="Menú móvil">
             <button
               onClick={() => setMenuAbierto(false)}
               className="absolute right-2 top-2.5 z-10 inline-flex size-11 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white sm:right-3 sm:top-4 sm:size-8"

@@ -43,6 +43,7 @@ export interface ProyectoInput {
 export const useProyectos = (filtros: { estado?: EstadoProyecto; rubro?: RubroObra; q?: string; archivados?: boolean } = {}) =>
   useQuery({
     queryKey: [...keys.proyectos, filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<Proyecto[]>('/proyectos', { params: filtros })).data,
   });
 

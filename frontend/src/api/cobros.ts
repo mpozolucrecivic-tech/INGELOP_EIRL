@@ -40,6 +40,7 @@ export const useCobrosProyecto = (proyectoId: number) =>
 export const useCobranzas = (filtros: { estado?: EstadoCobro | 'PENDIENTES' }) =>
   useQuery({
     queryKey: ['cobros', 'todos', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<{ resumen: ResumenCobranzas; cobros: Cobro[] }>('/cobros', { params: filtros })).data,
   });
 
@@ -75,6 +76,7 @@ export const useCartasProyecto = (proyectoId: number) =>
 export const useCartasFianza = (filtros: { estado?: EstadoGarantia }) =>
   useQuery({
     queryKey: ['cartas-fianza', 'todas', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<CartaFianza[]>('/cartas-fianza', { params: filtros })).data,
   });
 
