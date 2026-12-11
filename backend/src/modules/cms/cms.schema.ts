@@ -50,9 +50,13 @@ export const plantillaSchema = z.object({
     .refine((c) => Object.keys(c).length <= 400, 'Demasiados textos'),
   fotos: z.record(claveCampo, z.number().int().positive()).default({})
     .refine((f) => Object.keys(f).length <= 60, 'Demasiadas fotos'),
-  // Orden de las partes de la página y las que no se muestran (ids de parte(), p. ej. "portada")
-  orden: z.array(z.string().regex(/^[a-z]+$/).max(40)).max(30).default([]),
+  // Orden de las partes fijas y bloques añadidos (p. ej. "portada" o id de bloque)
+  orden: z.array(z.string().regex(/^[A-Za-z0-9_-]+$/).max(80)).max(70).default([]),
   ocultas: z.array(z.string().regex(/^[a-z]+$/).max(40)).max(30).default([]),
+  bloques: z.array(bloqueSchema).max(40).default([]),
+}).superRefine((p, ctx) => {
+  if (new Set(p.bloques.map((b) => b.id)).size !== p.bloques.length)
+    ctx.addIssue({ code: 'custom', path: ['bloques'], message: 'Los bloques deben tener identificadores distintos' });
 });
 
 export const configuracionSchema = z.object({

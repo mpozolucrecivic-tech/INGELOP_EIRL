@@ -290,13 +290,15 @@ const AUTOMATICAS: Record<string, { texto: string; enlace?: { to: string; texto:
   formulario: { texto: 'El formulario de contacto no se cambia aquí: así nunca se rompe. Los datos de contacto se cambian en «Teléfono, correo y redes».', enlace: { to: '/datos-empresa', texto: 'Cambiar teléfono, correo y redes' } },
 };
 
-function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
-  contenido: PlantillaCms; onChange: (c: PlantillaCms) => void; inventario: InventarioPagina | null; enviar: (m: object) => void;
+function EditorPlantilla({ contenido, onChange, inventario, enviar, destinos }: {
+  contenido: PlantillaCms; onChange: (c: PlantillaCms) => void; inventario: InventarioPagina | null; enviar: (m: object) => void; destinos: Destino[];
 }) {
   const { esAdmin } = useAuth();
   const origenWeb = useOrigenWeb();
   const [abierta, setAbierta] = useState<string | null>('portada');
   const [resaltada, setResaltada] = useState<string | null>(null);
+  const [eligiendo, setEligiendo] = useState(false);
+  const { confirm, dialog } = useConfirm();
   const actual = useRef(contenido);
   actual.current = contenido;
 
@@ -320,7 +322,6 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
   const inventarioVisto = useRef<InventarioPagina | null>(null);
   useEffect(() => {
     if (!inventario) return;
-    // Vista recién cargada: lo que muestra es lo que acaba de informar
     if (inventarioVisto.current !== inventario) { inventarioVisto.current = inventario; enPagina.current = {}; }
     for (const c of inventario.campos) {
       const deseado = contenido.campos[c.clave] ?? c.defecto;
@@ -330,7 +331,7 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contenido.campos, inventario]);
 
-  // Lo que pasa en la página de la derecha: clic en una parte, o texto escrito directamente sobre ella
+  // Lo que pasa en la página de la derecha: clic en una parte/bloque, o texto escrito directamente sobre ella
   useEffect(() => {
     const alRecibir = (e: MessageEvent) => {
       if (e.origin !== origenWeb || !e.data) return;
@@ -345,6 +346,14 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
         window.setTimeout(() => document.getElementById(`parte-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
         window.setTimeout(() => setResaltada((r) => (r === id ? null : r)), 1800);
       }
+      if (e.data.tipo === 'ingelop-editar-bloque' && typeof e.data.bloque === 'string') {
+        const id = e.data.bloque as string;
+        if (!(actual.current.bloques ?? []).some((b) => b.id === id)) return;
+        setAbierta(id);
+        setResaltada(id);
+        window.setTimeout(() => document.getElementById(`bloque-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+        window.setTimeout(() => setResaltada((r) => (r === id ? null : r)), 1800);
+      }
     };
     window.addEventListener('message', alRecibir);
     return () => window.removeEventListener('message', alRecibir);
@@ -353,11 +362,15 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
 
   if (!inventario) return <Card className="p-6"><Spinner label="Leyendo las partes de la página…" /></Card>;
 
-  // Orden elegido (si se cambió) y partes ocultas
-  const ids = inventario.secciones.map((x) => x.id);
-  const elegido = (contenido.orden ?? []).filter((id) => ids.includes(id));
-  const orden = [...elegido, ...ids.filter((id) => !elegido.includes(id))];
+  // Orden combinado: partes fijas de la plantilla + bloques nuevos añadidos
+  const bloques = contenido.bloques ?? [];
+  const idsFijos = inventario.secciones.map((x) => x.id);
+  const idsBloques = bloques.map((b) => b.id);
+  const todosIds = [...idsFijos, ...idsBloques];
+  const elegido = (contenido.orden ?? []).filter((id) => todosIds.includes(id));
+  const orden = [...elegido, ...todosIds.filter((id) => !elegido.includes(id))];
   const ocultas = contenido.ocultas ?? [];
+
   const mover = (i: number, delta: number) => {
     const nuevo = [...orden];
     [nuevo[i], nuevo[i + delta]] = [nuevo[i + delta], nuevo[i]];
@@ -366,6 +379,18 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
   const alternarOculta = (id: string) =>
     onChange({ ...actual.current, ocultas: ocultas.includes(id) ? ocultas.filter((x) => x !== id) : [...ocultas, id] });
 
+  const cambiarBloque = (id: string, p: Partial<BloqueCms>) => {
+    const c = actual.current;
+    onChange({ ...c, bloques: (c.bloques ?? []).map((b) => (b.id === id ? { ...b, ...p } : b)) });
+  };
+  const quitarBloque = (id: string) => {
+    const c = actual.current;
+    onChange({
+      ...c,
+      bloques: (c.bloques ?? []).filter((b) => b.id !== id),
+      orden: (c.orden ?? []).filter((x) => x !== id),
+    });
+  };
 
   return (
     <div className="space-y-3">
@@ -374,6 +399,31 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
         Con las flechas cambias el orden de las partes y con el ojo las ocultas.
       </p>
       {orden.map((id, n) => {
+        const bloque = bloques.find((b) => b.id === id);
+        if (bloque) {
+          return (
+            <TarjetaBloque
+              key={bloque.id}
+              bloque={bloque}
+              numero={n + 1}
+              total={orden.length}
+              abierto={abierta === bloque.id}
+              resaltado={resaltada === bloque.id}
+              onAbrir={() => setAbierta(abierta === bloque.id ? null : bloque.id)}
+              onChange={(p) => cambiarBloque(bloque.id, p)}
+              onMover={(d) => mover(n, d)}
+              onQuitar={() => confirm({
+                title: 'Borrar este bloque',
+                message: `Se quitará «${bloque.titulo || TIPOS_BLOQUE[bloque.tipo].nombre}» de la página. Si solo quieres esconderlo un tiempo, usa el ojo para ocultarlo.`,
+                confirmText: 'Borrar bloque',
+                onConfirm: () => quitarBloque(bloque.id),
+              })}
+              destinos={destinos}
+              esFormularioObligatorio={false}
+            />
+          );
+        }
+
         const sec = inventario.secciones.find((x) => x.id === id)!;
         const oculta = ocultas.includes(id);
         const campos = inventario.campos.filter((c) => c.seccion === sec.id);
@@ -439,8 +489,30 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
           </div>
         );
       })}
+
+      <Button variant="secondary" className="w-full" icon={<Plus className="size-4" />} disabled={bloques.length >= 40} onClick={() => setEligiendo(true)}>
+        Añadir un bloque
+      </Button>
+      <ElegirTipoBloque
+        abierto={eligiendo}
+        esContacto={false}
+        onClose={() => setEligiendo(false)}
+        onElegir={(t) => {
+          const nuevo = bloqueNuevo(t);
+          const c = actual.current;
+          onChange({
+            ...c,
+            bloques: [...(c.bloques ?? []), nuevo],
+            orden: [...orden, nuevo.id],
+          });
+          setAbierta(nuevo.id);
+          setEligiendo(false);
+        }}
+      />
+
       <TarjetaGoogle titulo={contenido.titulo} descripcion={contenido.descripcion} imagenSocialId={contenido.imagenSocialId}
         onChange={(p) => onChange({ ...actual.current, ...p })} />
+      {dialog}
     </div>
   );
 }
@@ -868,7 +940,7 @@ export default function CmsEditorPage() {
           {contenido.tipo === 'pagina' ? (
             <EditorPagina contenido={contenido} onChange={setContenido} destinos={destinos} />
           ) : contenido.tipo === 'plantilla' ? (
-            <EditorPlantilla contenido={contenido} onChange={setContenido} inventario={inventario} enviar={(m) => canal.current?.(m)} />
+            <EditorPlantilla contenido={contenido} onChange={setContenido} inventario={inventario} enviar={(m) => canal.current?.(m)} destinos={destinos} />
           ) : (
             <EditorConfiguracion contenido={contenido} onChange={setContenido} paginas={paginas} />
           )}

@@ -79,12 +79,32 @@ function imprimir_partes(): void
 {
     $partes = $GLOBALS['PARTES'];
     $doc = cms_plantilla();
-    $orden = array_values(array_filter((array) ($doc['orden'] ?? []), fn ($id) => is_string($id) && isset($partes[$id])));
-    foreach (array_keys($partes) as $id) if (!in_array($id, $orden, true)) $orden[] = $id; // las nuevas, al final
+    $bloques = [];
+    foreach (($doc['bloques'] ?? []) as $b) {
+        if (is_array($b) && !empty($b['id']) && is_string($b['id'])) {
+            $bloques[$b['id']] = $b;
+        }
+    }
+    $todos = array_merge(array_keys($partes), array_keys($bloques));
+    $orden = array_values(array_filter((array) ($doc['orden'] ?? []), fn ($id) => is_string($id) && in_array($id, $todos, true)));
+    foreach ($todos as $id) if (!in_array($id, $orden, true)) $orden[] = $id;
     $ocultas = array_filter((array) ($doc['ocultas'] ?? []), 'is_string');
+    $previa = cms_en_editor();
+
     foreach ($orden as $id) {
+        if (isset($bloques[$id])) {
+            $b = $bloques[$id];
+            $GLOBALS['CMS_TITULO_PRINCIPAL'] = false;
+            $html = cms_bloque_html($b);
+            if ($b['visible'] ?? true) {
+                echo $html;
+            } elseif ($previa) {
+                echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $html . '</div>';
+            }
+            continue;
+        }
         if (!in_array($id, $ocultas, true)) { echo $partes[$id]; continue; }
-        if (cms_en_editor()) echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $partes[$id] . '</div>';
+        if ($previa) echo '<div class="parte-oculta" data-oculta="' . e($id) . '">' . $partes[$id] . '</div>';
     }
 }
 
@@ -122,22 +142,30 @@ function cms_enlace_seguro(string $url): bool
     return (bool) preg_match('~^(https://[^\s]+|[a-z0-9-]+\.php(?:[?#][a-zA-Z0-9%=&_#.-]*)?)$~', $url);
 }
 
+/** HTML de un bloque, dibujado por el tema activo (partes/<tipo>[-<variante>].php) */
+function cms_bloque_html(array $b): string
+{
+    global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
+    ob_start();
+    $tipo = in_array($b['tipo'] ?? '', ['texto', 'servicios', 'portafolio', 'contacto'], true) ? $b['tipo'] : 'texto';
+    // Sin variante (ni del bloque ni del tema) se dibuja como siempre: partes/<tipo>.php
+    $variante = tema_variante($tipo, $b['variante'] ?? null);
+    require tema_archivo('partes/' . $tipo . ($variante !== null ? '-' . $variante : '') . '.php');
+    return (string) ob_get_clean();
+}
+
 /**
  * Dibuja una página hecha con bloques. Cada tipo de bloque lo dibuja el tema activo con
  * temas/<tema>/partes/<tipo>.php (texto, servicios, portafolio, contacto), que recibe $b.
  */
 function cms_renderizar(array $doc): void
 {
-    global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
     // Fuera del editor de la intranet (enlace abierto en otra pestaña) se avisa que es un borrador
     if (isset($_GET['vista_previa'])) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
     $GLOBALS['CMS_TITULO_PRINCIPAL'] = true;
     foreach (($doc['bloques'] ?? []) as $b) {
         if (!($b['visible'] ?? false)) continue;
-        $tipo = in_array($b['tipo'] ?? '', ['texto', 'servicios', 'portafolio', 'contacto'], true) ? $b['tipo'] : 'texto';
-        // Sin variante (ni del bloque ni del tema) se dibuja como siempre: partes/<tipo>.php
-        $variante = tema_variante($tipo, $b['variante'] ?? null);
-        require tema_archivo('partes/' . $tipo . ($variante !== null ? '-' . $variante : '') . '.php');
+        echo cms_bloque_html($b);
     }
 }
 
