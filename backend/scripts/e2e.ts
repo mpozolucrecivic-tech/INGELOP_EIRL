@@ -8,6 +8,8 @@
  * Si se ejecuta varias veces seguidas, reinicia la API (el contador está en memoria) o sube ese límite en .env.
  */
 import 'dotenv/config';
+import { prisma } from '../src/config/prisma';
+import { mantenimiento } from '../src/modules/notificaciones/notificaciones.service';
 
 const API = process.env.API_URL ?? `http://localhost:${process.env.PORT ?? 4000}/api/v1`;
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@ingelop.com';
@@ -53,6 +55,205 @@ const expectStatus = (nombre: string, r: Resp, status: number) => check(`${nombr
 
 function seccion(titulo: string) {
   console.log(`\n■ ${titulo}`);
+}
+
+/** Fecha de hoy ± días como YYYY-MM-DD */
+const fechaRel = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Comercial: cotizaciones, parámetros y búsqueda. Para probar la validez vencida hay que retroceder la fecha
+ * de envío, y una cotización enviada no se puede eliminar por la API: ambas cosas se hacen directo en la base.
+ */
+async function pruebasComercial(t: { A: string; U: string; adminId: number; usuarioId: number; clienteId: number; sufijo: number }) {
+  const { A, U, sufijo } = t;
+  const pdf = Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF');
+
+  seccion('Parámetros del negocio');
+  const pars = await call('GET', '/parametros', { token: A });
+  const detr = pars.body?.find?.((x: any) => x.clave === 'detraccion_pct');
+  check('GET /parametros: detracción por confirmar', pars.status === 200 && typeof detr?.valor === 'number' && typeof detr.confirmado === 'boolean', detr);
+  expectStatus('USUARIO consulta parámetros', await call('GET', '/parametros', { token: U }), 200);
+  expectStatus('GET /parametros sin token', await call('GET', '/parametros'), 401);
+  expectStatus('USUARIO no cambia parámetros', await call('PUT', '/parametros/detraccion_pct', { token: U, json: { valor: 10 } }), 403);
+  expectStatus('porcentaje mayor a 100', await call('PUT', '/parametros/detraccion_pct', { token: A, json: { valor: 120 } }), 422);
+  expectStatus('días con decimales', await call('PUT', '/parametros/aviso_fianza_dias', { token: A, json: { valor: 2.5 } }), 422);
+  expectStatus('parámetro inexistente', await call('PUT', '/parametros/no_existe', { token: A, json: { valor: 1 } }), 404);
+  expectStatus('sin campos', await call('PUT', '/parametros/detraccion_pct', { token: A, json: {} }), 422);
+  const igual = await call('PUT', '/parametros/detraccion_pct', { token: A, json: { valor: detr.valor } });
+  check('PUT /parametros/:clave', igual.status === 200 && igual.body.valor === detr.valor && igual.body.confirmado === detr.confirmado, igual.body);
+
+  seccion('Cotizaciones');
+  const base = { clienteId: t.clienteId, objeto: `Expediente técnico E2E ${sufijo}`, tipoServicio: 'EXPEDIENTE_TECNICO', rubro: 'EDIFICACIONES', ubicacion: 'Chiclayo' };
+  expectStatus('USUARIO GET /cotizaciones', await call('GET', '/cotizaciones', { token: U }), 403);
+  expectStatus('USUARIO GET /cotizaciones/resumen', await call('GET', '/cotizaciones/resumen', { token: U }), 403);
+  expectStatus('USUARIO POST /cotizaciones', await call('POST', '/cotizaciones', { token: U, json: base }), 403);
+  expectStatus('cotización sin objeto', await call('POST', '/cotizaciones', { token: A, json: { ...base, objeto: '' } }), 422);
+  expectStatus('cliente inexistente', await call('POST', '/cotizaciones', { token: A, json: { ...base, clienteId: 99999999 } }), 422);
+  expectStatus('responsable del equipo técnico', await call('POST', '/cotizaciones', { token: A, json: { ...base, responsableId: t.usuarioId } }), 422);
+  const cot = await call('POST', '/cotizaciones', { token: A, json: base });
+  const Q = cot.body?.id as number;
+  const anio = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric' }).format(new Date());
+  check('POST /cotizaciones: código COT-NNN-AAAA y versión 1 en borrador', cot.status === 201 && new RegExp(`^COT-\\d{3,}-${anio}$`).test(cot.body.codigo) && cot.body.estado === 'BORRADOR' && cot.body.borrador?.numero === 1, cot.body);
+  check('validez y porcentajes salen de los parámetros', cot.body.validezDias === pars.body.find((x: any) => x.clave === 'cotizacion_validez_dias').valor && cot.body.borrador.igvPct === pars.body.find((x: any) => x.clave === 'igv_pct').valor, cot.body.borrador);
+
+  const enviarVacia = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+  check('enviar sin partidas -> 422', enviarVacia.status === 422 && JSON.stringify(enviarVacia.body).includes('partidas'), enviarVacia.body);
+  const version = {
+    gastosGeneralesPct: 10,
+    utilidadPct: 5,
+    igvPct: 18,
+    partidas: [
+      { tipo: 'ENTREGABLE', descripcion: 'Estudio de topografía', especialidad: 'TOPOGRAFIA', esEntregable: true, diasDesdeInicio: 15, precioUnitario: 6000 },
+      { tipo: 'ESPECIALIDAD', descripcion: 'Planos de estructuras', especialidad: 'ESTRUCTURAS', esEntregable: true, diasDesdeInicio: 60, cantidad: 2, precioUnitario: 2000.5 },
+      { tipo: 'OTRO', descripcion: 'Gestión y coordinación', esEntregable: false, precioUnitario: 1000 },
+    ],
+    hitos: [
+      { concepto: 'Adelanto', tipo: 'ADELANTO', porcentaje: 33.33 },
+      { concepto: 'Conformidad de topografía', porcentaje: 33.33, partidaIndice: 0 },
+    ],
+  };
+  expectStatus('USUARIO no guarda el borrador', await call('PUT', `/cotizaciones/${Q}/borrador`, { token: U, json: version }), 403);
+  expectStatus('hito con partida inexistente', await call('PUT', `/cotizaciones/${Q}/borrador`, { token: A, json: { ...version, hitos: [{ concepto: 'Pago', porcentaje: 100, partidaIndice: 9 }] } }), 422);
+  const guardada = await call('PUT', `/cotizaciones/${Q}/borrador`, { token: A, json: version });
+  const tot = guardada.body?.borrador?.totales;
+  check('los totales se calculan en la API', guardada.status === 200 && tot.costoDirecto === 11001 && tot.gastosGenerales === 1100.1 && tot.utilidad === 550.05 && tot.igv === 2277.21 && tot.total === 14928.36, tot);
+  const previa = await call('POST', '/cotizaciones/calcular', { token: A, json: { gastosGeneralesPct: 10, utilidadPct: 5, igvPct: 18, partidas: [{ cantidad: 1, precioUnitario: 6000 }, { cantidad: '', precioUnitario: null }], hitos: [{ porcentaje: 50 }] } });
+  check('calcular totales sin guardar (filas a medio llenar)', previa.status === 200 && previa.body.totales.total === 8142 && previa.body.montosHitos[0] === 4071, previa.body);
+  expectStatus('USUARIO no calcula', await call('POST', '/cotizaciones/calcular', { token: U, json: {} }), 403);
+  const sinPlazo = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+  check('enviar sin plazo -> 422', sinPlazo.status === 422 && JSON.stringify(sinPlazo.body).includes('plazoDias'), sinPlazo.body);
+  expectStatus('PUT /cotizaciones/:id plazo', await call('PUT', `/cotizaciones/${Q}`, { token: A, json: { plazoDias: 90 } }), 200);
+  const noCien = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+  check('hitos que no suman 100 % -> 422', noCien.status === 422 && JSON.stringify(noCien.body).includes('hitos'), noCien.body);
+  version.hitos.push({ concepto: 'Conformidad final', porcentaje: 33.34, partidaIndice: 1 });
+  await call('PUT', `/cotizaciones/${Q}/borrador`, { token: A, json: version });
+  expectStatus('un borrador no pasa a GANADA', await call('POST', `/cotizaciones/${Q}/estado`, { token: A, json: { estado: 'GANADA' } }), 409);
+  expectStatus('USUARIO no envía', await call('POST', `/cotizaciones/${Q}/enviar`, { token: U }), 403);
+  const enviada = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+  check('enviar congela la versión', enviada.status === 200 && enviada.body.estado === 'ENVIADA' && enviada.body.borrador === null && enviada.body.vigente?.numero === 1 && enviada.body.diasParaVencer === enviada.body.validezDias, enviada.body);
+  expectStatus('no se envía dos veces', await call('POST', `/cotizaciones/${Q}/enviar`, { token: A }), 409);
+  expectStatus('una versión enviada no se edita', await call('PUT', `/cotizaciones/${Q}/borrador`, { token: A, json: version }), 409);
+  expectStatus('una cotización enviada no se elimina', await call('DELETE', `/cotizaciones/${Q}`, { token: A }), 409);
+  const v2 = await call('POST', `/cotizaciones/${Q}/versiones`, { token: A });
+  check('versión 2 copia partidas e hitos enlazados', [200, 201].includes(v2.status) && v2.body.borrador?.numero === 2 && v2.body.borrador.partidas.length === 3 && v2.body.borrador.hitos[2].partidaIndice === 1 && v2.body.vigente.numero === 1, v2.body);
+  expectStatus('solo una versión en borrador', await call('POST', `/cotizaciones/${Q}/versiones`, { token: A }), 409);
+  expectStatus('enviar la versión 2', await call('POST', `/cotizaciones/${Q}/enviar`, { token: A }), 200);
+  const enEval = await call('POST', `/cotizaciones/${Q}/estado`, { token: A, json: { estado: 'EN_EVALUACION' } });
+  check('pasa a EN_EVALUACION', enEval.status === 200 && enEval.body.estado === 'EN_EVALUACION', enEval.body);
+  const sinMotivo = await call('POST', `/cotizaciones/${Q}/estado`, { token: A, json: { estado: 'PERDIDA' } });
+  check('PERDIDA sin motivo -> 422', sinMotivo.status === 422 && JSON.stringify(sinMotivo.body).includes('motivoPerdida'), sinMotivo.body);
+
+  // Vence la validez: el mantenimiento la marca y avisa; se reabre con una versión nueva
+  await prisma.cotizacion.update({ where: { id: Q }, data: { fechaEnvio: new Date(`${fechaRel(-enviada.body.validezDias - 5)}T00:00:00Z`) } });
+  await mantenimiento(true);
+  const vencida = await call('GET', `/cotizaciones/${Q}`, { token: A });
+  check('pasada la validez queda VENCIDA', vencida.body?.estado === 'VENCIDA', vencida.body?.estado);
+  check('y avisa al responsable', (await prisma.notificacion.count({ where: { usuarioId: t.adminId, tipo: 'COTIZACION_VENCIDA', enlace: `/cotizaciones/${Q}` } })) === 1);
+  await mantenimiento(true);
+  check('el aviso no se repite', (await prisma.notificacion.count({ where: { usuarioId: t.adminId, enlace: `/cotizaciones/${Q}` } })) === 1);
+  expectStatus('una vencida no se gana sin reabrir', await call('POST', `/cotizaciones/${Q}/estado`, { token: A, json: { estado: 'GANADA' } }), 409);
+  const v3 = await call('POST', `/cotizaciones/${Q}/versiones`, { token: A });
+  check('se reabre con una versión nueva', v3.body?.estado === 'BORRADOR' && v3.body.borrador?.numero === 3, v3.body?.estado);
+  await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+  await prisma.cotizacion.update({ where: { id: Q }, data: { fechaEnvio: new Date(`${fechaRel(-enviada.body.validezDias + 2)}T00:00:00Z`) } });
+  await mantenimiento(true);
+  check('avisa antes de que venza', (await prisma.notificacion.count({ where: { usuarioId: t.adminId, tipo: 'COTIZACION_POR_VENCER', enlace: `/cotizaciones/${Q}` } })) === 1);
+
+  const conv = { fechaInicio: '2026-03-02', responsableId: t.adminId, numeroContrato: 'Contrato E2E', fechaContrato: '2026-02-25' };
+  expectStatus('convertir sin ganar', await call('POST', `/cotizaciones/${Q}/convertir`, { token: A, json: conv }), 409);
+  const ganada = await call('POST', `/cotizaciones/${Q}/estado`, { token: A, json: { estado: 'GANADA', montoAdjudicado: 10000 } });
+  check('GANADA con monto adjudicado', ganada.status === 200 && ganada.body.estado === 'GANADA' && ganada.body.montoAdjudicado === 10000 && !!ganada.body.fechaResultado, ganada.body);
+  expectStatus('con resultado ya no se edita', await call('PUT', `/cotizaciones/${Q}`, { token: A, json: { objeto: 'Otro objeto' } }), 409);
+  expectStatus('con resultado no hay versión nueva', await call('POST', `/cotizaciones/${Q}/versiones`, { token: A }), 409);
+  expectStatus('USUARIO no convierte', await call('POST', `/cotizaciones/${Q}/convertir`, { token: U, json: conv }), 403);
+  expectStatus('convertir sin fecha de inicio', await call('POST', `/cotizaciones/${Q}/convertir`, { token: A, json: { responsableId: t.adminId } }), 422);
+  // Dos personas a la vez: solo una crea el proyecto
+  const dobles = await Promise.all([1, 2].map(() => call('POST', `/cotizaciones/${Q}/convertir`, { token: A, json: conv })));
+  const hecho = dobles.find((r) => r.status === 201 || r.status === 200);
+  check('convertir a la vez crea un solo proyecto', !!hecho && dobles.filter((r) => r.status === 409).length === 1, dobles.map((r) => r.status));
+  expectStatus('convertir dos veces', await call('POST', `/cotizaciones/${Q}/convertir`, { token: A, json: conv }), 409);
+  const PC = hecho!.body.id as number;
+  const pc = await call('GET', `/proyectos/${PC}`, { token: A });
+  check('el proyecto hereda cliente, monto, plazo y contrato', pc.status === 200 && pc.body.clienteId === t.clienteId && Number(pc.body.montoContrato) === 10000 && Number(pc.body.costoPrevisto) === 11001 && pc.body.fechaFin.startsWith('2026-05-31') && pc.body.numeroContrato === 'Contrato E2E', pc.body);
+  check('y enlaza su cotización', pc.body.cotizacion?.id === Q, pc.body.cotizacion);
+  await call('POST', `/proyectos/${PC}/usuarios`, { token: A, json: { usuarioId: t.usuarioId } });
+  const pcU = await call('GET', `/proyectos/${PC}`, { token: U });
+  check('el equipo no ve el costo previsto ni la cotización', pcU.status === 200 && !('costoPrevisto' in pcU.body) && !('cotizacion' in pcU.body), pcU.body);
+  await call('DELETE', `/proyectos/${PC}/usuarios/${t.usuarioId}`, { token: A });
+  const ents = await call('GET', `/proyectos/${PC}/entregables`, { token: A });
+  const lista = ents.body?.entregables ?? ents.body;
+  check('crea un entregable por cada partida marcada', lista?.length === 2 && lista[0].fechaLimite?.startsWith('2026-03-17'), lista);
+  const cobs = await call('GET', `/proyectos/${PC}/cobros`, { token: A });
+  const cc = cobs.body?.cobros ?? [];
+  check('crea un cobro programado por hito que suma el contrato', cc.length === 3 && cc.every((c: any) => c.estado === 'PROGRAMADO') && Math.round(cc.reduce((s: number, c: any) => s + c.monto, 0) * 100) === 1_000_000, cc);
+  const resu = await call('GET', '/cotizaciones/resumen', { token: A });
+  check('GET /cotizaciones/resumen', resu.status === 200 && resu.body.porEstado.GANADA.cantidad >= 1 && resu.body.tasaExito > 0, resu.body);
+  const listaQ = await call('GET', `/cotizaciones?q=${sufijo}&estado=GANADA`, { token: A });
+  check('GET /cotizaciones filtra por estado y texto', listaQ.status === 200 && listaQ.body.length === 1 && listaQ.body[0].proyecto?.id === PC && listaQ.body[0].total > 0, listaQ.body);
+
+  // Adjuntos
+  const adj = new FormData();
+  adj.append('archivo', new Blob([pdf], { type: 'application/pdf' }), 'anexo.pdf');
+  const subido = await call('POST', `/cotizaciones/${Q}/adjuntos`, { token: A, form: adj });
+  check('subir anexo', subido.status === 201 && subido.body.nombreArchivo === 'anexo.pdf' && !('ruta' in subido.body), subido.body);
+  const falso = new FormData();
+  falso.append('archivo', new Blob(['no soy un pdf'], { type: 'application/pdf' }), 'falso.pdf');
+  expectStatus('anexo con contenido falso', await call('POST', `/cotizaciones/${Q}/adjuntos`, { token: A, form: falso }), 400);
+  expectStatus('USUARIO no descarga el anexo', await call('GET', `/adjuntos-cotizacion/${subido.body.id}/archivo`, { token: U }), 403);
+  expectStatus('descargar anexo', await call('GET', `/adjuntos-cotizacion/${subido.body.id}/archivo`, { token: A }), 200);
+  expectStatus('eliminar anexo', await call('DELETE', `/adjuntos-cotizacion/${subido.body.id}`, { token: A }), 204);
+
+  // Perdida con motivo y desierta; borrar un borrador
+  const cot2 = await call('POST', '/cotizaciones', { token: A, json: { ...base, objeto: `Segunda E2E ${sufijo}`, plazoDias: 30 } });
+  const dup = cot2.body.codigo !== cot.body.codigo;
+  check('el correlativo avanza', cot2.status === 201 && dup, cot2.body?.codigo);
+  await call('PUT', `/cotizaciones/${cot2.body.id}/borrador`, { token: A, json: { ...version, hitos: [{ concepto: 'Pago único', porcentaje: 100 }] } });
+  await call('POST', `/cotizaciones/${cot2.body.id}/enviar`, { token: A });
+  const perdida = await call('POST', `/cotizaciones/${cot2.body.id}/estado`, { token: A, json: { estado: 'PERDIDA', motivoPerdida: 'PRECIO', detalleResultado: 'Otra oferta menor' } });
+  check('PERDIDA con motivo', perdida.status === 200 && perdida.body.motivoPerdida === 'PRECIO', perdida.body);
+  const cot3 = await call('POST', '/cotizaciones', { token: A, json: base });
+  expectStatus('USUARIO no elimina', await call('DELETE', `/cotizaciones/${cot3.body.id}`, { token: U }), 403);
+  expectStatus('eliminar un borrador', await call('DELETE', `/cotizaciones/${cot3.body.id}`, { token: A }), 204);
+  expectStatus('cotización eliminada', await call('GET', `/cotizaciones/${cot3.body.id}`, { token: A }), 404);
+
+  seccion('De mensaje a cotización');
+  const tdr = (contenido: BlobPart, nombre: string) => {
+    const f = new FormData();
+    const campos = { nombre: 'Ana E2E', correo: `ana${sufijo}@ejemplo.com`, entidad: `Municipalidad E2E ${sufijo}`, tipoCliente: 'MUNICIPALIDAD', ubicacion: 'Pimentel', plazoDeseado: '3 meses', mensaje: `Necesitamos un expediente MSJ-${sufijo}` };
+    for (const [k, v] of Object.entries(campos)) f.append(k, v);
+    f.append('archivo', new Blob([contenido], { type: 'application/pdf' }), nombre);
+    return f;
+  };
+  // Un solo envío: con los otros 4 de esta suite se llega justo al límite anti-spam por defecto (5)
+  expectStatus('POST /contacto con TDR', await call('POST', '/contacto', { form: tdr(pdf, 'tdr.pdf') }), 201);
+  const msj = (await call('GET', `/contacto?q=MSJ-${sufijo}`, { token: A })).body?.[0];
+  check('el mensaje guarda los datos calificados y el TDR', msj?.tipoCliente === 'MUNICIPALIDAD' && msj.ubicacion === 'Pimentel' && msj.plazoDeseado === '3 meses' && msj.adjuntoNombre === 'tdr.pdf' && !('adjuntoRuta' in msj), msj);
+  expectStatus('USUARIO no descarga el TDR', await call('GET', `/contacto/${msj?.id}/adjunto`, { token: U }), 403);
+  expectStatus('descargar el TDR', await call('GET', `/contacto/${msj?.id}/adjunto`, { token: A }), 200);
+  expectStatus('USUARIO no crea cotización desde el mensaje', await call('POST', `/mensajes/${msj?.id}/cotizacion`, { token: U }), 403);
+  const desde = await call('POST', `/mensajes/${msj?.id}/cotizacion`, { token: A });
+  check('crea la cotización con cliente, ubicación y TDR', desde.status === 201 && desde.body.cliente.nombre === `Municipalidad E2E ${sufijo}` && desde.body.cliente.tipo === 'MUNICIPALIDAD' && desde.body.ubicacion === 'Pimentel' && desde.body.adjuntos[0]?.esTdr, desde.body);
+  expectStatus('un mensaje da una sola cotización', await call('POST', `/mensajes/${msj?.id}/cotizacion`, { token: A }), 409);
+  const msj2 = (await call('GET', `/contacto?q=MSJ-${sufijo}`, { token: A })).body?.[0];
+  check('el mensaje queda respondido y enlazado', msj2?.estado === 'RESPONDIDO' && msj2.cotizacion?.id === desde.body.id, msj2);
+  expectStatus('cliente con cotizaciones no se elimina', await call('DELETE', `/clientes/${desde.body.cliente.id}`, { token: A }), 409);
+  expectStatus('eliminar el mensaje', await call('DELETE', `/contacto/${msj?.id}`, { token: A }), 204);
+  expectStatus('el TDR sigue en la cotización', await call('GET', `/adjuntos-cotizacion/${desde.body.adjuntos[0]?.id}/archivo`, { token: A }), 200);
+  expectStatus('eliminar la cotización del mensaje', await call('DELETE', `/cotizaciones/${desde.body.id}`, { token: A }), 204);
+  expectStatus('eliminar el cliente creado', await call('DELETE', `/clientes/${desde.body.cliente.id}`, { token: A }), 204);
+
+  seccion('Búsqueda global');
+  expectStatus('menos de 2 letras', await call('GET', '/buscar?q=a', { token: A }), 422);
+  const bA = await call('GET', `/buscar?q=${sufijo}`, { token: A });
+  check('la jefatura encuentra proyectos, clientes y cotizaciones', bA.status === 200 && bA.body.proyectos.length > 0 && bA.body.clientes.length > 0 && bA.body.cotizaciones.length > 0, bA.body);
+  const bU = await call('GET', `/buscar?q=${sufijo}`, { token: U });
+  check('el equipo no ve clientes, cotizaciones ni proyectos ajenos', bU.status === 200 && !bU.body.clientes.length && !bU.body.cotizaciones.length && !bU.body.proyectos.some((x: any) => x.id === PC), bU.body);
+
+  // Limpieza: proyecto creado y cotizaciones ya enviadas
+  await call('POST', `/proyectos/${PC}/archivar`, { token: A });
+  expectStatus('eliminar el proyecto convertido', await call('DELETE', `/proyectos/${PC}`, { token: A }), 204);
+  await prisma.cotizacion.deleteMany({ where: { clienteId: t.clienteId } });
+  await prisma.notificacion.deleteMany({ where: { enlace: `/cotizaciones/${Q}` } });
 }
 
 async function main() {
@@ -941,6 +1142,8 @@ async function main() {
   const plazo2 = await call('GET', `/proyectos/${P}/ampliaciones`, { token: A });
   check('al eliminarla, la fecha de fin vuelve', plazo2.body?.plazo?.fechaFin === fin0 && plazo2.body.plazo.diasAmpliados === 0, plazo2.body?.plazo);
 
+  await pruebasComercial({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
+
   seccion('Varios');
   expectStatus('ruta inexistente', await call('GET', '/no-existe', { token: A }), 404);
   const malJson = await fetch(`${API}/proyectos`, { method: 'POST', headers: { Authorization: `Bearer ${A}`, 'Content-Type': 'application/json' }, body: '{malo' });
@@ -983,6 +1186,8 @@ async function main() {
     fallos.forEach((f) => console.log(`   - ${f}`));
     process.exit(1);
   }
+  await prisma.$disconnect();
+  process.exit(0);
 }
 
 main().catch((e) => {

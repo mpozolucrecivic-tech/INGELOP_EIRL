@@ -161,6 +161,9 @@ model Usuario {
   notificaciones       Notificacion[]
   observacionesEntidad ObservacionEntidad[]     @relation("ObservacionResponsable")
   correspondencia      Correspondencia[]        @relation("CorrespondenciaRegistrada")
+  cotizaciones         Cotizacion[]             @relation("CotizacionResponsable")
+  versionesCotizacion  CotizacionVersion[]      @relation("CotizacionVersionAutor")
+  adjuntosCotizacion   AdjuntoCotizacion[]      @relation("AdjuntoCotizacionAutor")
 }
 
 // ---------- Cobros al cliente y garantías ----------
@@ -355,38 +358,195 @@ model RecuperacionContrasena {
   @@index([usuarioId, creadoEn])
 }
 
+// ---------- Comercial: parámetros y cotizaciones ----------
+
+// Porcentajes y plazos que cambian por norma o por acuerdo: nunca fijos en el código.
+// confirmado = false se muestra en la intranet como «por confirmar».
+model ParametroNegocio {
+  clave         String   @id
+  valor         Decimal  @db.Decimal(12, 4)
+  unidad        String // "%", "días", "factor", "modo"
+  descripcion   String
+  fuente        String? // norma o acuerdo del que sale el valor
+  confirmado    Boolean  @default(false)
+  actualizadoEn DateTime @updatedAt
+}
+
+// Borrador -> Enviada -> En evaluación -> Ganada | Perdida | Desierta; Vencida si pasa la validez sin resultado
+enum EstadoCotizacion {
+  BORRADOR
+  ENVIADA
+  EN_EVALUACION
+  GANADA
+  PERDIDA
+  DESIERTA
+  VENCIDA
+}
+
+enum MotivoPerdida {
+  PRECIO
+  PUNTAJE_TECNICO
+  NO_ADMITIDA
+  CLIENTE_DESISTIO
+  OTRO
+}
+
+// Adelanto, pago por entregable, valorización u otro
+enum TipoCobro {
+  ADELANTO
+  ENTREGABLE
+  VALORIZACION
+  OTRO
+}
+
+// Honorario por entregable o por especialidad
+enum TipoPartida {
+  ENTREGABLE
+  ESPECIALIDAD
+  OTRO
+}
+
+model Cotizacion {
+  id               Int                 @id @default(autoincrement())
+  codigo           String              @unique // COT-NNN-AAAA, correlativo que se reinicia cada año
+  clienteId        Int
+  cliente          Cliente             @relation(fields: [clienteId], references: [id])
+  mensajeId        Int?                @unique // solicitud de la web que la originó
+  mensaje          MensajeContacto?    @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
+  objeto           String
+  tipoServicio     TipoServicio
+  rubro            RubroObra
+  ubicacion        String?
+  plazoDias        Int
+  validezDias      Int
+  estado           EstadoCotizacion    @default(BORRADOR)
+  fechaEnvio       DateTime?           @db.Date // primera vez que se envió
+  fechaResultado   DateTime?           @db.Date
+  motivoPerdida    MotivoPerdida?
+  detalleResultado String?
+  montoAdjudicado  Decimal?            @db.Decimal(14, 2) // si el cliente adjudica un monto distinto
+  responsableId    Int
+  responsable      Usuario             @relation("CotizacionResponsable", fields: [responsableId], references: [id])
+  proyectoId       Int?                @unique // proyecto creado al ganarla (una sola vez)
+  proyecto         Proyecto?           @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+  versiones        CotizacionVersion[]
+  adjuntos         AdjuntoCotizacion[]
+  creadoEn         DateTime            @default(now())
+  actualizadoEn    DateTime            @updatedAt
+
+  @@index([estado, fechaEnvio])
+  @@index([clienteId])
+}
+
+model CotizacionVersion {
+  id                 Int                @id @default(autoincrement())
+  cotizacionId       Int
+  cotizacion         Cotizacion         @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+  numero             Int
+  // Se copian de ParametroNegocio al crear la primera versión; luego son propios de cada versión
+  gastosGeneralesPct Decimal            @db.Decimal(5, 2)
+  utilidadPct        Decimal            @db.Decimal(5, 2)
+  igvPct             Decimal            @db.Decimal(5, 2)
+  nota               String? // qué cambió respecto de la anterior
+  enviadaEn          DateTime? // con fecha = congelada
+  creadoPorId        Int
+  creadoPor          Usuario            @relation("CotizacionVersionAutor", fields: [creadoPorId], references: [id])
+  creadoEn           DateTime           @default(now())
+  partidas           PartidaHonorario[]
+  hitos              HitoPago[]
+
+  @@unique([cotizacionId, numero])
+}
+
+model PartidaHonorario {
+  id              Int               @id @default(autoincrement())
+  versionId       Int
+  version         CotizacionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  orden           Int
+  tipo            TipoPartida       @default(ENTREGABLE)
+  descripcion     String // ej. "Estudio de mecánica de suelos", "Planos de estructuras"
+  especialidad    Especialidad?
+  esEntregable    Boolean           @default(true) // al convertir, crea un Entregable
+  diasDesdeInicio Int? // plazo del entregable contado desde el inicio del contrato
+  cantidad        Decimal           @default(1) @db.Decimal(12, 2)
+  unidad          String            @default("glb")
+  precioUnitario  Decimal           @db.Decimal(12, 2) // honorario sin GG, utilidad ni IGV
+  hitos           HitoPago[]
+
+  @@index([versionId, orden])
+}
+
+model HitoPago {
+  id         Int               @id @default(autoincrement())
+  versionId  Int
+  version    CotizacionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  orden      Int
+  concepto   String // ej. "Adelanto", "Conformidad del primer entregable"
+  tipo       TipoCobro         @default(ENTREGABLE)
+  porcentaje Decimal           @db.Decimal(5, 2) // del total con IGV; la suma debe ser 100
+  partidaId  Int? // entregable cuya conformidad dispara el pago
+  partida    PartidaHonorario? @relation(fields: [partidaId], references: [id], onDelete: SetNull)
+
+  @@index([versionId, orden])
+}
+
+// Términos de referencia y anexos del procedimiento (decisión 1: mismo formato público y privado)
+model AdjuntoCotizacion {
+  id            Int        @id @default(autoincrement())
+  cotizacionId  Int
+  cotizacion    Cotizacion @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+  esTdr         Boolean    @default(false)
+  nombreArchivo String
+  // key en el almacenamiento; si vino del mensaje de la web se comparte con MensajeContacto.adjuntoRuta
+  ruta          String
+  tamano        Int
+  tipoArchivo   String
+  usuarioId     Int?
+  usuario       Usuario?   @relation("AdjuntoCotizacionAutor", fields: [usuarioId], references: [id], onDelete: SetNull)
+  creadoEn      DateTime   @default(now())
+
+  @@index([cotizacionId])
+}
+
 model Cliente {
-  id        Int         @id @default(autoincrement())
-  tipo      TipoCliente @default(EMPRESA_PRIVADA)
-  nombre    String // razón social, entidad o nombre completo
-  documento String?     @unique // RUC o DNI
-  contacto  String? // persona de contacto
-  telefono  String?
-  email     String?
-  direccion String?
-  activo    Boolean     @default(true)
-  creadoEn  DateTime    @default(now())
-  proyectos Proyecto[]
+  id           Int          @id @default(autoincrement())
+  tipo         TipoCliente  @default(EMPRESA_PRIVADA)
+  nombre       String // razón social, entidad o nombre completo
+  documento    String?      @unique // RUC o DNI
+  contacto     String? // persona de contacto
+  telefono     String?
+  email        String?
+  direccion    String?
+  activo       Boolean      @default(true)
+  creadoEn     DateTime     @default(now())
+  proyectos    Proyecto[]
+  cotizaciones Cotizacion[]
 }
 
 model Proyecto {
-  id            Int            @id @default(autoincrement())
-  nombre        String
-  clienteId     Int
-  cliente       Cliente        @relation(fields: [clienteId], references: [id])
-  tipoServicio  TipoServicio   @default(EXPEDIENTE_TECNICO)
-  rubro         RubroObra      @default(EDIFICACIONES)
-  ubicacion     String
-  fechaInicio   DateTime
-  fechaFin      DateTime
-  montoContrato Decimal        @db.Decimal(12, 2) // honorarios pactados con el cliente
-  estado        EstadoProyecto @default(PLANIFICADA)
+  id             Int            @id @default(autoincrement())
+  nombre         String
+  clienteId      Int
+  cliente        Cliente        @relation(fields: [clienteId], references: [id])
+  tipoServicio   TipoServicio   @default(EXPEDIENTE_TECNICO)
+  rubro          RubroObra      @default(EDIFICACIONES)
+  ubicacion      String
+  fechaInicio    DateTime
+  fechaFin       DateTime
+  montoContrato  Decimal        @db.Decimal(12, 2) // honorarios pactados con el cliente
+  estado         EstadoProyecto @default(PLANIFICADA)
   // Archivado: fuera de las listas, del inicio y de los recordatorios; solo la jefatura lo ve.
   // Solo un proyecto archivado se puede eliminar.
-  archivadoEn   DateTime?
-  responsableId Int
-  responsable   Usuario        @relation("ProyectoResponsable", fields: [responsableId], references: [id])
-  creadoEn      DateTime       @default(now())
+  archivadoEn    DateTime?
+  responsableId  Int
+  responsable    Usuario        @relation("ProyectoResponsable", fields: [responsableId], references: [id])
+  // Datos del contrato firmado (opcionales: los proyectos anteriores no los tienen)
+  numeroContrato String?
+  fechaContrato  DateTime?      @db.Date
+  // Costo directo de la versión ganada de la cotización: base del margen previsto (fase 4)
+  costoPrevisto  Decimal?       @db.Decimal(12, 2)
+  creadoEn       DateTime       @default(now())
+  cotizacion     Cotizacion?
 
   usuarios             UsuarioProyecto[]
   sprints              Sprint[]
@@ -654,22 +814,30 @@ enum EstadoMensaje {
 
 // Mensajes del formulario de contacto de la web
 model MensajeContacto {
-  id           Int           @id @default(autoincrement())
-  sitioId      Int // web desde la que llegó (una sola bandeja para todas)
-  sitio        Sitio         @relation(fields: [sitioId], references: [id], onDelete: Restrict)
-  nombre       String
-  correo       String
-  telefono     String?
-  tipo         TipoMensaje   @default(CONTACTO)
-  entidad      String? // entidad o empresa del remitente
-  servicioSlug String? // servicio de interés (slug de Servicio, sin FK para no perder el dato si se borra)
-  mensaje      String
-  leido        Boolean       @default(false)
-  estado       EstadoMensaje @default(NUEVO)
-  nota         String? // nota interna de la jefatura (ej. "cotización enviada el 20/10")
-  respondidoEn DateTime?
-  ip           String?
-  fecha        DateTime      @default(now())
+  id            Int           @id @default(autoincrement())
+  sitioId       Int // web desde la que llegó (una sola bandeja para todas)
+  sitio         Sitio         @relation(fields: [sitioId], references: [id], onDelete: Restrict)
+  nombre        String
+  correo        String
+  telefono      String?
+  tipo          TipoMensaje   @default(CONTACTO)
+  entidad       String? // entidad o empresa del remitente
+  servicioSlug  String? // servicio de interés (slug de Servicio, sin FK para no perder el dato si se borra)
+  // Formulario calificado («Solicitar cotización»): todo opcional, los mensajes anteriores no lo tienen
+  tipoCliente   TipoCliente?
+  ubicacion     String?
+  plazoDeseado  String? // texto corto: "3 meses", "antes de marzo"
+  adjuntoRuta   String?       @unique // términos de referencia enviados por el cliente
+  adjuntoNombre String?
+  adjuntoTamano Int?
+  mensaje       String
+  leido         Boolean       @default(false)
+  estado        EstadoMensaje @default(NUEVO)
+  nota          String? // nota interna de la jefatura (ej. "cotización enviada el 20/10")
+  respondidoEn  DateTime?
+  ip            String?
+  fecha         DateTime      @default(now())
+  cotizacion    Cotizacion?
 
   @@index([leido, fecha])
   @@index([estado, fecha])

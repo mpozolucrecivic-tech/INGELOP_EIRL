@@ -1,4 +1,4 @@
-import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion } from '@/types/api';
+import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion, EstadoCotizacion, MotivoPerdida, TipoCobro, TipoPartida } from '@/types/api';
 
 const soles = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 });
 const solesCorto = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', notation: 'compact', maximumFractionDigits: 1 });
@@ -141,14 +141,15 @@ export const ESPECIALIDAD: Record<Especialidad, { label: string; prefijo: string
 export const ESTADO_REVISION: Record<EstadoRevision, { label: string; color: 'slate' | 'blue' | 'amber' | 'green' | 'red' }> = {
   BORRADOR: { label: 'Borrador', color: 'slate' },
   EN_REVISION: { label: 'En revisión', color: 'blue' },
-  OBSERVADO: { label: 'Observado', color: 'red' },
+  // «Revisión interna»: la devolución de la jefatura no se confunde con una observación de la entidad
+  OBSERVADO: { label: 'Revisión interna: observada', color: 'red' },
   APROBADO: { label: 'Aprobado', color: 'green' },
 };
 /** En entregables, "borrador" significa que aún se está elaborando */
 export const ESTADO_ENTREGABLE: Record<EstadoRevision, string> = {
   BORRADOR: 'En elaboración',
   EN_REVISION: 'En revisión',
-  OBSERVADO: 'Observado',
+  OBSERVADO: 'Revisión interna: observada',
   APROBADO: 'Aprobado',
 };
 export const ORDEN_REVISION: EstadoRevision[] = ['BORRADOR', 'EN_REVISION', 'OBSERVADO', 'APROBADO'];
@@ -228,7 +229,7 @@ export const TIPO_ETAPA: Record<TipoEtapa, string> = {
 export const ESTADO_ETAPA: Record<EstadoEtapa, { label: string; color: 'slate' | 'blue' | 'amber' | 'green' }> = {
   EN_ELABORACION: { label: 'En elaboración', color: 'slate' },
   EN_REVISION: { label: 'En revisión', color: 'blue' },
-  OBSERVADO: { label: 'Observado', color: 'amber' },
+  OBSERVADO: { label: 'Revisión interna: observada', color: 'amber' },
   APROBADO: { label: 'Aprobado', color: 'green' },
 };
 export const CATEGORIA_DOCUMENTO: Record<CategoriaDocumento, string> = {
@@ -278,4 +279,35 @@ export const ESTADO_AMPLIACION: Record<EstadoAmpliacion, { label: string; color:
   SOLICITADA: { label: 'Solicitada', color: 'amber' },
   APROBADA: { label: 'Aprobada', color: 'green' },
   DENEGADA: { label: 'Denegada', color: 'red' },
+};
+
+export const ESTADO_COTIZACION: Record<EstadoCotizacion, { label: string; color: 'slate' | 'blue' | 'violet' | 'green' | 'red' | 'amber' }> = {
+  BORRADOR: { label: 'Borrador', color: 'slate' },
+  ENVIADA: { label: 'Enviada', color: 'blue' },
+  EN_EVALUACION: { label: 'En evaluación', color: 'violet' },
+  GANADA: { label: 'Ganada', color: 'green' },
+  PERDIDA: { label: 'Perdida', color: 'red' },
+  DESIERTA: { label: 'Desierta', color: 'slate' },
+  VENCIDA: { label: 'Vencida', color: 'amber' },
+};
+
+export const MOTIVO_PERDIDA: Record<MotivoPerdida, string> = {
+  PRECIO: 'Precio',
+  PUNTAJE_TECNICO: 'Puntaje técnico',
+  NO_ADMITIDA: 'No fue admitida',
+  CLIENTE_DESISTIO: 'El cliente desistió',
+  OTRO: 'Otro motivo',
+};
+
+export const TIPO_PARTIDA: Record<TipoPartida, string> = {
+  ENTREGABLE: 'Por entregable',
+  ESPECIALIDAD: 'Por especialidad',
+  OTRO: 'Otro',
+};
+
+export const TIPO_COBRO: Record<TipoCobro, string> = {
+  ADELANTO: 'Adelanto',
+  ENTREGABLE: 'Conformidad de entregable',
+  VALORIZACION: 'Valorización',
+  OTRO: 'Otro',
 };

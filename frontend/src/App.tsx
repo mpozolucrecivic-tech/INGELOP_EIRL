@@ -27,7 +27,10 @@ const CmsPlantillasPage = lazy(() => import('@/pages/CmsPlantillasPage'));
 const MediosPage = lazy(() => import('@/pages/MediosPage'));
 const GastosEmpresaPage = lazy(() => import('@/pages/GastosEmpresaPage'));
 const MiCuentaPage = lazy(() => import('@/pages/MiCuentaPage'));
-const CobranzasPage = lazy(() => import('@/pages/CobranzasPage'));
+const CobrosPage = lazy(() => import('@/pages/CobrosPage'));
+const CotizacionesPage = lazy(() => import('@/pages/CotizacionesPage'));
+const CotizacionPage = lazy(() => import('@/pages/cotizacion/CotizacionPage'));
+const AjustesPage = lazy(() => import('@/pages/AjustesPage'));
 const RecuperarContrasenaPage = lazy(() => import('@/pages/RecuperarContrasenaPage'));
 const RestablecerContrasenaPage = lazy(() => import('@/pages/RestablecerContrasenaPage'));
 
@@ -93,7 +96,12 @@ export default function App() {
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/clientes" element={<ClientesPage />} />
             <Route path="/gastos-empresa" element={<GastosEmpresaPage />} />
-            <Route path="/cobranzas" element={<CobranzasPage />} />
+            <Route path="/cotizaciones" element={<CotizacionesPage />} />
+            <Route path="/cotizaciones/:id" element={<CotizacionPage />} />
+            <Route path="/cobros" element={<CobrosPage />} />
+            <Route path="/cobranzas" element={<Navigate to="/cobros" replace />} />
+            <Route path="/ajustes" element={<AjustesPage />} />
+            <Route path="/configuracion" element={<Navigate to="/ajustes" replace />} />
             <Route path="/servicios" element={<ServiciosPage />} />
             <Route path="/mensajes" element={<MensajesPage />} />
             <Route path="/auditoria" element={<AuditoriaPage />} />

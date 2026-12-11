@@ -44,6 +44,11 @@ const GRUPOS: Record<string, string> = {
   portafolio: 'Web: proyectos realizados',
   cms: 'Web: editor de páginas (CMS)',
   notificaciones: 'Notificaciones',
+  cotizaciones: 'Comercial: cotizaciones',
+  'adjuntos-cotizacion': 'Comercial: cotizaciones',
+  mensajes: 'Web: contacto',
+  parametros: 'Parámetros del negocio',
+  buscar: 'Búsqueda',
 };
 
 const ACCIONES: Record<string, string> = {
@@ -55,10 +60,15 @@ const ACCIONES: Record<string, string> = {
   renovar: 'Renovar',
   archivar: 'Archivar',
   resolver: 'Aprobar o denegar',
+  convertir: 'Crear el proyecto',
+  calcular: 'Calcular totales sin guardar',
+  borrador: 'Guardar la versión en borrador',
+  versiones: 'Crear versión nueva',
+  estado: 'Registrar el resultado',
   'siguiente-numero': 'Número sugerido',
   desarchivar: 'Reactivar (desarchivar)',
   'leer-todas': 'Marcar todas como leídas',
-  enviar: 'Enviar a revisión',
+  enviar: 'Enviar (a revisión o al cliente)',
   aprobar: 'Aprobar',
   observar: 'Observar con comentario',
   duplicar: 'Duplicar',

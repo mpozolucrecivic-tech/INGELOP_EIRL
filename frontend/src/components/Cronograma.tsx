@@ -50,7 +50,7 @@ export function Cronograma({ filas, vacio = 'Sin fechas para mostrar.' }: { fila
         {/* Regla de meses */}
         {/* En el celular la columna de etiquetas se reduce a 7,5 rem (con truncado) para dejar sitio a la línea de tiempo */}
         <div className="grid grid-cols-[7.5rem_1fr] border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500 sm:grid-cols-[14rem_1fr]">
-          <div className="px-3 py-2 font-semibold uppercase tracking-wide sm:px-4">Elemento</div>
+          <div className="px-3 py-2 font-semibold sm:px-4">Elemento</div>
           <div className="relative h-8">
             {meses.map((m, i) => (
               <span key={m} className="absolute top-2 whitespace-nowrap border-l border-slate-200 pl-1" style={{ left: pos(m) }}>
@@ -78,7 +78,7 @@ export function Cronograma({ filas, vacio = 'Sin fechas para mostrar.' }: { fila
             );
             return (
               <div key={f.id}>
-                {f.grupo && <div className="border-b border-slate-100 bg-white px-3 pb-1 pt-3 text-[11px] sm:px-4 font-bold uppercase tracking-wide text-slate-500">{f.grupo}</div>}
+                {f.grupo && <div className="border-b border-slate-100 bg-white px-3 pb-1 pt-3 text-[11px] sm:px-4 font-semibold text-slate-500">{f.grupo}</div>}
                 <div className="grid grid-cols-[7.5rem_1fr] border-b border-slate-100 hover:bg-slate-50 sm:grid-cols-[14rem_1fr]">
                   <div className="min-w-0 px-3 py-2 sm:px-4">
                     {f.enlace ? (

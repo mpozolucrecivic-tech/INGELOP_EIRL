@@ -28,7 +28,7 @@ export default function UsuariosPage() {
   return (
     <>
       <PageHeader
-        title="Accesos a la intranet"
+        title="Usuarios"
         subtitle="Personas que pueden iniciar sesión. Las jefaturas ven todo; los arquitectos e ingenieros solo ven los proyectos que se les asignan."
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setModal({})}>

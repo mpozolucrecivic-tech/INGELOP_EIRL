@@ -71,20 +71,20 @@ const guias: Guia[] = [
     titulo: 'Registrar cobros y cartas fianza',
     admin: true,
     pasos: [
-      <>Entra al proyecto, abre <b>Recursos</b> y luego <b>Cobros y garantías</b>.</>,
+      <>Entra al proyecto, abre <b>Cobros y gastos</b> y luego <b>Cobros y cartas fianza</b>.</>,
       <>Pulsa <b>Cobro</b> por cada pago pactado en el contrato (ej. «Primer entregable – 30 %»), con su monto y la fecha en que esperas facturar.</>,
       <>Al emitir la factura, edita el cobro: estado <b>Facturado</b>, número de comprobante y fecha. Con <b>Calcular 12 %</b> se llena la detracción.</>,
       <>Cuando llegue el dinero, cámbialo a <b>Cobrado</b> con la fecha de pago y, si la entidad descontó alguna, la penalidad.</>,
       <>Registra la carta fianza con su banco y vencimiento. Antes de que venza, pulsa <b>Renovar</b> y anota la carta nueva.</>,
     ],
-    consejo: <>En <Link to="/cobranzas" className={enlace}>Cobranzas</Link> ves todo lo pendiente de cobrar y las cartas por vencer. La campana avisa 15 días antes del vencimiento.</>,
+    consejo: <>En <Link to="/cobros" className={enlace}>Cobros</Link> ves todo lo pendiente de cobrar y las cartas por vencer. La campana avisa 15 días antes del vencimiento.</>,
   },
   {
     icono: <FileSpreadsheet className="size-5" />,
     titulo: 'Importar gastos desde un Excel',
     admin: true,
     pasos: [
-      <>Los gastos de una obra se importan desde el proyecto (<b>Recursos</b> → <b>Gastos</b>). Los de la oficina, o un Excel que mezcla obras y oficina, desde <Link to="/gastos-empresa" className={enlace}>Gastos de la empresa</Link>.</>,
+      <>Los gastos de una obra se importan desde el proyecto (<b>Cobros y gastos</b> → <b>Gastos</b>). Los de la oficina, o un Excel que mezcla obras y oficina, desde <Link to="/gastos-empresa" className={enlace}>Gastos de la empresa</Link>.</>,
       <>Pulsa <b>Importar desde Excel</b> y elige el archivo (.xlsx o .csv). El sistema detecta solo la fila de títulos; si no acierta, haz clic en la fila correcta.</>,
       <>Indica qué columna es la fecha, la descripción y el monto (y, si las tienes, la categoría y la obra). La próxima vez lo recordará.</>,
       <>Revisa: las filas con error dicen por qué, los totales y filas vacías se ignoran, y los posibles duplicados vienen desmarcados. Pulsa <b>Importar</b>.</>,
@@ -97,7 +97,7 @@ const guias: Guia[] = [
     titulo: 'Dar acceso a un arquitecto o ingeniero',
     admin: true,
     pasos: [
-      <>En <Link to="/usuarios" className={enlace}>Accesos a la intranet</Link>, pulsa <b>Nuevo usuario</b>.</>,
+      <>En <Link to="/usuarios" className={enlace}>Usuarios</Link>, pulsa <b>Nuevo usuario</b>.</>,
       <>Escribe su nombre, correo y una contraseña inicial, y elige el rol <b>Arquitecto o ingeniero</b>.</>,
       <>Entra al proyecto, abre <b>Configuración</b> y en <b>Usuarios con acceso</b> agrégalo. Solo verá los proyectos donde lo agregues.</>,
       <>Envíale su correo y su contraseña para que inicie sesión, y pídele que la cambie en <b>Mi cuenta</b>.</>,

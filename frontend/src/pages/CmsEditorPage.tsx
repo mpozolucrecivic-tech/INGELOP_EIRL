@@ -87,7 +87,7 @@ function TarjetaBloque({
         <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{numero}</span>
           <span className="min-w-0">
-            <span className="block text-xs font-medium uppercase tracking-wide text-slate-500">{tipo.nombre}</span>
+            <span className="block text-xs font-medium text-slate-600">{tipo.nombre}</span>
             <span className="block truncate font-semibold text-slate-900">{bloque.titulo || <i className="font-normal text-slate-500">Sin título</i>}</span>
           </span>
           {!bloque.visible && <Badge>Oculto</Badge>}

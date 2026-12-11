@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { Bell, CheckCheck } from 'lucide-react';
 import { useContadorNotificaciones, useLeerNotificacion, useLeerTodas, useNotificaciones, type Notificacion } from '@/api/notificaciones';
+import { pedirSalida } from '@/lib/salida';
 import { Spinner } from '@/components/ui/Display';
 
 /** "hace 5 min", "hace 3 h", "hace 2 días" */
@@ -18,7 +19,7 @@ function haceCuanto(fecha: string) {
 
 // Color del punto según el tipo de aviso
 const tono = (tipo: string) =>
-  /OBSERVAD|VENCIDO/.test(tipo) ? 'bg-red-500' : /APROBAD/.test(tipo) ? 'bg-emerald-500' : /POR_VENCER/.test(tipo) ? 'bg-amber-500' : 'bg-sky-500';
+  /OBSERVAD|VENCID/.test(tipo) ? 'bg-red-500' : /APROBAD/.test(tipo) ? 'bg-emerald-500' : /POR_VENCER/.test(tipo) ? 'bg-amber-500' : 'bg-sky-500';
 
 export function Campana() {
   const [abierta, setAbierta] = useState(false);
@@ -45,7 +46,8 @@ export function Campana() {
   const abrir = (n: Notificacion) => {
     if (!n.leidaEn) leer.mutate(n.id);
     setAbierta(false);
-    if (n.enlace) navigate(n.enlace);
+    const { enlace } = n;
+    if (enlace) pedirSalida(() => navigate(enlace));
   };
 
   return (

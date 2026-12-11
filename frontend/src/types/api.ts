@@ -85,6 +85,10 @@ export interface Proyecto {
   fechaInicio: string;
   fechaFin: string;
   montoContrato: number;
+  numeroContrato: string | null;
+  fechaContrato: string | null;
+  /** Costo directo de la cotización ganada (solo lo recibe la jefatura) */
+  costoPrevisto?: number | null;
   estado: EstadoProyecto;
   responsableId: number;
   /** Fecha en que se archivó; null = activo */
@@ -95,6 +99,7 @@ export interface Proyecto {
 }
 
 export interface ProyectoDetalle extends Proyecto {
+  cotizacion?: { id: number; codigo: string } | null;
   usuarios: Pick<Usuario, 'id' | 'nombre' | 'email' | 'rol'>[];
 }
 
@@ -404,6 +409,13 @@ export interface MensajeContacto {
   entidad: string | null;
   servicioSlug: string | null;
   servicioNombre: string | null;
+  tipoCliente: TipoCliente | null;
+  ubicacion: string | null;
+  plazoDeseado: string | null;
+  adjuntoNombre: string | null;
+  adjuntoTamano: number | null;
+  adjuntoUrl: string | null;
+  cotizacion: { id: number; codigo: string; estado: EstadoCotizacion } | null;
   mensaje: string;
   leido: boolean;
   estado: EstadoMensaje;
@@ -670,4 +682,135 @@ export interface PlazoProyecto {
   plazoOriginalDias: number;
   plazoVigenteDias: number;
   diasRestantes: number;
+}
+
+// ---------- Comercial: cotizaciones ----------
+
+export type EstadoCotizacion = 'BORRADOR' | 'ENVIADA' | 'EN_EVALUACION' | 'GANADA' | 'PERDIDA' | 'DESIERTA' | 'VENCIDA';
+export type MotivoPerdida = 'PRECIO' | 'PUNTAJE_TECNICO' | 'NO_ADMITIDA' | 'CLIENTE_DESISTIO' | 'OTRO';
+export type TipoPartida = 'ENTREGABLE' | 'ESPECIALIDAD' | 'OTRO';
+export type TipoCobro = 'ADELANTO' | 'ENTREGABLE' | 'VALORIZACION' | 'OTRO';
+
+export interface TotalesCotizacion {
+  costoDirecto: number;
+  gastosGenerales: number;
+  utilidad: number;
+  subtotal: number;
+  igv: number;
+  total: number;
+}
+
+export interface PartidaHonorario {
+  id: number;
+  tipo: TipoPartida;
+  descripcion: string;
+  especialidad: Especialidad | null;
+  esEntregable: boolean;
+  diasDesdeInicio: number | null;
+  cantidad: number;
+  unidad: string;
+  precioUnitario: number;
+  parcial: number;
+}
+
+export interface HitoPago {
+  id: number;
+  concepto: string;
+  tipo: TipoCobro;
+  porcentaje: number;
+  partidaIndice: number | null;
+  monto: number;
+}
+
+export interface CotizacionVersion {
+  id: number;
+  numero: number;
+  gastosGeneralesPct: number;
+  utilidadPct: number;
+  igvPct: number;
+  nota: string | null;
+  enviada: boolean;
+  enviadaEn: string | null;
+  creadoEn: string;
+  creadoPor: UsuarioRef;
+  partidas: PartidaHonorario[];
+  hitos: HitoPago[];
+  sumaHitos: number;
+  totales: TotalesCotizacion;
+}
+
+interface CotizacionBase {
+  id: number;
+  codigo: string;
+  clienteId: number;
+  objeto: string;
+  tipoServicio: TipoServicio;
+  rubro: RubroObra;
+  ubicacion: string | null;
+  plazoDias: number;
+  validezDias: number;
+  estado: EstadoCotizacion;
+  fechaEnvio: string | null;
+  fechaResultado: string | null;
+  motivoPerdida: MotivoPerdida | null;
+  detalleResultado: string | null;
+  montoAdjudicado: number | null;
+  responsableId: number;
+  responsable: UsuarioRef;
+  proyecto: { id: number; nombre: string } | null;
+  venceEl: string | null;
+  diasParaVencer: number | null;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface CotizacionFila extends CotizacionBase {
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo'>;
+  version: number | null;
+  total: number;
+}
+
+export interface AdjuntoCotizacion {
+  id: number;
+  esTdr: boolean;
+  nombreArchivo: string;
+  tamano: number;
+  tipoArchivo: string;
+  creadoEn: string;
+  usuario: UsuarioRef;
+  descargaUrl: string;
+}
+
+export interface Cotizacion extends CotizacionBase {
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo' | 'documento' | 'contacto'>;
+  mensaje: { id: number; nombre: string; fecha: string } | null;
+  adjuntos: AdjuntoCotizacion[];
+  versiones: CotizacionVersion[];
+  borrador: CotizacionVersion | null;
+  vigente: CotizacionVersion | null;
+}
+
+export interface ResumenComercial {
+  anio: number;
+  porEstado: Record<EstadoCotizacion, { cantidad: number; monto: number }>;
+  cotizado: number;
+  ganado: number;
+  tasaExito: number | null;
+  resueltas: number;
+}
+
+export interface ParametroNegocio {
+  clave: string;
+  valor: number;
+  unidad: string;
+  descripcion: string;
+  fuente: string | null;
+  confirmado: boolean;
+  actualizadoEn: string;
+}
+
+export interface ResultadoBusqueda {
+  proyectos: { id: number; nombre: string; archivadoEn: string | null; cliente: { nombre: string } }[];
+  clientes: { id: number; nombre: string; documento: string | null }[];
+  cotizaciones: { id: number; codigo: string; objeto: string; estado: EstadoCotizacion }[];
 }

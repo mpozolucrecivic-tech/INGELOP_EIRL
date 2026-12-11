@@ -5,12 +5,13 @@ import { claveMes, porcentaje, round2, toNumber } from '../../utils/helpers';
 import { listarPorProyecto as listarEntregables } from '../entregables/entregables.service';
 import { CATEGORIAS_EMPRESA, CATEGORIAS_PROYECTO } from '../gastos/gastos.schema';
 import { resumen as resumenGastos } from '../gastos/gastos.service';
+import { hoyEnLima } from '../notificaciones/notificaciones.service';
 import { listarPorProyecto as listarPresupuestos } from '../presupuestos/presupuestos.service';
 import { avancePromedio, conteoPorEstado } from '../sprints/sprints.service';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-function indicadoresTiempo(inicio: Date, fin: Date, hoy = new Date()) {
+function indicadoresTiempo(inicio: Date, fin: Date, hoy = hoyEnLima()) {
   const diasTotales = Math.max(1, Math.round((fin.getTime() - inicio.getTime()) / DIA_MS));
   const diasTranscurridos = Math.min(diasTotales, Math.max(0, Math.round((hoy.getTime() - inicio.getTime()) / DIA_MS)));
   return {
@@ -32,7 +33,7 @@ export async function dashboardProyecto(proyectoId: number) {
   });
   if (!proyecto) throw AppError.notFound('Proyecto no encontrado');
 
-  const hoy = new Date();
+  const hoy = hoyEnLima();
   const [actividades, sprints, planos, entregables, presupuestos, finanzas, evidenciasPorTipo, ultimasEvidencias] =
     await Promise.all([
       prisma.actividad.findMany({ where: { sprint: { proyectoId } }, select: { estado: true, avance: true } }),
@@ -122,7 +123,7 @@ export async function dashboardProyecto(proyectoId: number) {
 
 /** KPIs globales de la empresa (solo ADMIN) */
 export async function dashboardGeneral(meses: number) {
-  const hoy = new Date();
+  const hoy = hoyEnLima();
   const hoyFecha = new Date(hoy.toISOString().slice(0, 10));
   const inicioVentana = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - (meses - 1), 1));
   const inicioMes = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));

@@ -40,7 +40,7 @@ function Pestanas<T extends string>({ opciones, valor, onChange, etiqueta }: { o
   );
 }
 
-export default function CobranzasPage() {
+export default function CobrosPage() {
   const [vista, setVista] = useState<VistaCobros>('PENDIENTES');
   const [estadoCartas, setEstadoCartas] = useState<EstadoGarantia | 'TODAS'>('VIGENTE');
   const cobranzas = useCobranzas(vista === 'TODOS' ? {} : { estado: vista });
@@ -53,7 +53,7 @@ export default function CobranzasPage() {
 
   return (
     <>
-      <PageHeader title="Cobranzas" subtitle="Lo que falta cobrar en todos los proyectos y las cartas fianza vigentes." />
+      <PageHeader title="Cobros" subtitle="Lo que falta cobrar en todos los proyectos y las cartas fianza vigentes." />
 
       {r && (
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -76,7 +76,7 @@ export default function CobranzasPage() {
 
       <div className="space-y-6">
         <Card>
-          <CardHeader title="Cobros" subtitle="Para registrar un cobro nuevo, entra al proyecto: Recursos → Cobros y garantías." />
+          <CardHeader title="Cobros" subtitle="Para registrar un cobro nuevo, entra al proyecto: Cobros y gastos → Cobros y cartas fianza." />
           <Pestanas opciones={VISTAS} valor={vista} onChange={setVista} etiqueta="Estado de los cobros" />
           {cobranzas.isLoading ? (
             <Spinner />
@@ -109,7 +109,7 @@ export default function CobranzasPage() {
               <ErrorState error={cartas.error} onRetry={cartas.refetch} />
             </div>
           ) : !cartas.data?.length ? (
-            <EmptyState icon={<ShieldCheck className="size-6" />} title="Sin cartas fianza" description="Se registran dentro de cada proyecto, en Recursos → Cobros y garantías." />
+            <EmptyState icon={<ShieldCheck className="size-6" />} title="Sin cartas fianza" description="Se registran dentro de cada proyecto, en Cobros y gastos → Cobros y cartas fianza." />
           ) : (
             <TablaCartas cartas={cartas.data} conProyecto onEditar={setCartaEditando} onRenovar={setRenovando} />
           )}

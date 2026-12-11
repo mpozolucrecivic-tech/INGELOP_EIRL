@@ -45,10 +45,10 @@ export function actualizar(id: number, data: ActualizarClienteInput) {
 
 /** Solo se pueden eliminar clientes sin proyectos; los demás se desactivan */
 export async function eliminar(id: number) {
-  const cliente = await prisma.cliente.findUnique({ where: { id }, include: { _count: { select: { proyectos: true } } } });
+  const cliente = await prisma.cliente.findUnique({ where: { id }, include: { _count: { select: { proyectos: true, cotizaciones: true } } } });
   if (!cliente) throw AppError.notFound('Cliente no encontrado');
-  if (cliente._count.proyectos > 0) {
-    throw AppError.conflict('El cliente tiene proyectos registrados; desactívalo en lugar de eliminarlo');
+  if (cliente._count.proyectos > 0 || cliente._count.cotizaciones > 0) {
+    throw AppError.conflict(`El cliente tiene ${cliente._count.proyectos ? 'proyectos' : 'cotizaciones'} registrados; desactívalo en lugar de eliminarlo`);
   }
   await prisma.cliente.delete({ where: { id } });
 }

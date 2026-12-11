@@ -3,6 +3,7 @@ import { AlertTriangle, Briefcase, CheckCircle2, ChevronRight, Circle, Clock, Fi
 import clsx from 'clsx';
 import { useUsuarios } from '@/api/admin';
 import { useDashboardGeneral } from '@/api/proyectos';
+import { EmbudoComercial } from '@/components/inicio/EmbudoComercial';
 import { GastoCategoriaChart, GastoMensualApiladoChart } from '@/components/Charts';
 import { EstadoProyectoBadge } from '@/components/Common';
 import { Badge, Card, CardHeader, ErrorState, PageHeader, ProgressBar, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
@@ -85,7 +86,7 @@ export default function DashboardPage() {
                 Gastos de obra {formatSoles(finanzas.gastoTotal)} ({formatPorcentaje(finanzas.porcentajeEjecutado)}) · margen {formatSoles(finanzas.margen)}
               </span>
               {finanzas.gastoEmpresa > 0 && <span className="block">Gastos de la empresa {formatSoles(finanzas.gastoEmpresa)}</span>}
-              <Link to="/cobranzas" className="block font-medium text-brand-700 hover:underline">
+              <Link to="/cobros" className="block font-medium max-sm:min-h-11 max-sm:py-1.5 text-brand-700 hover:underline">
                 Cobrado {formatSoles(data.cobranzas.cobrado)} · por cobrar {formatSoles(data.cobranzas.porCobrar)}
                 {data.cobranzas.fianzasPorVencer > 0 && (
                   <span className="text-amber-700">
@@ -111,6 +112,10 @@ export default function DashboardPage() {
           icon={<Clock className="size-5" />}
           hint={data.entregablesVencidos.length ? 'Pasó su fecha límite y no están aprobados' : 'Ningún entregable atrasado'}
         />
+      </div>
+
+      <div className="mt-6">
+        <EmbudoComercial />
       </div>
 
       {(data.planosPorRevisar.length > 0 || data.entregablesVencidos.length > 0) && (
@@ -245,7 +250,7 @@ export default function DashboardPage() {
           <CardHeader
             title="Gastos de la empresa por categoría"
             action={
-              <Link to="/gastos-empresa" className="text-sm font-medium text-brand-700 hover:underline">
+              <Link to="/gastos-empresa" className="inline-flex items-center text-sm max-sm:min-h-11 font-medium text-brand-700 hover:underline">
                 Ver gastos
               </Link>
             }

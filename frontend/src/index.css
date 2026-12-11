@@ -3,6 +3,8 @@
 @theme {
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
   /* Identidad INGELOP: verde institucional, grafito y blanco */
   --color-brand-50: #f3faee;
   --color-brand-100: #e3f3d7;
@@ -27,6 +29,20 @@
   --color-slate-800: #282f2d;
   --color-slate-900: #202625;
   --color-slate-950: #131817;
+
+  /* Estado de un plazo (validado para daltonismo): el relleno nunca va solo, siempre con ícono y texto */
+  --color-aldia: #3f821c;
+  --color-aldia-texto: #326719;
+  --color-porvencer: #e3a008;
+  --color-porvencer-texto: #92400e;
+  --color-vencido: #c2261c;
+}
+
+/* Cifras (montos, porcentajes, metrados y fechas en tablas): monoespaciada y alineadas en columna */
+@utility cifra {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 @layer base {
@@ -68,4 +84,7 @@
   table.tabla-movil td:first-child > *, table.tabla-movil td[colspan] > * { justify-self: auto; }
   table.tabla-movil td[colspan] { display: block; text-align: center; }
   table.tabla-movil td[colspan]::before { display: none; }
+  /* Objetivos táctiles: los enlaces de una fila y las casillas con su texto miden al menos 44 px */
+  table.tabla-movil td a { display: inline-flex; align-items: center; min-height: 2.75rem; min-width: 2.75rem; }
+  label:has(> input[type='checkbox']), label:has(> input[type='radio']) { min-height: 2.75rem; min-width: 2.75rem; }
 }

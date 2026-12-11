@@ -101,11 +101,12 @@ export function StatCard({
     success: 'bg-emerald-100 text-emerald-700',
   };
   return (
-    <Card className="border-l-[3px] border-l-brand-500 p-4">
+    // El borde de color aparece solo cuando la cifra pide atención
+    <Card className={clsx('p-4', tone === 'warning' && 'border-l-[3px] border-l-porvencer', tone === 'danger' && 'border-l-[3px] border-l-vencido')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-          <p className="mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
+          <p className="text-[13px] font-medium text-slate-600">{label}</p>
+          <p className="cifra mt-1 truncate text-xl font-semibold text-slate-900 2xl:text-2xl">{value}</p>
         </div>
         {icon && <div className={clsx('rounded-lg p-2', tones[tone])}>{icon}</div>}
       </div>

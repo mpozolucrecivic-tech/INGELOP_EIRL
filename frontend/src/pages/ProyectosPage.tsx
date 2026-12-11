@@ -104,7 +104,7 @@ export default function ProyectosPage() {
                 busqueda || estado || rubro
                   ? 'Prueba con otra búsqueda o filtro.'
                   : archivados
-                    ? 'Los proyectos terminados o cancelados se archivan desde su pestaña Configuración.'
+                    ? 'Los proyectos terminados o cancelados se archivan desde su pestaña Ajustes.'
                   : esAdmin
                     ? 'Crea el primer proyecto para empezar a registrar su avance.'
                     : 'Todavía no te han asignado a ningún proyecto. Consulta con el administrador.'

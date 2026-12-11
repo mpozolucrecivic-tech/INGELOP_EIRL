@@ -3,17 +3,30 @@ import { ZodError } from 'zod';
 import { env } from '../../config/env';
 import { enviarEnSegundoPlano, escaparHtml } from '../../config/mailer';
 import { prisma } from '../../config/prisma';
+import { storage, toStorageKey } from '../../config/storage';
+import { AppError } from '../../utils/AppError';
+import { verificarFirmaArchivo } from '../../utils/firmaArchivo';
 import type { ActualizarMensajeInput, CrearMensajeInput, ListarMensajesQuery } from './contacto.schema';
 import { esPrincipal } from '../sitios/sitios.service';
 
+const TIPOS_CLIENTE: Record<string, string> = {
+  MUNICIPALIDAD: 'Municipalidad',
+  GOBIERNO_REGIONAL: 'Gobierno regional',
+  EMPRESA_PRIVADA: 'Empresa privada',
+  PERSONA: 'Persona',
+};
 const TIPOS: Record<string, string> = { CONTACTO: 'Contacto', CONSULTA_TECNICA: 'Consulta técnica' };
 
 /**
  * Guarda un mensaje del formulario de la web.
  * Devuelve false si era un bot (campo trampa lleno): no se guarda, pero se le responde igual que a una persona.
  */
-export async function crear(sitio: Sitio, { sitio_web, servicio, ...data }: CrearMensajeInput, ip: string | undefined) {
-  if (sitio_web) return false;
+export async function crear(sitio: Sitio, { sitio_web, servicio, ...data }: CrearMensajeInput, ip: string | undefined, archivo?: Express.Multer.File) {
+  if (sitio_web) {
+    if (archivo) await storage.remove(toStorageKey(archivo.path)).catch(() => {});
+    return false;
+  }
+  if (archivo) await verificarFirmaArchivo(archivo.path, archivo.originalname);
 
   const servicioElegido = servicio
     ? await prisma.servicio.findFirst({ where: { sitioId: sitio.id, slug: servicio, activo: true }, select: { nombre: true } })
@@ -23,7 +36,14 @@ export async function crear(sitio: Sitio, { sitio_web, servicio, ...data }: Crea
     throw new ZodError([{ code: 'custom', path: ['body', 'servicio'], message: 'Selecciona un servicio de la lista.' }]);
   }
 
-  const mensaje = await prisma.mensajeContacto.create({ data: { ...data, sitioId: sitio.id, servicioSlug: servicio, ip } });
+  const mensaje = await prisma.mensajeContacto.create({ data: {
+      ...data,
+      sitioId: sitio.id,
+      servicioSlug: servicio,
+      ip,
+      ...(archivo && { adjuntoRuta: toStorageKey(archivo.path), adjuntoNombre: archivo.originalname.slice(0, 200), adjuntoTamano: archivo.size }),
+    },
+  });
   // El mensaje ya está guardado: si el correo falla, no se pierde ni se demora la respuesta.
   // Los de la web principal se avisan igual que siempre; los de otra web dicen de cuál llegaron.
   const web = (await esPrincipal(sitio)) ? null : sitio.nombre;
@@ -41,6 +61,10 @@ function avisoMensaje(m: MensajeContacto, servicioNombre: string | null, web: st
     ['Entidad / empresa', m.entidad],
     ['Tipo', TIPOS[m.tipo] ?? m.tipo],
     ['Servicio de interés', servicioNombre],
+    ['Tipo de cliente', m.tipoCliente ? (TIPOS_CLIENTE[m.tipoCliente] ?? m.tipoCliente) : null],
+    ['Ubicación de la obra', m.ubicacion],
+    ['Plazo deseado', m.plazoDeseado],
+    ['Términos de referencia', m.adjuntoNombre ? `${m.adjuntoNombre} (descárgalo en la intranet)` : null],
   ];
   const visibles = filas.filter((f): f is [string, string] => !!f[1]);
   const enlace = env.INTRANET_URL ? `${env.INTRANET_URL}/mensajes` : null;
@@ -85,7 +109,7 @@ export async function listar(filtros: ListarMensajesQuery) {
     }),
   };
   // Una sola bandeja para todas las webs: cada mensaje dice de cuál llegó
-  const mensajes = await prisma.mensajeContacto.findMany({ where, orderBy: { fecha: 'desc' }, include: { sitio: { select: { id: true, nombre: true } } } });
+  const mensajes = await prisma.mensajeContacto.findMany({ where, orderBy: { fecha: 'desc' }, include: { sitio: { select: { id: true, nombre: true } }, cotizacion: { select: { id: true, codigo: true, estado: true } } } });
 
   // Nombre legible del servicio de interés (el slug se guarda sin FK y se busca en la web del mensaje)
   const slugs = [...new Set(mensajes.map((m) => m.servicioSlug).filter((s): s is string => !!s))];
@@ -93,7 +117,11 @@ export async function listar(filtros: ListarMensajesQuery) {
     ? await prisma.servicio.findMany({ where: { slug: { in: slugs } }, select: { sitioId: true, slug: true, nombre: true } })
     : [];
   const nombres = new Map(servicios.map((s) => [`${s.sitioId}:${s.slug}`, s.nombre]));
-  return mensajes.map((m) => ({ ...m, servicioNombre: m.servicioSlug ? (nombres.get(`${m.sitioId}:${m.servicioSlug}`) ?? m.servicioSlug) : null }));
+  return mensajes.map(({ adjuntoRuta, ...m }) => ({
+    ...m,
+    adjuntoUrl: adjuntoRuta ? `/api/v1/contacto/${m.id}/adjunto` : null,
+    servicioNombre: m.servicioSlug ? (nombres.get(`${m.sitioId}:${m.servicioSlug}`) ?? m.servicioSlug) : null,
+  }));
 }
 
 export async function marcarLeido(id: number, leido: boolean) {
@@ -117,6 +145,16 @@ export async function actualizar(id: number, { estado, nota }: ActualizarMensaje
   });
 }
 
+export async function archivoAdjunto(id: number) {
+  const m = await prisma.mensajeContacto.findUnique({ where: { id }, select: { adjuntoRuta: true, adjuntoNombre: true } });
+  if (!m?.adjuntoRuta || !(await storage.exists(m.adjuntoRuta))) throw AppError.notFound('Archivo no encontrado');
+  return { ruta: m.adjuntoRuta, nombre: m.adjuntoNombre ?? 'tdr.pdf' };
+}
+
 export async function eliminar(id: number) {
-  await prisma.mensajeContacto.delete({ where: { id } }); // inexistente -> P2025 -> 404
+  const m = await prisma.mensajeContacto.delete({ where: { id } }); // inexistente -> P2025 -> 404
+  // Si una cotización usa el TDR, el archivo se conserva (comparten la misma key)
+  if (m.adjuntoRuta && !(await prisma.adjuntoCotizacion.count({ where: { ruta: m.adjuntoRuta } }))) {
+    await storage.remove(m.adjuntoRuta).catch((e) => console.error('[CONTACTO] No se pudo borrar el adjunto', m.adjuntoRuta, e));
+  }
 }

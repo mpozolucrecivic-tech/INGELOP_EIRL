@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EstadoMensaje, TipoMensaje } from '../../generated/prisma/client';
+import { EstadoMensaje, TipoCliente, TipoMensaje } from '../../generated/prisma/client';
 import { emptyToUndefined } from '../../utils/schemas';
 
 const opcional = (schema: z.ZodString) => z.preprocess(emptyToUndefined, schema.optional());
@@ -25,6 +25,10 @@ export const crearMensajeSchema = z.object({
     z.string().max(150, 'Texto demasiado largo.').optional(),
   ),
   servicio: opcional(z.string().trim().max(60)),
+  // Formulario calificado («Solicitar cotización»): todo opcional, el TDR llega en el campo "archivo"
+  tipoCliente: z.preprocess(emptyToUndefined, z.nativeEnum(TipoCliente, { errorMap: () => ({ message: 'Selecciona un tipo de cliente válido.' }) }).optional()),
+  ubicacion: z.preprocess((v) => emptyToUndefined(typeof v === 'string' ? unaLinea(v) : v), z.string().max(200, 'Texto demasiado largo.').optional()),
+  plazoDeseado: z.preprocess((v) => emptyToUndefined(typeof v === 'string' ? unaLinea(v) : v), z.string().max(80, 'Texto demasiado largo.').optional()),
   mensaje: z
     .string({ required_error: 'Cuéntanos un poco más sobre tu proyecto (mínimo 10 caracteres).' })
     .trim()

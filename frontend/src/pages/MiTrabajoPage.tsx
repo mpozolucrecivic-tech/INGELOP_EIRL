@@ -39,7 +39,7 @@ export default function MiTrabajoPage() {
         title={`Hola, ${primerNombre}`}
         subtitle="Aquí tienes el trabajo que requiere atención y tus proyectos asignados."
         actions={
-          <Link to="/mis-documentos" className="inline-flex h-10 items-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          <Link to="/mis-documentos" className="inline-flex h-11 items-center gap-2 sm:h-10 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Ver mis documentos
             <ArrowRight className="size-4" />
           </Link>
@@ -58,7 +58,7 @@ export default function MiTrabajoPage() {
           <CardHeader
             title="Proyectos asignados"
             subtitle="Acceso directo al expediente y al estado general de cada proyecto."
-            action={<Link to="/proyectos" className="text-sm font-semibold text-slate-700 hover:text-brand-700">Ver todos</Link>}
+            action={<Link to="/proyectos" className="inline-flex min-h-11 items-center text-sm font-semibold text-slate-700 hover:text-brand-700 sm:min-h-0">Ver todos</Link>}
           />
           {!proyectos.length ? (
             <EmptyState icon={<Building2 className="size-6" />} title="No tienes proyectos asignados" description="La jefatura debe darte acceso a un proyecto para que aparezca aquí." />

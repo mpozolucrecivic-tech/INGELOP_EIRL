@@ -5,6 +5,7 @@ import { assertProjectAccess } from '../../utils/access';
 import { round2, toNumber } from '../../utils/helpers';
 import type { UsuarioAutenticado } from '../../types/express';
 import type { ActualizarPresupuestoInput, CrearPresupuestoInput, PartidaInput } from './presupuestos.schema';
+import { calcularTotales } from '../../utils/totales';
 
 type PresupuestoConPartidas = Prisma.PresupuestoGetPayload<{ include: { partidas: true } }>;
 
@@ -37,26 +38,14 @@ export function calcular(p: PresupuestoConPartidas) {
   const gg = toNumber(p.gastosGeneralesPct);
   const ut = toNumber(p.utilidadPct);
   const igv = toNumber(p.igvPct);
-  const costoDirecto = round2(partidas.filter((x) => !x.esTitulo).reduce((s, x) => s + x.parcial, 0));
-  const gastosGenerales = round2((costoDirecto * gg) / 100);
-  const utilidad = round2((costoDirecto * ut) / 100);
-  const subtotal = round2(costoDirecto + gastosGenerales + utilidad);
-  const montoIgv = round2((subtotal * igv) / 100);
+  const totales = calcularTotales(partidas.filter((x) => !x.esTitulo).reduce((s, x) => s + x.parcial, 0), gg, ut, igv);
 
   const { partidas: _omit, ...cabecera } = p;
   void _omit;
   return {
     ...cabecera,
     partidas,
-    totales: {
-      costoDirecto,
-      gastosGenerales,
-      utilidad,
-      subtotal,
-      igv: montoIgv,
-      total: round2(subtotal + montoIgv),
-      cantidadPartidas: partidas.filter((x) => !x.esTitulo).length,
-    },
+    totales: { ...totales, cantidadPartidas: partidas.filter((x) => !x.esTitulo).length },
   };
 }
 

@@ -3,6 +3,8 @@ import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
 import type { ListarNotificacionesQuery } from './notificaciones.schema';
 import { publicarA } from '../eventos/eventos.service';
+import { marcarVencidas } from '../cotizaciones/cotizaciones.service';
+import { parametro } from '../parametros/parametros.service';
 
 export interface NuevaNotificacion {
   tipo: string;
@@ -14,10 +16,7 @@ export interface NuevaNotificacion {
 }
 
 const RETENCION_DIAS = 90;
-const AVISO_ENTREGABLE_DIAS = 3; // recordar los entregables que vencen dentro de estos días
-const AVISO_FIANZA_DIAS = 15; // tiempo para tramitar la renovación con el banco
-const FACTURA_SIN_COBRAR_DIAS = 30;
-const AVISO_OBSERVACION_DIAS = 2;
+// Los días de aviso (entregables, fianzas, cobros, observaciones, cotizaciones) están en ParametroNegocio
 const MANTENIMIENTO_CADA_MS = 60 * 60_000;
 
 /**
@@ -137,6 +136,7 @@ export function mantenimiento(forzar = false): Promise<void> {
       await recordarCartasFianza();
       await recordarCobros();
       await recordarObservaciones();
+      await recordarCotizaciones();
       await prisma.notificacion.deleteMany({ where: { creadoEn: { lt: new Date(Date.now() - RETENCION_DIAS * 86_400_000) } } });
       ultimoMantenimiento = Date.now();
     } catch (e) {
@@ -158,7 +158,7 @@ const fechaCorta = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse(
 /** Entregables sin aprobar que vencen pronto o ya vencieron: al responsable, o a la jefatura si no tiene */
 async function recordarEntregables() {
   const hoy = hoyEnLima();
-  const limite = new Date(hoy.getTime() + AVISO_ENTREGABLE_DIAS * 86_400_000);
+  const limite = new Date(hoy.getTime() + (await parametro('aviso_entregable_dias')) * 86_400_000);
   const entregables = await prisma.entregable.findMany({
     where: {
       estado: { not: EstadoRevision.APROBADO },
@@ -193,7 +193,7 @@ async function recordarEntregables() {
 async function recordarCartasFianza() {
   const hoy = hoyEnLima();
   const cartas = await prisma.cartaFianza.findMany({
-    where: { estado: EstadoGarantia.VIGENTE, fechaVencimiento: { lte: new Date(hoy.getTime() + AVISO_FIANZA_DIAS * 86_400_000) } },
+    where: { estado: EstadoGarantia.VIGENTE, fechaVencimiento: { lte: new Date(hoy.getTime() + (await parametro('aviso_fianza_dias')) * 86_400_000) } },
     select: { id: true, numero: true, entidadFinanciera: true, fechaVencimiento: true, proyecto: { select: { id: true, nombre: true } } },
   });
   if (!cartas.length) return;
@@ -215,13 +215,14 @@ async function recordarCartasFianza() {
   );
 }
 
-/** Facturas emitidas hace más de 30 días sin cobrar, y cobros programados cuya fecha pasó sin facturar */
+/** Facturas emitidas hace más de N días (parámetro) sin cobrar, y cobros programados cuya fecha pasó sin facturar */
 async function recordarCobros() {
   const hoy = hoyEnLima();
+  const diasSinCobrar = await parametro('factura_sin_cobrar_dias');
   const cobros = await prisma.cobro.findMany({
     where: {
       OR: [
-        { estado: EstadoCobro.FACTURADO, fechaEmision: { lte: new Date(hoy.getTime() - FACTURA_SIN_COBRAR_DIAS * 86_400_000) } },
+        { estado: EstadoCobro.FACTURADO, fechaEmision: { lte: new Date(hoy.getTime() - diasSinCobrar * 86_400_000) } },
         { estado: EstadoCobro.PROGRAMADO, fechaProgramada: { lt: hoy } },
       ],
     },
@@ -237,7 +238,7 @@ async function recordarCobros() {
         destinatarios: jefes,
         n: {
           tipo: facturado ? 'COBRO_ATRASADO' : 'COBRO_SIN_FACTURAR',
-          titulo: facturado ? `Factura ${c.comprobante} sin cobrar hace más de ${FACTURA_SIN_COBRAR_DIAS} días` : `Cobro programado sin facturar: ${c.concepto}`,
+          titulo: facturado ? `Factura ${c.comprobante} sin cobrar hace más de ${diasSinCobrar} días` : `Cobro programado sin facturar: ${c.concepto}`,
           mensaje: `${c.proyecto.nombre} · ${facturado ? 'emitida' : 'programado para'} el ${fechaCorta(fecha)}`,
           enlace: `/proyectos/${c.proyecto.id}/recursos/cobros`,
           clave: `cobro:${c.id}:${facturado ? 'atrasado' : 'sin-facturar'}:${fecha.toISOString().slice(0, 10)}`,
@@ -247,13 +248,13 @@ async function recordarCobros() {
   );
 }
 
-/** Observaciones de la entidad sin levantar que vencen en 2 días o ya vencieron: responsable (o equipo) y jefatura */
+/** Observaciones de la entidad sin levantar que vencen pronto o ya vencieron: responsable (o equipo) y jefatura */
 async function recordarObservaciones() {
   const hoy = hoyEnLima();
   const observaciones = await prisma.observacionEntidad.findMany({
     where: {
       estado: { in: [EstadoObservacion.PENDIENTE, EstadoObservacion.EN_PROCESO] },
-      fechaLimite: { not: null, lte: new Date(hoy.getTime() + AVISO_OBSERVACION_DIAS * 86_400_000) },
+      fechaLimite: { not: null, lte: new Date(hoy.getTime() + (await parametro('aviso_observacion_dias')) * 86_400_000) },
       proyecto: { archivadoEn: null },
     },
     select: { id: true, numero: true, fechaLimite: true, responsableId: true, proyecto: { select: { id: true, nombre: true } } },
@@ -288,4 +289,29 @@ async function recordarObservaciones() {
       };
     }),
   );
+}
+
+/** Cotizaciones enviadas cuya validez termina pronto o ya pasó (estas quedan como VENCIDA): al responsable */
+async function recordarCotizaciones() {
+  const dias = await parametro('aviso_cotizacion_dias');
+  const hoy = hoyEnLima();
+  const { vencidas, porVencer } = await marcarVencidas();
+  const jefes = vencidas.length ? await jefaturas() : [];
+  const avisos = [...vencidas.map((c) => ({ c, vencida: true })), ...porVencer.map((c) => ({ c, vencida: false }))].flatMap(({ c, vencida }) => {
+    const vence = new Date(c.fechaEnvio!.getTime() + c.validezDias * 86_400_000);
+    if (!vencida && vence.getTime() > hoy.getTime() + dias * 86_400_000) return [];
+    return [
+      {
+        destinatarios: vencida ? [c.responsableId, ...jefes] : [c.responsableId],
+        n: {
+          tipo: vencida ? 'COTIZACION_VENCIDA' : 'COTIZACION_POR_VENCER',
+          titulo: `Cotización ${vencida ? 'vencida' : 'por vencer'}: ${c.codigo}`,
+          mensaje: `${c.objeto} · ${vencida ? 'venció' : 'vence'} el ${fechaCorta(vence)}`,
+          enlace: `/cotizaciones/${c.id}`,
+          clave: `cotizacion:${c.id}:${vencida ? 'vencida' : 'vence'}:${vence.toISOString().slice(0, 10)}`,
+        },
+      },
+    ];
+  });
+  await notificarLote(avisos);
 }

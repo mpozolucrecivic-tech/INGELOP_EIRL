@@ -171,7 +171,7 @@ export default function ResumenTab({ proyectoId }: { proyectoId: number }) {
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-8 pt-4 text-center">
               <span className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Camera className="size-7" /></span>
               <p className="text-sm text-slate-500">Aquí verás las fotos de visitas, actas e informes del proyecto.</p>
-              <Link to={`${base}/expediente/fotos`} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+              <Link to={`${base}/expediente/fotos`} className="inline-flex h-11 items-center rounded-md bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 sm:h-10">
                 Subir el primero
               </Link>
             </div>

@@ -21,7 +21,7 @@ export default function CobrosTab({ proyectoId }: { proyectoId: number }) {
   return (
     <div className="space-y-6">
       <TextoAyuda>
-        Los pagos pactados con el cliente y las garantías del contrato. Registra cada pago como <b>Programado</b>, pásalo a <b>Facturado</b> al emitir el comprobante y a{' '}
+        Los pagos pactados con el cliente y las cartas fianza del contrato. Registra cada pago como <b>Programado</b>, pásalo a <b>Facturado</b> al emitir el comprobante y a{' '}
         <b>Cobrado</b> cuando llegue el dinero.
       </TextoAyuda>
 
@@ -81,7 +81,7 @@ export default function CobrosTab({ proyectoId }: { proyectoId: number }) {
       <Card>
         <CardHeader
           title="Cartas fianza"
-          subtitle="Garantías entregadas a la entidad. Avisamos 15 días antes del vencimiento."
+          subtitle="Cartas fianza entregadas a la entidad. Avisamos 15 días antes del vencimiento."
           action={
             <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setModalCarta({})}>
               Carta fianza

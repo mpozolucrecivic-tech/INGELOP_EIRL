@@ -1,13 +1,16 @@
 import { useDeferredValue, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import clsx from 'clsx';
-import { Archive, ArchiveRestore, CheckCheck, Inbox, Mail, MailOpen, Phone, RotateCcw, Search, StickyNote, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, CheckCheck, FileSignature, FileText, Inbox, Mail, MailOpen, Phone, RotateCcw, Search, StickyNote, Trash2 } from 'lucide-react';
 import { useCambiarEstadoMensaje, useEliminarMensaje, useGuardarNotaMensaje, useMarcarLeido, useMensajes } from '@/api/admin';
+import { useCotizarMensaje } from '@/api/cotizaciones';
+import { useDescarga } from '@/api/descarga';
 import { useSitios } from '@/api/sitios';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
-import { ESTADO_MENSAJE, formatFechaHora, TIPO_MENSAJE } from '@/lib/format';
+import { ESTADO_MENSAJE, formatBytes, formatFechaHora, TIPO_CLIENTE, TIPO_MENSAJE } from '@/lib/format';
 import type { EstadoMensaje, MensajeContacto, TipoMensaje } from '@/types/api';
 
 type Vista = 'NUEVO' | 'RESPONDIDO' | 'ARCHIVADO' | 'TODOS';
@@ -50,6 +53,10 @@ export default function MensajesPage() {
   const cambiarEstado = useCambiarEstadoMensaje();
   const guardarNota = useGuardarNotaMensaje();
   const eliminar = useEliminarMensaje();
+  const cotizar = useCotizarMensaje();
+  const navigate = useNavigate();
+  const { descargar, descargando } = useDescarga();
+  const aCotizacion = (m: MensajeContacto) => cotizar.mutate(m.id, { onSuccess: (c) => navigate(`/cotizaciones/${c.id}`) });
   const { confirm, dialog } = useConfirm();
 
   useEffect(() => setNota(abierto?.nota ?? ''), [abierto?.id, abierto?.nota]);
@@ -74,7 +81,7 @@ export default function MensajesPage() {
   return (
     <>
       <PageHeader
-        title="Mensajes de la web"
+        title="Mensajes"
         subtitle={
           <>
             Mensajes y consultas técnicas enviados desde el formulario de contacto.
@@ -260,11 +267,21 @@ export default function MensajesPage() {
                 )}
                 <a
                   href={`mailto:${abierto.correo}?subject=${encodeURIComponent('Respuesta de INGELOP')}`}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-brand-500 px-4 text-sm font-semibold text-slate-900 shadow-sm hover:bg-brand-400"
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-50 max-sm:h-11"
                 >
                   <Mail className="size-4" />
                   Responder por correo
                 </a>
+                {abierto.cotizacion ? (
+                  <Link to={`/cotizaciones/${abierto.cotizacion.id}`} className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-brand-600 bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 max-sm:h-11">
+                    <FileSignature className="size-4" />
+                    Ver {abierto.cotizacion.codigo}
+                  </Link>
+                ) : (
+                  <Button icon={<FileSignature className="size-4" />} loading={cotizar.isPending} onClick={() => aCotizacion(abierto)}>
+                    Crear cotización
+                  </Button>
+                )}
               </div>
             </div>
           )
@@ -302,6 +319,40 @@ export default function MensajesPage() {
                   <dd>{abierto.entidad}</dd>
                 </>
               )}
+              {abierto.tipoCliente && (
+                <>
+                  <dt className="text-slate-500">Tipo de cliente</dt>
+                  <dd>{TIPO_CLIENTE[abierto.tipoCliente]}</dd>
+                </>
+              )}
+              {abierto.ubicacion && (
+                <>
+                  <dt className="text-slate-500">Ubicación de la obra</dt>
+                  <dd>{abierto.ubicacion}</dd>
+                </>
+              )}
+              {abierto.plazoDeseado && (
+                <>
+                  <dt className="text-slate-500">Plazo deseado</dt>
+                  <dd>{abierto.plazoDeseado}</dd>
+                </>
+              )}
+              {abierto.adjuntoUrl && (
+                <>
+                  <dt className="text-slate-500">Términos de referencia</dt>
+                  <dd>
+                    <button
+                      type="button"
+                      disabled={descargando(abierto.adjuntoUrl)}
+                      onClick={() => void descargar({ url: abierto.adjuntoUrl!, modo: 'descargar', nombre: abierto.adjuntoNombre ?? 'tdr.pdf' })}
+                      className="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline disabled:opacity-50 max-sm:min-h-11"
+                    >
+                      <FileText className="size-4 shrink-0" />
+                      {abierto.adjuntoNombre} {abierto.adjuntoTamano !== null && <span className="cifra text-xs text-slate-600">{formatBytes(abierto.adjuntoTamano)}</span>}
+                    </button>
+                  </dd>
+                </>
+              )}
               {abierto.respondidoEn && (
                 <>
                   <dt className="text-slate-500">Respondido</dt>
@@ -314,7 +365,7 @@ export default function MensajesPage() {
             <div>
               <Textarea
                 label="Nota interna"
-                hint="Solo la ve la jefatura. Ej.: «Se envió la cotización el 20/10»."
+                hint="Solo la ve la jefatura. Ej.: «Prefiere que lo llamen por la tarde»."
                 rows={3}
                 maxLength={2000}
                 value={nota}
