@@ -48,8 +48,9 @@ export function Cronograma({ filas, vacio = 'Sin fechas para mostrar.' }: { fila
     <div className="overflow-x-auto">
       <div className="min-w-[720px]">
         {/* Regla de meses */}
-        <div className="grid grid-cols-[14rem_1fr] border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500">
-          <div className="px-4 py-2 font-semibold uppercase tracking-wide">Elemento</div>
+        {/* En el celular la columna de etiquetas se reduce a 7,5 rem (con truncado) para dejar sitio a la línea de tiempo */}
+        <div className="grid grid-cols-[7.5rem_1fr] border-b border-slate-200 bg-slate-50 text-[11px] text-slate-500 sm:grid-cols-[14rem_1fr]">
+          <div className="px-3 py-2 font-semibold uppercase tracking-wide sm:px-4">Elemento</div>
           <div className="relative h-8">
             {meses.map((m, i) => (
               <span key={m} className="absolute top-2 whitespace-nowrap border-l border-slate-200 pl-1" style={{ left: pos(m) }}>
@@ -61,7 +62,7 @@ export function Cronograma({ filas, vacio = 'Sin fechas para mostrar.' }: { fila
 
         <div className="relative">
           {/* Línea de hoy sobre toda la columna de tiempo */}
-          <div className="pointer-events-none absolute inset-y-0 left-56 right-0">
+          <div className="pointer-events-none absolute inset-y-0 left-[7.5rem] right-0 sm:left-[14rem]">
             <div className="absolute inset-y-0 w-px bg-red-400" style={{ left: pos(hoy) }} title="Hoy" />
           </div>
 
@@ -77,9 +78,9 @@ export function Cronograma({ filas, vacio = 'Sin fechas para mostrar.' }: { fila
             );
             return (
               <div key={f.id}>
-                {f.grupo && <div className="border-b border-slate-100 bg-white px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-slate-500">{f.grupo}</div>}
-                <div className="grid grid-cols-[14rem_1fr] border-b border-slate-100 hover:bg-slate-50">
-                  <div className="min-w-0 px-4 py-2">
+                {f.grupo && <div className="border-b border-slate-100 bg-white px-3 pb-1 pt-3 text-[11px] sm:px-4 font-bold uppercase tracking-wide text-slate-500">{f.grupo}</div>}
+                <div className="grid grid-cols-[7.5rem_1fr] border-b border-slate-100 hover:bg-slate-50 sm:grid-cols-[14rem_1fr]">
+                  <div className="min-w-0 px-3 py-2 sm:px-4">
                     {f.enlace ? (
                       <Link to={f.enlace} className="block hover:underline">
                         {etiqueta}

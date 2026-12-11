@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useParams } from 'react-router';
 import clsx from 'clsx';
 import { Archive, ArrowLeft, Briefcase, Building2, Calendar, MapPin, User } from 'lucide-react';
@@ -28,9 +29,73 @@ const primaryClass = (active: boolean) =>
 
 const secondaryClass = ({ isActive }: { isActive: boolean }) =>
   clsx(
-    'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+    'inline-flex items-center whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11',
     isActive ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
   );
+
+/**
+ * Barra de pestañas con desplazamiento horizontal. En el celular no se ve la barra de desplazamiento:
+ * un degradado en el borde avisa de que hay más opciones y, al cambiar de ruta, la pestaña activa
+ * (aria-current="page") se centra en la barra.
+ */
+function BarraDesplazable({
+  etiqueta,
+  fundido,
+  className,
+  navClassName,
+  children,
+}: {
+  etiqueta: string;
+  /** Color del fondo sobre el que se funde el degradado, ej. "from-white" */
+  fundido: string;
+  className?: string;
+  navClassName?: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  const [bordes, setBordes] = useState({ izquierda: false, derecha: false });
+
+  useEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    const medir = () => {
+      const izquierda = nav.scrollLeft > 1;
+      const derecha = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+      setBordes((b) => (b.izquierda === izquierda && b.derecha === derecha ? b : { izquierda, derecha }));
+    };
+    medir();
+    nav.addEventListener('scroll', medir, { passive: true });
+    // El ancho del contenido cambia con la sección (otras pestañas) y con la fuente al cargar
+    const observador = new ResizeObserver(medir);
+    observador.observe(nav);
+    for (const hijo of nav.children) observador.observe(hijo);
+    return () => {
+      nav.removeEventListener('scroll', medir);
+      observador.disconnect();
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    // Como scrollIntoView({ inline: 'center' }), pero solo en horizontal: nunca mueve el scroll vertical de la página
+    const nav = ref.current;
+    const activa = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !activa) return;
+    const n = nav.getBoundingClientRect();
+    const a = activa.getBoundingClientRect();
+    nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2;
+  }, [pathname]);
+
+  return (
+    <div className={clsx('relative', className)}>
+      <nav ref={ref} aria-label={etiqueta} className={clsx('overflow-x-auto overflow-y-hidden [scrollbar-width:none]', navClassName)}>
+        {children}
+      </nav>
+      <span aria-hidden className={clsx('pointer-events-none absolute inset-y-0 left-0 w-10 bg-linear-to-r to-transparent transition-opacity', fundido, bordes.izquierda ? 'opacity-100' : 'opacity-0')} />
+      <span aria-hidden className={clsx('pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l to-transparent transition-opacity', fundido, bordes.derecha ? 'opacity-100' : 'opacity-0')} />
+    </div>
+  );
+}
 
 export default function ProyectoPage() {
   const id = Number(useParams().id);
@@ -70,25 +135,29 @@ export default function ProyectoPage() {
     { to: `${base}/recursos/gastos`, label: 'Gastos' },
     { to: `${base}/recursos/cobros`, label: 'Cobros y garantías' },
   ];
+  // Fuera de «Resumen», en el celular la cabecera se reduce a una línea (nombre y estado) para dejar sitio a la pestaña
+  const compacta = !primary[0].active;
 
   return (
     <>
-      <Link to="/proyectos" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
+      <Link to="/proyectos" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 max-sm:mb-1 max-sm:min-h-11">
         <ArrowLeft className="size-4" />
         Todos los proyectos
       </Link>
 
       <div className="relative mb-5 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
         <div className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-brand-100/60 blur-3xl" aria-hidden="true" />
-        <div className="relative flex items-start gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pt-6">
+        <div className={clsx('relative flex items-start gap-4 px-4 pb-4 pt-5 sm:px-6 sm:pt-6', compacta && 'max-sm:py-3')}>
           <span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-600 sm:flex text-white shadow-sm"><Building2 className="size-7" /></span>
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 flex flex-wrap items-center gap-2">
+          <div className={clsx('min-w-0 flex-1', compacta && 'max-sm:flex max-sm:items-center max-sm:gap-2')}>
+            <div className={clsx('mb-1 flex flex-wrap items-center gap-2', compacta && 'max-sm:mb-0 max-sm:shrink-0')}>
               <EstadoProyectoBadge estado={proyecto.estado} />
-              <span className="text-xs font-medium text-slate-500">{TIPO_SERVICIO[proyecto.tipoServicio]} · {RUBRO_OBRA[proyecto.rubro]}</span>
+              <span className={clsx('text-xs font-medium text-slate-500', compacta && 'max-sm:hidden')}>{TIPO_SERVICIO[proyecto.tipoServicio]} · {RUBRO_OBRA[proyecto.rubro]}</span>
             </div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">{proyecto.nombre}</h1>
-            <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500">
+            <h1 className={clsx('text-xl font-bold tracking-tight text-slate-950 sm:text-2xl', compacta && 'max-sm:order-first max-sm:min-w-0 max-sm:flex-1 max-sm:truncate max-sm:text-base')}>
+              {proyecto.nombre}
+            </h1>
+            <div className={clsx('mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-500', compacta && 'max-sm:hidden')}>
               <span className="flex items-center gap-1.5"><Briefcase className="size-4" />{proyecto.cliente.nombre}</span>
               <span className="flex items-center gap-1.5"><MapPin className="size-4" />{proyecto.ubicacion}</span>
               <span className="flex items-center gap-1.5"><Calendar className="size-4" />{formatFecha(proyecto.fechaInicio)} al {formatFecha(proyecto.fechaFin)}</span>
@@ -96,11 +165,13 @@ export default function ProyectoPage() {
             </div>
           </div>
         </div>
-        <nav className="relative flex gap-1 overflow-x-auto overflow-y-hidden border-t border-slate-100 px-4 [scrollbar-width:none]" aria-label="Áreas del proyecto">
+        <BarraDesplazable etiqueta="Áreas del proyecto" fundido="from-white" className="border-t border-slate-100" navClassName="flex gap-1 px-4">
           {primary.map((item) => (
-            <Link key={item.to} to={item.to} className={primaryClass(item.active)}>{item.label}</Link>
+            <Link key={item.to} to={item.to} aria-current={item.active ? 'page' : undefined} className={primaryClass(item.active)}>
+              {item.label}
+            </Link>
           ))}
-        </nav>
+        </BarraDesplazable>
       </div>
 
       {proyecto.archivadoEn && (
@@ -119,16 +190,17 @@ export default function ProyectoPage() {
 
 
       {(enExpediente || enRecursos || enContrato) && (
-        <nav
-          className="mb-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
-          aria-label={enExpediente ? 'Secciones del expediente' : enContrato ? 'Secciones del contrato' : 'Secciones de dinero'}
+        <BarraDesplazable
+          etiqueta={enExpediente ? 'Secciones del expediente' : enContrato ? 'Secciones del contrato' : 'Secciones de dinero'}
+          fundido="from-slate-100"
+          className="mb-6"
         >
           <div className="inline-flex gap-1 rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70">
             {(enExpediente ? expediente : enContrato ? contrato : recursos).map((item) => (
               <NavLink key={item.to} to={item.to} className={secondaryClass}>{item.label}</NavLink>
             ))}
           </div>
-        </nav>
+        </BarraDesplazable>
       )}
       {!enExpediente && !enRecursos && !enContrato && <div className="mb-1" />}
 
