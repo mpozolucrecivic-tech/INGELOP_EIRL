@@ -621,7 +621,7 @@ export interface SugerenciaCarta {
 
 // ---------- Vencimientos ----------
 
-export type TipoVencimiento = 'entregables' | 'etapas' | 'observaciones' | 'fianzas' | 'cobros' | 'plazos' | 'cotizaciones';
+export type TipoVencimiento = 'entregables' | 'etapas' | 'observaciones' | 'fianzas' | 'cobros' | 'plazos' | 'cotizaciones' | 'empresa';
 export type RangoVencimiento = 'semana' | 'mes' | '30dias' | 'vencidos' | 'todos';
 
 export interface Vencimiento {
@@ -871,6 +871,11 @@ export interface Cotizacion extends CotizacionBase {
   versiones: CotizacionVersion[];
   borrador: CotizacionVersion | null;
   vigente: CotizacionVersion | null;
+  /** Categoría del RNP que piden las bases */
+  categoriaExigida: CategoriaRnp | null;
+  /** Por qué se envió aunque el RNP no alcanzaba */
+  motivoRnp: string | null;
+  rnp: VerificacionRnp;
 }
 
 export interface ResumenComercial {
@@ -896,4 +901,68 @@ export interface ResultadoBusqueda {
   proyectos: { id: number; nombre: string; archivadoEn: string | null; cliente: { nombre: string } }[];
   clientes: { id: number; nombre: string; documento: string | null }[];
   cotizaciones: { id: number; codigo: string; objeto: string; estado: EstadoCotizacion }[];
+}
+
+// ---------- Capacidad para postular ----------
+
+export type CategoriaRnp = 'A' | 'B' | 'C' | 'D';
+export type EstadoRnp = 'SIN_INSCRIPCION' | 'SIN_FECHA' | 'VIGENTE' | 'POR_VENCER' | 'VENCIDA';
+
+export interface VerificacionRnp {
+  estado: EstadoRnp;
+  dias: number | null;
+  categoria: CategoriaRnp | null;
+  vigenteHasta: string | null;
+  categoriaExigida: CategoriaRnp | null;
+  /** Con un problema, enviar exige un motivo */
+  problema: 'SIN_INSCRIPCION' | 'VENCIDA' | 'CATEGORIA_MENOR' | null;
+}
+
+export interface InscripcionRnp {
+  rubro: RubroObra;
+  categoria: CategoriaRnp | null;
+  vigenteHasta: string | null;
+  estado: EstadoRnp;
+  dias: number | null;
+  experiencias: number;
+  montoExperiencia: number;
+}
+
+export interface Experiencia {
+  id: number;
+  proyectoId: number | null;
+  proyecto: { id: number; nombre: string } | null;
+  cliente: string;
+  objeto: string;
+  rubro: RubroObra;
+  especialidad: Especialidad | null;
+  monto: number;
+  fechaConformidad: string;
+  tipoDocumento: string;
+  nombreArchivo: string | null;
+  tamano: number | null;
+  descargaUrl: string | null;
+}
+
+/** Proyecto terminado que todavía no se registró como experiencia */
+export interface CandidatoExperiencia {
+  proyectoId: number;
+  objeto: string;
+  cliente: string;
+  rubro: RubroObra;
+  monto: number;
+  fechaConformidad: string | null;
+}
+
+export interface DocumentoEmpresa {
+  id: number;
+  tipo: string;
+  nombre: string;
+  venceEl: string | null;
+  nombreArchivo: string;
+  tamano: number;
+  actualizadoEn: string;
+  dias: number | null;
+  nivel: 'VENCIDO' | 'POR_VENCER' | 'AL_DIA' | null;
+  descargaUrl: string;
 }

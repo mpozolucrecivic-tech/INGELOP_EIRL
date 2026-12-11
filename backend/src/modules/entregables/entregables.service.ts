@@ -27,10 +27,10 @@ export const PLANTILLA_EXPEDIENTE = [
 const include = { responsable: { select: { id: true, nombre: true } } } as const;
 const invalido = (campo: string, message: string) => new ZodError([{ code: 'custom', path: ['body', campo], message }]);
 
-/** Vencido: pasó la fecha límite y aún no está aprobado */
-const conVencimiento = <T extends { fechaLimite: Date | null; estado: EstadoRevision }>(e: T, hoy = hoyEnLima()) => ({
+/** Vencido: pasó la fecha límite y aún debe trabajo (sin aprobar, o devuelto por la entidad) */
+const conVencimiento = <T extends { fechaLimite: Date | null; estado: EstadoRevision; estadoEntidad: EstadoEntidad | null }>(e: T, hoy = hoyEnLima()) => ({
   ...e,
-  vencido: !!e.fechaLimite && e.estado !== EstadoRevision.APROBADO && e.fechaLimite < hoy,
+  vencido: !!e.fechaLimite && (e.estado !== EstadoRevision.APROBADO || e.estadoEntidad === EstadoEntidad.OBSERVADO) && e.fechaLimite < hoy,
 });
 
 async function assertResponsable(id: number | null | undefined) {
@@ -86,8 +86,16 @@ export async function registrarEntidad(id: number, data: EstadoEntidadInput) {
     }
   }
   // Condicionado al estado leído: si otra persona lo cambió mientras tanto, 409
-  const { count } = await prisma.entregable.updateMany({ where: { id, estadoEntidad: desde }, data: cambios });
-  if (count === 0) throw AppError.conflict('El entregable cambió mientras tanto: vuelve a cargarlo');
+  const deshace = data.estado === 'PENDIENTE';
+  await prisma.$transaction(async (tx) => {
+    // Bloquea su cobro: así no se factura justo mientras se deshace la conformidad
+    if (deshace && e.cobro) {
+      const [cobro] = await tx.$queryRaw<{ estado: EstadoCobro }[]>`SELECT "estado" FROM "Cobro" WHERE "id" = ${e.cobro.id} FOR UPDATE`;
+      if (cobro?.estado === EstadoCobro.FACTURADO || cobro?.estado === EstadoCobro.COBRADO) throw AppError.conflict('Su cobro ya se facturó: no se puede deshacer la conformidad');
+    }
+    const { count } = await tx.entregable.updateMany({ where: { id, estadoEntidad: desde, estado: e.estado }, data: cambios });
+    if (count === 0) throw AppError.conflict('El entregable cambió mientras tanto: vuelve a cargarlo');
+  });
   const actual = await prisma.entregable.findUniqueOrThrow({ where: { id }, include });
   return { ...conVencimiento(actual), cobroPorFacturar: cambios.estadoEntidad === EstadoEntidad.CONFORME && e.cobro?.estado === EstadoCobro.PROGRAMADO ? e.cobro.id : null };
 }
@@ -131,8 +139,10 @@ export async function actualizar(id: number, data: ActualizarEntregableInput) {
       ? hoyEnLima()
       : data.fechaEntrega;
 
-  const actualizado = await prisma.entregable.update({ where: { id }, data: { ...data, fechaEntrega }, include });
-  return conVencimiento(actualizado);
+  // Si cambia el estado interno, solo si el registro ante la entidad sigue como se leyó
+  const { count } = await prisma.entregable.updateMany({ where: { id, ...(data.estado && { estadoEntidad: actual.estadoEntidad }) }, data: { ...data, fechaEntrega } });
+  if (count === 0) throw AppError.conflict('El entregable cambió mientras tanto: vuelve a cargarlo');
+  return conVencimiento(await prisma.entregable.findUniqueOrThrow({ where: { id }, include }));
 }
 
 export async function eliminar(id: number) {

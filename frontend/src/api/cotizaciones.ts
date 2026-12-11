@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { useApiMutation } from './mutation';
-import type {
+import type { CategoriaRnp,
   Cotizacion,
   CotizacionFila,
   Especialidad,
@@ -28,6 +28,7 @@ export interface CotizacionInput {
   plazoDias: number;
   validezDias?: number;
   responsableId?: number;
+  categoriaExigida?: CategoriaRnp | null;
 }
 
 export interface VersionInput {
@@ -137,7 +138,7 @@ export const useNuevaVersion = (id: number) =>
 
 export const useEnviarCotizacion = (id: number) =>
   useApiMutation({
-    fn: async () => (await api.post<Cotizacion>(`/cotizaciones/${id}/enviar`)).data,
+    fn: async (motivoRnp?: string) => (await api.post<Cotizacion>(`/cotizaciones/${id}/enviar`, { motivoRnp })).data,
     invalidate: INVALIDAR,
     exito: 'Cotización marcada como enviada: la versión queda congelada',
   });

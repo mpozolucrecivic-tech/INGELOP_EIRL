@@ -195,6 +195,125 @@ async function pruebasVencimientos(t: { A: string; U: string; adminId: number; u
   await prisma.notificacion.deleteMany({ where: { OR: [{ enlace: { startsWith: `/proyectos/${P}/` } }, { clave: { startsWith: `fianza:${ren.body.id}:` } }, { clave: { startsWith: `observacion:${obs.body.id}:` } }] } });
 }
 
+/** Fase 3: RNP, experiencia acreditada y documentos de la empresa. El RNP es un dato real: se deja como estaba. */
+async function pruebasEmpresa(t: { A: string; U: string; adminId: number; clienteId: number; sufijo: number }) {
+  const { A, U, sufijo } = t;
+  const original = await prisma.inscripcionRnp.findMany();
+  try {
+    seccion('Empresa: RNP');
+    expectStatus('USUARIO no ve el RNP', await call('GET', '/rnp', { token: U }), 403);
+    expectStatus('USUARIO no cambia el RNP', await call('PUT', '/rnp/VIALES', { token: U, json: { categoria: 'D' } }), 403);
+    expectStatus('RNP sin token', await call('GET', '/rnp'), 401);
+    expectStatus('especialidad inexistente', await call('PUT', '/rnp/OTRA', { token: A, json: { categoria: 'A' } }), 422);
+    expectStatus('categoría fuera de A–D', await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'E' } }), 422);
+    expectStatus('fecha de vigencia inválida', await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'B', vigenteHasta: 'mañana' } }), 422);
+    const sinFecha = await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'B', vigenteHasta: '' } });
+    check('sin vigencia queda SIN_FECHA', sinFecha.status === 200 && sinFecha.body.estado === 'SIN_FECHA' && sinFecha.body.vigenteHasta === null, sinFecha.body);
+    const rnp = await call('GET', '/rnp', { token: A });
+    check('GET /rnp: las cinco especialidades', rnp.status === 200 && rnp.body.length === 5 && rnp.body.every((r: any) => 'experiencias' in r), rnp.body);
+
+    // Regla al enviar una cotización
+    const nueva = await call('POST', '/cotizaciones', { token: A, json: { clienteId: t.clienteId, objeto: `Puente E2E ${sufijo}`, tipoServicio: 'EXPEDIENTE_TECNICO', rubro: 'VIALES', plazoDias: 30 } });
+    const Q = nueva.body.id as number;
+    check('sin vigencia no bloquea, solo se advierte', nueva.body.rnp?.estado === 'SIN_FECHA' && nueva.body.rnp.problema === null, nueva.body.rnp);
+    await call('PUT', `/cotizaciones/${Q}/borrador`, { token: A, json: { gastosGeneralesPct: 0, utilidadPct: 0, igvPct: 18, partidas: [{ descripcion: 'Diseño', precioUnitario: 1000 }], hitos: [{ concepto: 'Pago', porcentaje: 100 }] } });
+    expectStatus('categoría exigida inválida', await call('PUT', `/cotizaciones/${Q}`, { token: A, json: { categoriaExigida: 'Z' } }), 422);
+    const exige = await call('PUT', `/cotizaciones/${Q}`, { token: A, json: { categoriaExigida: 'C' } });
+    check('categoría B no alcanza para C', exige.body.rnp?.problema === 'CATEGORIA_MENOR', exige.body.rnp);
+    const bloqueada = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+    check('enviar con categoría menor -> 409 con el detalle', bloqueada.status === 409 && JSON.stringify(bloqueada.body).includes('CATEGORIA_MENOR'), bloqueada.body);
+    expectStatus('motivo demasiado corto', await call('POST', `/cotizaciones/${Q}/enviar`, { token: A, json: { motivoRnp: 'sí' } }), 422);
+    await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'C', vigenteHasta: fechaRel(-2) } });
+    const vencida = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+    check('enviar con el RNP vencido -> 409', vencida.status === 409 && JSON.stringify(vencida.body).includes('VENCIDA'), vencida.body);
+    expectStatus('quitar la inscripción', await call('DELETE', '/rnp/VIALES', { token: A }), 204);
+    const sin = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A });
+    check('enviar sin inscripción -> 409', sin.status === 409 && JSON.stringify(sin.body).includes('SIN_INSCRIPCION'), sin.body);
+    const motivo = `Se postula en consorcio E2E ${sufijo}`;
+    const forzada = await call('POST', `/cotizaciones/${Q}/enviar`, { token: A, json: { motivoRnp: motivo } });
+    check('con motivo se envía y queda en la cotización', forzada.status === 200 && forzada.body.estado === 'ENVIADA' && forzada.body.motivoRnp === motivo, forzada.body);
+    await new Promise((r) => setTimeout(r, 300)); // la auditoría se escribe en segundo plano
+    check('y el motivo queda en la auditoría', (await prisma.auditoria.count({ where: { modulo: 'cotizaciones', registroId: String(Q), detalle: { path: ['motivoRnp'], equals: motivo } } })) === 1);
+    await prisma.cotizacion.delete({ where: { id: Q } });
+
+    // Avisos y vencimientos
+    await call('PUT', '/rnp/VIALES', { token: A, json: { categoria: 'B', vigenteHasta: fechaRel(5) } });
+    const por = (await call('GET', '/rnp', { token: A })).body.find((r: any) => r.rubro === 'VIALES');
+    check('por vencer según el parámetro', por.estado === 'POR_VENCER', por);
+
+    seccion('Empresa: documentos');
+    const pdf = Buffer.from('%PDF-1.4\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF');
+    const form = (campos: Record<string, string>, archivo: string | null = 'documento.pdf', contenido: Buffer | string = pdf) => {
+      const f = new FormData();
+      Object.entries(campos).forEach(([k, v]) => f.append(k, v));
+      if (archivo) f.append('archivo', new Blob([contenido as BlobPart], { type: 'application/pdf' }), archivo);
+      return f;
+    };
+    const datosDoc = { tipo: 'Vigencia de poder', nombre: `Vigencia E2E ${sufijo}`, venceEl: fechaRel(3) };
+    expectStatus('USUARIO no ve los documentos de la empresa', await call('GET', '/documentos-empresa', { token: U }), 403);
+    expectStatus('documento sin archivo', await call('POST', '/documentos-empresa', { token: A, form: form(datosDoc, null) }), 422);
+    expectStatus('documento con contenido falso', await call('POST', '/documentos-empresa', { token: A, form: form(datosDoc, 'x.pdf', 'no soy un pdf') }), 400);
+    expectStatus('formato no permitido', await call('POST', '/documentos-empresa', { token: A, form: form(datosDoc, 'x.exe') }), 400);
+    const doc = await call('POST', '/documentos-empresa', { token: A, form: form(datosDoc) });
+    check('subir documento con vencimiento', doc.status === 201 && doc.body.nivel === 'POR_VENCER' && !('ruta' in doc.body), doc.body);
+    expectStatus('descargar documento', await call('GET', `/documentos-empresa/${doc.body.id}/archivo`, { token: A }), 200);
+    expectStatus('USUARIO no descarga documentos', await call('GET', `/documentos-empresa/${doc.body.id}/archivo`, { token: U }), 403);
+    await mantenimiento(true);
+    check('avisa del documento por vencer', (await prisma.notificacion.count({ where: { usuarioId: t.adminId, tipo: 'DOCUMENTO_EMPRESA_POR_VENCER', clave: { startsWith: `documento-empresa:${doc.body.id}:` } } })) === 1);
+    check('avisa del RNP por vencer', (await prisma.notificacion.count({ where: { usuarioId: t.adminId, tipo: 'RNP_POR_VENCER', clave: { startsWith: 'rnp:VIALES:vence:' } } })) === 1);
+    const vA = await call('GET', '/vencimientos?tipo=empresa', { token: A });
+    check('RNP y documentos aparecen en Vencimientos', vA.status === 200 && vA.body.vencimientos.some((v: any) => v.clave === 'rnp-VIALES') && vA.body.vencimientos.some((v: any) => v.clave === `documento-${doc.body.id}`), vA.body);
+    const vU = await call('GET', '/vencimientos?rango=todos', { token: U });
+    check('el equipo no ve lo que vence de la empresa', !vU.body.tipos.includes('empresa') && !vU.body.vencimientos.some((v: any) => v.tipo === 'empresa'), vU.body.tipos);
+    const renovado = await call('PUT', `/documentos-empresa/${doc.body.id}`, { token: A, form: form({ venceEl: fechaRel(400) }, 'renovado.pdf') });
+    check('renovar reemplaza el archivo y la fecha', renovado.status === 200 && renovado.body.nivel === 'AL_DIA' && renovado.body.nombreArchivo === 'renovado.pdf' && renovado.body.nombre === datosDoc.nombre, renovado.body);
+    expectStatus('eliminar documento', await call('DELETE', `/documentos-empresa/${doc.body.id}`, { token: A }), 204);
+    expectStatus('documento eliminado', await call('GET', `/documentos-empresa/${doc.body.id}/archivo`, { token: A }), 404);
+
+    seccion('Empresa: experiencia acreditada');
+    const pr = await call('POST', '/proyectos', { token: A, json: { nombre: `Experiencia E2E ${sufijo}`, clienteId: t.clienteId, tipoServicio: 'EXPEDIENTE_TECNICO', rubro: 'SANEAMIENTO', ubicacion: 'Chiclayo', fechaInicio: fechaRel(-90), fechaFin: fechaRel(-5), montoContrato: 50000, responsableId: t.adminId } });
+    const P = pr.body.id as number;
+    const e = (await call('POST', `/proyectos/${P}/entregables`, { token: A, json: { nombre: 'Expediente' } })).body;
+    const esCandidato = async () => (await call('GET', '/experiencias/candidatos', { token: A })).body.find((c: any) => c.proyectoId === P);
+    check('un proyecto sin conformidad no se propone', !(await esCandidato()));
+    await call('PATCH', `/entregables/${e.id}`, { token: A, json: { estado: 'APROBADO' } });
+    await call('POST', `/entregables/${e.id}/entidad`, { token: A, json: { estado: 'PRESENTADO', fechaPresentacion: fechaRel(-4) } });
+    await call('POST', `/entregables/${e.id}/entidad`, { token: A, json: { estado: 'CONFORME', fechaConformidad: fechaRel(-3) } });
+    const cand = await esCandidato();
+    check('con todo conforme se propone con sus datos', cand?.monto === 50000 && cand.rubro === 'SANEAMIENTO' && cand.fechaConformidad?.startsWith(fechaRel(-3)), cand);
+    const pen = await call('GET', `/proyectos/${P}/penalidad`, { token: A });
+    check('el atraso se cuenta hasta la presentación, no hasta la conformidad', pen.body.diasAtraso === 1, pen.body);
+    const datosExp = { proyectoId: String(P), cliente: cand.cliente, objeto: cand.objeto, rubro: cand.rubro, monto: '50000.50', fechaConformidad: fechaRel(-3), tipoDocumento: 'Conformidad' };
+    expectStatus('USUARIO no ve la experiencia', await call('GET', '/experiencias', { token: U }), 403);
+    expectStatus('experiencia sin cliente', await call('POST', '/experiencias', { token: A, form: form({ ...datosExp, cliente: '' }, null) }), 422);
+    expectStatus('conformidad futura', await call('POST', '/experiencias', { token: A, form: form({ ...datosExp, fechaConformidad: fechaRel(9) }, null) }), 422);
+    expectStatus('proyecto inexistente', await call('POST', '/experiencias', { token: A, form: form({ ...datosExp, proyectoId: '99999999' }, null) }), 422);
+    const exp = await call('POST', '/experiencias', { token: A, form: form(datosExp, null) });
+    check('registrar sin documento', exp.status === 201 && exp.body.monto === 50000.5 && exp.body.descargaUrl === null && exp.body.proyecto?.id === P, exp.body);
+    check('ya no se propone otra vez', !(await esCandidato()));
+    const conDoc = await call('PUT', `/experiencias/${exp.body.id}`, { token: A, form: form({}, 'conformidad.pdf') });
+    check('adjuntar la conformidad después', conDoc.status === 200 && conDoc.body.descargaUrl && conDoc.body.nombreArchivo === 'conformidad.pdf', conDoc.body);
+    expectStatus('descargar la conformidad', await call('GET', `/experiencias/${exp.body.id}/archivo`, { token: A }), 200);
+    const lista = await call('GET', `/experiencias?rubro=SANEAMIENTO&q=${sufijo}&desde=${fechaRel(-30)}`, { token: A });
+    check('filtra por especialidad, texto y fecha, con su total', lista.body.experiencias?.length === 1 && lista.body.total === 50000.5 && lista.body.sinDocumento === 0, lista.body);
+    expectStatus('eliminar experiencia', await call('DELETE', `/experiencias/${exp.body.id}`, { token: A }), 204);
+
+    // Dos ampliaciones aprobadas a la vez suman las dos
+    const amps = [];
+    for (const dias of [15, 10]) amps.push((await call('POST', `/proyectos/${P}/ampliaciones`, { token: A, json: { motivo: 'Demora de la entidad E2E', diasSolicitados: dias, fechaSolicitud: fechaRel(-10) } })).body);
+    await Promise.all(amps.map((a) => call('POST', `/ampliaciones/${a.id}/resolver`, { token: A, json: { estado: 'APROBADA', diasAprobados: a.diasSolicitados, fechaResolucion: fechaRel(-6) } })));
+    const plazo = await call('GET', `/proyectos/${P}/ampliaciones`, { token: A });
+    check('dos ampliaciones a la vez suman las dos', plazo.body.plazo.fechaFin.startsWith(fechaRel(20)) && plazo.body.plazo.diasAmpliados === 25, plazo.body.plazo);
+    await call('POST', `/proyectos/${P}/archivar`, { token: A });
+    expectStatus('eliminar el proyecto de experiencia', await call('DELETE', `/proyectos/${P}`, { token: A }), 204);
+    await prisma.notificacion.deleteMany({ where: { OR: [{ enlace: { startsWith: `/proyectos/${P}/` } }, { clave: { startsWith: `documento-empresa:${doc.body.id}:` } }] } });
+  } finally {
+    await prisma.inscripcionRnp.deleteMany();
+    await prisma.inscripcionRnp.createMany({ data: original });
+    await prisma.notificacion.deleteMany({ where: { clave: { startsWith: 'rnp:VIALES:' } } });
+  }
+}
+
 /**
  * Comercial: cotizaciones, parámetros y búsqueda. Para probar la validez vencida hay que retroceder la fecha
  * de envío, y una cotización enviada no se puede eliminar por la API: ambas cosas se hacen directo en la base.
@@ -1292,6 +1411,7 @@ async function main() {
 
   await pruebasComercial({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
   await pruebasVencimientos({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
+  await pruebasEmpresa({ A, U, adminId: me.body.id, clienteId: C, sufijo });
 
   seccion('Varios');
   expectStatus('ruta inexistente', await call('GET', '/no-existe', { token: A }), 404);

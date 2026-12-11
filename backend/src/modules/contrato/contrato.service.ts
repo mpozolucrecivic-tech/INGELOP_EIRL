@@ -134,13 +134,13 @@ export async function actualizarObservacion(usuario: UsuarioAutenticado, id: num
 
   const pasaALevantada = data.estado === EstadoObservacion.LEVANTADA && actual.estado !== EstadoObservacion.LEVANTADA;
   const fechaRespuesta = data.fechaRespuesta === undefined ? actual.fechaRespuesta : data.fechaRespuesta;
-  return conPlazo(
-    await prisma.observacionEntidad.update({
-      where: { id },
-      data: { ...data, ...(pasaALevantada && !fechaRespuesta && { fechaRespuesta: hoyEnLima() }) },
-      include: incluirObservacion,
-    }),
-  );
+  // Para el equipo, solo si sigue abierta: la jefatura pudo cerrarla mientras tenía el formulario en pantalla
+  const { count } = await prisma.observacionEntidad.updateMany({
+    where: { id, ...(usuario.rol !== Rol.ADMIN && { estado: { in: ABIERTAS } }) },
+    data: { ...data, ...(pasaALevantada && !fechaRespuesta && { fechaRespuesta: hoyEnLima() }) },
+  });
+  if (count === 0) throw AppError.conflict('La observación cambió mientras tanto: vuelve a cargarla');
+  return conPlazo(await prisma.observacionEntidad.findUniqueOrThrow({ where: { id }, include: incluirObservacion }));
 }
 
 export async function eliminarObservacion(id: number) {
@@ -257,12 +257,16 @@ export async function listarAmpliaciones(proyectoId: number) {
  * parámetros de negocio [por confirmar con la normativa vigente: Ley 32069 y su reglamento].
  */
 export async function calcularPenalidad(proyectoId: number, q: PenalidadQuery) {
-  const proyecto = await prisma.proyecto.findUnique({ where: { id: proyectoId }, select: { montoContrato: true, fechaInicio: true, fechaFin: true } });
+  const proyecto = await prisma.proyecto.findUnique({ where: { id: proyectoId }, select: { montoContrato: true, fechaInicio: true, fechaFin: true, entregables: { select: { estadoEntidad: true, fechaPresentacion: true, fechaConformidad: true } } } });
   if (!proyecto) throw AppError.notFound('Proyecto no encontrado');
+  // Con todo conforme, el atraso se cuenta hasta la última presentación: lo que tarda la entidad en revisar no es
+  // atraso de la empresa [por confirmar con la normativa vigente]
+  const conformes = proyecto.entregables.length > 0 && proyecto.entregables.every((e) => e.estadoEntidad === EstadoEntidad.CONFORME && e.fechaConformidad);
+  const corte = conformes ? new Date(Math.max(...proyecto.entregables.map((e) => (e.fechaPresentacion ?? e.fechaConformidad!).getTime()))) : hoyEnLima();
   const p = await parametros('penalidad_factor', 'penalidad_f_corto', 'penalidad_f_largo', 'penalidad_f_obras', 'penalidad_umbral_dias', 'penalidad_tope_pct');
   const monto = q.monto ?? toNumber(proyecto.montoContrato);
   const plazoDias = q.plazoDias ?? Math.max(1, diasEntre(proyecto.fechaInicio, proyecto.fechaFin));
-  const diasAtraso = q.diasAtraso ?? Math.max(0, diasEntre(proyecto.fechaFin, hoyEnLima()));
+  const diasAtraso = q.diasAtraso ?? Math.max(0, diasEntre(proyecto.fechaFin, corte));
   const automatico = plazoDias > p.penalidad_umbral_dias ? ('largo' as const) : ('corto' as const);
   const elegido = q.factor ?? automatico;
   const F = { corto: p.penalidad_f_corto, largo: p.penalidad_f_largo, obras: p.penalidad_f_obras }[elegido];
@@ -304,6 +308,13 @@ export async function actualizarAmpliacion(id: number, data: ActualizarAmpliacio
   return prisma.ampliacionPlazo.update({ where: { id }, data });
 }
 
+/** Bloquea el proyecto antes de leer la fecha: dos ampliaciones resueltas a la vez se suman, no se pisan */
+async function moverFechaFin(tx: Prisma.TransactionClient, proyectoId: number, dias: number) {
+  await tx.$queryRaw`SELECT "id" FROM "Proyecto" WHERE "id" = ${proyectoId} FOR UPDATE`;
+  const p = await tx.proyecto.findUniqueOrThrow({ where: { id: proyectoId }, select: { fechaFin: true } });
+  await tx.proyecto.update({ where: { id: proyectoId }, data: { fechaFin: sumarDias(p.fechaFin, dias) } });
+}
+
 /** Aprobar corre la fecha de fin del proyecto los días aprobados; denegar no la cambia */
 export async function resolverAmpliacion(id: number, data: ResolverAmpliacionInput) {
   const a = await buscarAmpliacion(id);
@@ -318,8 +329,7 @@ export async function resolverAmpliacion(id: number, data: ResolverAmpliacionInp
     });
     if (count === 0) throw AppError.conflict('La ampliación ya fue resuelta');
     if (aprobada) {
-      const p = await tx.proyecto.findUniqueOrThrow({ where: { id: a.proyectoId }, select: { fechaFin: true } });
-      await tx.proyecto.update({ where: { id: a.proyectoId }, data: { fechaFin: sumarDias(p.fechaFin, data.diasAprobados!) } });
+      await moverFechaFin(tx, a.proyectoId, data.diasAprobados!);
     }
     return tx.ampliacionPlazo.findUniqueOrThrow({ where: { id } });
   });
@@ -330,8 +340,7 @@ export async function eliminarAmpliacion(id: number) {
   await prisma.$transaction(async (tx) => {
     const a = await tx.ampliacionPlazo.delete({ where: { id } }); // inexistente -> P2025 -> 404
     if (a.estado === EstadoAmpliacion.APROBADA && a.diasAprobados) {
-      const p = await tx.proyecto.findUniqueOrThrow({ where: { id: a.proyectoId }, select: { fechaFin: true } });
-      await tx.proyecto.update({ where: { id: a.proyectoId }, data: { fechaFin: sumarDias(p.fechaFin, -a.diasAprobados) } });
+      await moverFechaFin(tx, a.proyectoId, -a.diasAprobados);
     }
   });
 }

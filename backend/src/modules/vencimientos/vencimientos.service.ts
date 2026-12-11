@@ -16,6 +16,7 @@ import { filtroProyectosVisibles } from '../../utils/access';
 import { toNumber } from '../../utils/helpers';
 import { hoyEnLima } from '../notificaciones/notificaciones.service';
 import { parametros } from '../parametros/parametros.service';
+import { NOMBRE_RUBRO } from '../../utils/rubros';
 import { RANGOS, TIPOS_VENCIMIENTO, type TipoVencimiento, type VencimientosQuery } from './vencimientos.schema';
 
 const DIA_MS = 86_400_000;
@@ -43,16 +44,17 @@ export const ENTREGABLE_PENDIENTE: Prisma.EntregableWhereInput = { OR: [{ estado
 /**
  * Todo lo que vence, en una sola lista. La jefatura ve toda la empresa; el equipo técnico, solo lo suyo:
  * sus entregables, sus etapas, sus observaciones (y las que aún no tienen responsable en sus proyectos)
- * y el plazo de los proyectos que dirige. Nunca cobros, cartas fianza ni cotizaciones.
+ * y el plazo de los proyectos que dirige. Nunca cobros, cartas fianza, cotizaciones
+ * ni lo que vence de la empresa (RNP y documentos).
  */
 async function reunir(usuario: UsuarioAutenticado): Promise<Vencimiento[]> {
   const hoy = hoyEnLima();
-  const p = await parametros('aviso_entregable_dias', 'aviso_observacion_dias', 'aviso_fianza_dias', 'aviso_plazo_proyecto_dias', 'aviso_cotizacion_dias', 'factura_sin_cobrar_dias');
+  const p = await parametros('aviso_entregable_dias', 'aviso_observacion_dias', 'aviso_fianza_dias', 'aviso_plazo_proyecto_dias', 'aviso_cotizacion_dias', 'factura_sin_cobrar_dias', 'aviso_rnp_dias', 'aviso_documento_dias');
   const esJefatura = usuario.rol === Rol.ADMIN;
   const activo: Prisma.ProyectoWhereInput = { archivadoEn: null, estado: { not: EstadoProyecto.FINALIZADA }, ...(esJefatura ? {} : filtroProyectosVisibles(usuario)) };
   const mio = esJefatura ? {} : { responsableId: usuario.id };
 
-  const [entregables, etapas, observaciones, proyectos, cartas, cobros, cotizaciones] = await Promise.all([
+  const [entregables, etapas, observaciones, proyectos, cartas, cobros, cotizaciones, inscripciones, documentos] = await Promise.all([
     prisma.entregable.findMany({
       where: { ...ENTREGABLE_PENDIENTE, fechaLimite: { not: null }, proyecto: activo, ...mio },
       select: { id: true, nombre: true, fechaLimite: true, estadoEntidad: true, responsable: { select: { nombre: true } }, ...deProyecto },
@@ -89,6 +91,8 @@ async function reunir(usuario: UsuarioAutenticado): Promise<Vencimiento[]> {
           select: { id: true, codigo: true, objeto: true, fechaEnvio: true, validezDias: true },
         })
       : [],
+    esJefatura ? prisma.inscripcionRnp.findMany({ where: { vigenteHasta: { not: null } } }) : [],
+    esJefatura ? prisma.documentoEmpresa.findMany({ where: { venceEl: { not: null } }, select: { id: true, nombre: true, tipo: true, venceEl: true } }) : [],
   ]);
 
   const nivelar = (tipo: TipoVencimiento, aviso: number, lista: Base[]): Vencimiento[] =>
@@ -158,6 +162,22 @@ async function reunir(usuario: UsuarioAutenticado): Promise<Vencimiento[]> {
       proyecto: null,
       enlace: `/cotizaciones/${c.id}`,
     }))),
+    ...nivelar('empresa', p.aviso_rnp_dias, inscripciones.map((i) => ({
+      clave: `rnp-${i.rubro}`,
+      titulo: `RNP: ${NOMBRE_RUBRO[i.rubro]}`,
+      detalle: `Categoría ${i.categoria}`,
+      fecha: i.vigenteHasta!,
+      proyecto: null,
+      enlace: '/empresa/capacidad',
+    }))),
+    ...nivelar('empresa', p.aviso_documento_dias, documentos.map((d) => ({
+      clave: `documento-${d.id}`,
+      titulo: d.nombre,
+      detalle: d.tipo,
+      fecha: d.venceEl!,
+      proyecto: null,
+      enlace: '/empresa/documentos',
+    }))),
   ].sort((a, b) => a.dias - b.dias || a.clave.localeCompare(b.clave));
 }
 
@@ -176,7 +196,7 @@ export async function listar(usuario: UsuarioAutenticado, { tipo, rango, proyect
   const proyectos = new Map(todos.flatMap((v) => (v.proyecto ? [[v.proyecto.id, v.proyecto] as const] : [])));
   return {
     conteos: Object.fromEntries(RANGOS.map((r) => [r, base.filter((v) => v.dias <= hasta[r]).length])) as Record<VencimientosQuery['rango'], number>,
-    tipos: TIPOS_VENCIMIENTO.filter((t) => usuario.rol === Rol.ADMIN || !['fianzas', 'cobros', 'cotizaciones'].includes(t)),
+    tipos: TIPOS_VENCIMIENTO.filter((t) => usuario.rol === Rol.ADMIN || !['fianzas', 'cobros', 'cotizaciones', 'empresa'].includes(t)),
     proyectos: [...proyectos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
     vencimientos: base.filter((v) => v.dias <= hasta[rango]),
   };

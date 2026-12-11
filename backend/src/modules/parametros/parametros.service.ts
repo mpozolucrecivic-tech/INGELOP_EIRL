@@ -27,7 +27,9 @@ export type ClaveParametro =
   | 'aviso_entregable_dias'
   | 'factura_sin_cobrar_dias'
   | 'aviso_plazo_proyecto_dias'
-  | 'aviso_cotizacion_dias';
+  | 'aviso_cotizacion_dias'
+  | 'aviso_rnp_dias'
+  | 'aviso_documento_dias';
 
 let cache: Map<string, number> | null = null;
 

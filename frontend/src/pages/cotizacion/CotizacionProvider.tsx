@@ -33,7 +33,7 @@ const versionSchema = z.object({
     z.object({
       concepto: z.string().trim().min(2, 'Indica el concepto').max(200, 'Máximo 200 caracteres'),
       tipo: z.enum(['ADELANTO', 'ENTREGABLE', 'VALORIZACION', 'OTRO']),
-      porcentaje: numero('Indica el %').gt(0, 'Mayor a 0').max(100, 'Máximo 100'),
+      porcentaje: numero('Indica el %').gt(0, 'Mayor a 0').max(100, 'Máximo 100').refine((n) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-6, 'Máximo 2 decimales'),
       partidaClave: z.string(), // la partida se enlaza por su clave: borrar o reordenar no la descoloca
     }),
   ),

@@ -43,7 +43,10 @@ export async function nuevaVersion(req: Request, res: Response) {
 }
 
 export async function enviar(req: Request, res: Response) {
-  res.json(await service.enviar(id(req)));
+  const motivoRnp: string | undefined = req.body.motivoRnp;
+  // La auditoría guarda solo nombres de campos: este motivo es la excepción, porque justifica saltarse la regla
+  if (motivoRnp) res.locals.auditoria = { detalle: { motivoRnp } };
+  res.json(await service.enviar(id(req), req.body));
 }
 
 export async function cambiarEstado(req: Request, res: Response) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import clsx from 'clsx';
-import { Copy, FolderPlus, Pencil, Save, Send, Trash2, Trophy } from 'lucide-react';
+import { AlertTriangle, Copy, FolderPlus, Pencil, Save, Send, Trash2, Trophy, XCircle } from 'lucide-react';
 import { useCotizacion, useEliminarCotizacion, useNuevaVersion, useResultadoCotizacion } from '@/api/cotizaciones';
 import { useParametro } from '@/api/parametros';
 import { Button } from '@/components/ui/Button';
@@ -10,6 +10,7 @@ import { EstadoPlazo, nivelDe, textoDias } from '@/components/ui/EstadoPlazo';
 import { useConfirm } from '@/components/ui/Modal';
 import { SkeletonBloque } from '@/components/ui/Skeleton';
 import { ESTADO_COTIZACION, formatSoles, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
+import { textoRnp } from '@/lib/rnp';
 import { Adjuntos } from './Adjuntos';
 import { ConvertirModal } from './ConvertirModal';
 import { CotizacionProvider, useCalculo, useCotizacionActual } from './CotizacionProvider';
@@ -157,6 +158,7 @@ function Cabecera({ abrir }: { abrir: (d: Dialogo) => void }) {
   const final = ['GANADA', 'PERDIDA', 'DESIERTA'].includes(c.estado);
   const enCurso = c.estado === 'ENVIADA' || c.estado === 'EN_EVALUACION';
   const e = ESTADO_COTIZACION[c.estado];
+  const rnp = textoRnp(c.rnp, c.rubro);
 
   return (
     <header className="mb-5 rounded-lg border border-slate-200 bg-white px-4 py-5 sm:px-6">
@@ -176,6 +178,12 @@ function Cabecera({ abrir }: { abrir: (d: Dialogo) => void }) {
             <span>{c.plazoDias > 0 ? `Plazo ${c.plazoDias} días` : 'Plazo sin definir'}</span>
             <span>Validez {c.validezDias} días</span>
             {c.diasParaVencer !== null && <EstadoPlazo nivel={nivelDe(c.diasParaVencer, umbral)}>{textoDias(c.diasParaVencer)}</EstadoPlazo>}
+            {!final && rnp.nivel !== 'aldia' && (
+              <Link to="/empresa/capacidad" className="flex items-start gap-1.5 hover:underline max-sm:min-h-11 max-sm:items-center">
+                {rnp.nivel === 'vencido' ? <XCircle className="mt-0.5 size-4 shrink-0 text-vencido max-sm:mt-0" aria-hidden /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-porvencer max-sm:mt-0" aria-hidden />}
+                {rnp.texto}
+              </Link>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

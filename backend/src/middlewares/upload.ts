@@ -174,3 +174,14 @@ export const uploadAdjuntoCotizacion = crearUpload({
   validar: (_file, ext) =>
     EXTENSIONES_DOCUMENTO.includes(ext) ? null : `Formato no permitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, imágenes o ZIP`,
 });
+
+// ---------- Capacidad para postular ----------
+
+const soloDocumentos = (_file: Express.Multer.File, ext: string) =>
+  EXTENSIONES_DOCUMENTO.includes(ext) ? null : `Formato no permitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, imágenes o ZIP`;
+
+/** Conformidades y constancias de servicios prestados: <UPLOAD_DIR>/empresa/experiencias/ */
+export const uploadExperiencia = crearUpload({ carpeta: () => path.join('empresa', 'experiencias'), validar: soloDocumentos });
+
+/** Ficha RUC, vigencia de poder, constancia del RNP…: <UPLOAD_DIR>/empresa/documentos/ */
+export const uploadDocumentoEmpresa = crearUpload({ carpeta: () => path.join('empresa', 'documentos'), validar: soloDocumentos });

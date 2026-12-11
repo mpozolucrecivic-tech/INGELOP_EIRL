@@ -8,12 +8,14 @@ import { calcularTotales } from '../../utils/totales';
 import { verificarFirmaArchivo } from '../../utils/firmaArchivo';
 import { hoyEnLima } from '../notificaciones/notificaciones.service';
 import { parametros } from '../parametros/parametros.service';
+import { verificarRnp } from '../empresa/empresa.service';
 import type {
   ActualizarCotizacionInput,
   CalcularInput,
   CambiarEstadoInput,
   ConvertirInput,
   CrearCotizacionInput,
+  EnviarInput,
   GuardarVersionInput,
   ListarCotizacionesQuery,
 } from './cotizaciones.schema';
@@ -159,6 +161,8 @@ export async function obtener(id: number) {
     borrador: FINALES.includes(c.estado) ? null : (versiones.find((v) => !v.enviada) ?? null),
     vigente: versiones.find((v) => v.enviada) ?? null,
     ...vigencia(c),
+    // ¿La empresa puede postular con su RNP? Se revisa también al enviar
+    rnp: await verificarRnp(c.rubro, c.categoriaExigida),
   };
 }
 
@@ -430,8 +434,14 @@ export async function nuevaVersion(id: number, usuarioId: number) {
   return obtener(id);
 }
 
-/** Congela el borrador y lo deja como versión vigente ante el cliente */
-export async function enviar(id: number) {
+const PROBLEMA_RNP = {
+  SIN_INSCRIPCION: 'La empresa no tiene inscripción en el RNP para esta especialidad',
+  VENCIDA: 'La inscripción en el RNP para esta especialidad está vencida',
+  CATEGORIA_MENOR: 'La categoría del RNP es menor a la que piden las bases',
+} as const;
+
+/** Congela el borrador y lo deja como versión vigente ante el cliente. Si el RNP no alcanza, exige un motivo. */
+export async function enviar(id: number, { motivoRnp }: EnviarInput = {}) {
   const c = await buscar(id);
   assertNoFinal(c);
   const borrador = await prisma.cotizacionVersion.findFirst({ where: { cotizacionId: id, enviadaEn: null }, orderBy: { numero: 'desc' }, include: incluirVersion });
@@ -441,11 +451,13 @@ export async function enviar(id: number) {
   if (v.totales.total <= 0) throw invalido('partidas', 'El total de la cotización debe ser mayor a 0');
   if (c.plazoDias <= 0) throw invalido('plazoDias', 'Indica el plazo de ejecución en días');
   if (!v.hitos.length || Math.abs(v.sumaHitos - 100) > 0.001) throw invalido('hitos', `Los hitos de pago deben sumar 100 % (ahora suman ${v.sumaHitos} %)`);
+  const rnp = await verificarRnp(c.rubro, c.categoriaExigida);
+  if (rnp.problema && !motivoRnp) throw AppError.conflict(`${PROBLEMA_RNP[rnp.problema]}. Para enviarla de todos modos, indica el motivo`, { rnp });
   await prisma.$transaction(async (tx) => {
     // Atómico: si dos personas envían a la vez, solo una congela la versión
     const { count } = await tx.cotizacionVersion.updateMany({ where: { id: borrador.id, enviadaEn: null }, data: { enviadaEn: new Date() } });
     if (count === 0) throw AppError.conflict('Esta versión ya se envió');
-    await tx.cotizacion.update({ where: { id }, data: { estado: EstadoCotizacion.ENVIADA, fechaEnvio: hoyEnLima() } });
+    await tx.cotizacion.update({ where: { id }, data: { estado: EstadoCotizacion.ENVIADA, fechaEnvio: hoyEnLima(), motivoRnp: rnp.problema ? motivoRnp : null } });
   });
   return obtener(id);
 }
@@ -581,7 +593,10 @@ export async function eliminarAdjunto(id: number) {
 
 // ---------- Vencimiento (lo llama el mantenimiento de avisos) ----------
 
-/** Enviadas o en evaluación cuya validez ya pasó: pasan a VENCIDA. Devuelve las que cambiaron. */
+/**
+ * Enviadas o en evaluación cuya validez ya pasó: pasan a VENCIDA. Devuelve todas las vencidas de los últimos
+ * 30 días (no solo las recién marcadas): si el aviso falló, sale en la siguiente pasada, y la clave evita repetirlo.
+ */
 export async function marcarVencidas() {
   const hoy = hoyEnLima();
   const candidatas = await prisma.cotizacion.findMany({
@@ -592,5 +607,12 @@ export async function marcarVencidas() {
   if (vencidas.length) {
     await prisma.cotizacion.updateMany({ where: { id: { in: vencidas.map((c) => c.id) }, estado: { in: EN_CURSO } }, data: { estado: EstadoCotizacion.VENCIDA } });
   }
-  return { vencidas, porVencer: candidatas.filter((c) => !vencidas.includes(c)) };
+  const yaVencidas = await prisma.cotizacion.findMany({
+    where: { estado: EstadoCotizacion.VENCIDA, fechaEnvio: { not: null } },
+    select: { id: true, codigo: true, objeto: true, fechaEnvio: true, validezDias: true, responsableId: true },
+  });
+  // Por la fecha en que vencieron, no por la última edición: tocar una antigua no repite el aviso
+  const desde = sumarDias(hoy, -30);
+  const recientes = yaVencidas.filter((c) => sumarDias(c.fechaEnvio!, c.validezDias) >= desde);
+  return { vencidas: recientes, porVencer: candidatas.filter((c) => !vencidas.includes(c)) };
 }

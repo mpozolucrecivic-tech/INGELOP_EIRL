@@ -89,6 +89,9 @@ export const RUBRO_OBRA: Record<RubroObra, string> = {
   REPRESAS_IRRIGACIONES: 'Represas e irrigaciones',
 };
 
+/** De menor a mayor [por confirmar con la normativa vigente] */
+export const CATEGORIAS_RNP = ['A', 'B', 'C', 'D'] as const;
+
 export const TIPO_CLIENTE: Record<TipoCliente, string> = {
   MUNICIPALIDAD: 'Municipalidad',
   GOBIERNO_REGIONAL: 'Gobierno regional',
@@ -319,6 +322,7 @@ export const TIPO_VENCIMIENTO: Record<TipoVencimiento, { label: string; uno: str
   cobros: { label: 'Cobros', uno: 'Cobro' },
   plazos: { label: 'Plazos de contrato', uno: 'Plazo de contrato' },
   cotizaciones: { label: 'Validez de cotizaciones', uno: 'Cotización' },
+  empresa: { label: 'RNP y documentos de la empresa', uno: 'Empresa' },
 };
 
 export const TIPO_COBRO: Record<TipoCobro, string> = {

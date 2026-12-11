@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning } from 'lucide-react';
+import { Award, Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning } from 'lucide-react';
 import { Card, PageHeader } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 
@@ -78,6 +78,18 @@ const guias: Guia[] = [
       <>Registra la carta fianza con su banco y vencimiento. Antes de que venza, pulsa <b>Renovar</b> y anota la carta nueva.</>,
     ],
     consejo: <>En <Link to="/cobros" className={enlace}>Cobros</Link> ves todo lo pendiente de cobrar, y en <Link to="/vencimientos" className={enlace}>Vencimientos</Link>, las cartas fianza y los demás plazos por fecha. La campana avisa unos días antes (se elige en Ajustes).</>,
+  },
+  {
+    icono: <Award className="size-5" />,
+    titulo: 'Tener al día el RNP, la experiencia y los documentos',
+    admin: true,
+    pasos: [
+      <>En <Link to="/empresa/capacidad" className={enlace}>RNP y experiencia</Link>, pulsa el lápiz de cada especialidad y escribe la categoría y hasta cuándo está vigente.</>,
+      <>Al terminar un proyecto aparece ahí mismo como «sin registrar». Pulsa <b>Registrar</b>, revisa los datos y adjunta la conformidad.</>,
+      <>En <Link to="/empresa/documentos" className={enlace}>Documentos de la empresa</Link> sube los que siempre te piden, con su fecha de vencimiento. Para renovar uno, edítalo y sube el archivo nuevo.</>,
+      <>Si las bases de un procedimiento exigen una categoría, indícala en <b>Datos</b> de la cotización. Si el RNP no alcanza, al enviarla te pedirá un motivo.</>,
+    ],
+    consejo: <>La campana y <Link to="/vencimientos?tipo=empresa" className={enlace}>Vencimientos</Link> avisan antes de que algo venza.</>,
   },
   {
     icono: <FileSpreadsheet className="size-5" />,

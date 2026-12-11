@@ -436,6 +436,8 @@ model Cotizacion {
   motivoPerdida    MotivoPerdida?
   detalleResultado String?
   montoAdjudicado  Decimal?            @db.Decimal(14, 2) // si el cliente adjudica un monto distinto
+  categoriaExigida String? // categoría del RNP que piden las bases (A–D) [por confirmar con la normativa vigente]
+  motivoRnp        String? // por qué se envió aunque el RNP no alcanzaba (lo confirma la jefatura)
   responsableId    Int
   responsable      Usuario             @relation("CotizacionResponsable", fields: [responsableId], references: [id])
   proyectoId       Int?                @unique // proyecto creado al ganarla (una sola vez)
@@ -575,6 +577,7 @@ model Proyecto {
   observacionesEntidad ObservacionEntidad[]
   correspondencia      Correspondencia[]
   ampliaciones         AmpliacionPlazo[]
+  experiencias         ExperienciaAcreditada[]
 }
 
 // Usuarios (rol USUARIO) asignados a una obra: define qué proyectos pueden ver
@@ -1034,4 +1037,51 @@ model Documento {
   @@index([proyectoId, etapaId])
   @@index([usuarioId, fecha])
   @@index([fecha])
+}
+
+// ===================== Capacidad para postular =====================
+
+/// Inscripción en el RNP como consultor de obras: una fila por especialidad.
+/// La categoría es texto validado (A–D) y no un enum: la lista está por confirmar con la normativa vigente.
+model InscripcionRnp {
+  rubro         RubroObra @id
+  categoria     String
+  vigenteHasta  DateTime? @db.Date // vacía hasta que la empresa la complete: la intranet avisa de que falta
+  actualizadoEn DateTime  @updatedAt
+}
+
+/// Servicios ya prestados, con el documento que los acredita en una propuesta
+model ExperienciaAcreditada {
+  id               Int           @id @default(autoincrement())
+  proyectoId       Int? // si salió de un proyecto de la intranet
+  proyecto         Proyecto?     @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+  cliente          String
+  objeto           String
+  rubro            RubroObra
+  especialidad     Especialidad?
+  monto            Decimal       @db.Decimal(14, 2)
+  fechaConformidad DateTime      @db.Date
+  tipoDocumento    String // "Conformidad", "Constancia", "Contrato y conformidad"…
+  ruta             String?       @unique
+  nombreArchivo    String?
+  tamano           Int?
+  creadoEn         DateTime      @default(now())
+
+  @@index([rubro, fechaConformidad])
+  @@index([proyectoId])
+}
+
+/// Documentos de la empresa que piden las propuestas: ficha RUC, vigencia de poder, constancia del RNP…
+model DocumentoEmpresa {
+  id            Int       @id @default(autoincrement())
+  tipo          String
+  nombre        String
+  venceEl       DateTime? @db.Date
+  ruta          String    @unique
+  nombreArchivo String
+  tamano        Int
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+
+  @@index([venceEl])
 }

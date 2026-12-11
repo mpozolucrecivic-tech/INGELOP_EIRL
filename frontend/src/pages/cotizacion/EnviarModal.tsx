@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { CheckCircle2, CircleAlert } from 'lucide-react';
+import { Link } from 'react-router';
+import { AlertTriangle, CheckCircle2, CircleAlert } from 'lucide-react';
 import { useEnviarCotizacion } from '@/api/cotizaciones';
 import { Button } from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Field';
 import { CancelarModal, Modal } from '@/components/ui/Modal';
 import { formatNumero, formatSoles } from '@/lib/format';
+import { textoRnp } from '@/lib/rnp';
 import { useCalculo, useCotizacionActual } from './CotizacionProvider';
 
 /**
@@ -20,13 +23,16 @@ export function EnviarModal({ open, onClose, onEditarDatos }: { open: boolean; o
     { ok: sumaHitos === 100, texto: sumaHitos === 100 ? 'La forma de pago suma 100 %' : `La forma de pago suma ${formatNumero(sumaHitos)} % y debe sumar 100 %` },
     { ok: c.plazoDias > 0, texto: c.plazoDias > 0 ? `Plazo de ${c.plazoDias} días` : 'Falta el plazo de ejecución' },
   ];
-  const listo = requisitos.every((r) => r.ok);
+  const [motivo, setMotivo] = useState('');
+  const rnp = textoRnp(c.rnp, c.rubro);
+  const faltaMotivo = !!c.rnp.problema && motivo.trim().length < 10;
+  const listo = requisitos.every((r) => r.ok) && !faltaMotivo;
 
   const confirmar = async () => {
     setOcupado(true);
     try {
       if (sinGuardar && !(await guardar())) return onClose(); // los errores quedan marcados en el formulario
-      await enviar.mutateAsync();
+      await enviar.mutateAsync(c.rnp.problema ? motivo.trim() : undefined);
       onClose();
     } catch {
       /* el aviso de error lo muestra la mutación */
@@ -59,7 +65,30 @@ export function EnviarModal({ open, onClose, onEditarDatos }: { open: boolean; o
             </span>
           </li>
         ))}
+        <li className="flex items-start gap-2 text-sm text-slate-800">
+          {rnp.nivel === 'aldia' ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-aldia" aria-hidden /> : rnp.nivel === 'porvencer' ? <AlertTriangle className="mt-0.5 size-4 shrink-0 text-porvencer" aria-hidden /> : <CircleAlert className="mt-0.5 size-4 shrink-0 text-vencido" aria-hidden />}
+          <span>
+            {rnp.texto}{' '}
+            {rnp.nivel !== 'aldia' && (
+              <Link to="/empresa/capacidad" className="inline-flex items-center font-medium text-brand-700 hover:underline max-sm:min-h-11">
+                Ver RNP
+              </Link>
+            )}
+          </span>
+        </li>
       </ul>
+      {c.rnp.problema && (
+        <Textarea
+          label="Motivo para enviarla de todos modos"
+          wrapperClassName="mt-4"
+          rows={2}
+          maxLength={500}
+          placeholder="Ej. Se postula en consorcio con una empresa que tiene la categoría"
+          hint="Mínimo 10 caracteres. Queda en la cotización y en la auditoría."
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+        />
+      )}
       {c.plazoDias <= 0 && (
         <Button
           variant="secondary"

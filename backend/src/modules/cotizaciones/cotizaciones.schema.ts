@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Especialidad, EstadoCotizacion, MotivoPerdida, RubroObra, TipoCobro, TipoPartida, TipoServicio } from '../../generated/prisma/client';
 import { decimal } from '../../utils/schemas';
+import { categoriaRnp } from '../empresa/empresa.schema';
 
 const fecha = z.coerce
   .date({ invalid_type_error: 'Fecha inválida' })
@@ -22,6 +23,8 @@ const cabecera = {
   plazoDias: z.coerce.number().int('Días enteros').min(0).max(3650),
   validezDias: z.coerce.number().int('Días enteros').min(1, 'Mínimo 1 día').max(365),
   responsableId: z.coerce.number().int().positive(),
+  // Categoría del RNP que piden las bases (solo en procedimientos públicos)
+  categoriaExigida: z.preprocess(vacioANull, categoriaRnp.nullable().optional()),
 };
 
 export const crearCotizacionSchema = z.object({
@@ -84,6 +87,12 @@ export const calcularSchema = z.object({
   hitos: z.array(z.object({ porcentaje: numeroSuave })).max(50),
 });
 
+/** Motivo para enviar aunque el RNP no alcance (queda en la cotización y en la auditoría) */
+export const enviarSchema = z.preprocess(
+  (v) => v ?? {},
+  z.object({ motivoRnp: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : (v ?? undefined)), z.string().trim().min(10, 'Explica el motivo (mínimo 10 caracteres)').max(500).optional()) }),
+);
+
 // ---------- Resultado ----------
 
 const resultadoComun = { fechaResultado: z.preprocess((v) => vacioANull(v) ?? undefined, fecha.optional()), detalleResultado: textoOpcional(1000) };
@@ -126,6 +135,7 @@ export const adjuntoBodySchema = z.object({
 export type CrearCotizacionInput = z.infer<typeof crearCotizacionSchema>;
 export type ActualizarCotizacionInput = z.infer<typeof actualizarCotizacionSchema>;
 export type GuardarVersionInput = z.infer<typeof guardarVersionSchema>;
+export type EnviarInput = z.infer<typeof enviarSchema>;
 export type CalcularInput = z.infer<typeof calcularSchema>;
 export type CambiarEstadoInput = z.infer<typeof cambiarEstadoSchema>;
 export type ConvertirInput = z.infer<typeof convertirSchema>;

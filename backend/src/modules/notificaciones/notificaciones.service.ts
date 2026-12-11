@@ -4,7 +4,8 @@ import { AppError } from '../../utils/AppError';
 import type { ListarNotificacionesQuery } from './notificaciones.schema';
 import { publicarA } from '../eventos/eventos.service';
 import { marcarVencidas } from '../cotizaciones/cotizaciones.service';
-import { parametro } from '../parametros/parametros.service';
+import { parametro, parametros } from '../parametros/parametros.service';
+import { NOMBRE_RUBRO } from '../../utils/rubros';
 
 export interface NuevaNotificacion {
   tipo: string;
@@ -131,21 +132,18 @@ let enCurso: Promise<void> | null = null;
 export function mantenimiento(forzar = false): Promise<void> {
   if (!forzar && Date.now() - ultimoMantenimiento < MANTENIMIENTO_CADA_MS) return Promise.resolve();
   enCurso ??= (async () => {
-    try {
-      await recordarEntregables();
-      await recordarCartasFianza();
-      await recordarCobros();
-      await recordarObservaciones();
-      await recordarCotizaciones();
-      await recordarConformidades();
-      await recordarPlazos();
-      await prisma.notificacion.deleteMany({ where: { creadoEn: { lt: new Date(Date.now() - RETENCION_DIAS * 86_400_000) } } });
-      ultimoMantenimiento = Date.now();
-    } catch (e) {
-      console.error('[NOTIFICACIONES] Falló el mantenimiento:', e instanceof Error ? e.message : e);
-    } finally {
-      enCurso = null;
+    // Cada paso va por su cuenta: si uno falla, los demás avisos salen igual y se reintenta en la siguiente hora
+    const limpiar = () => prisma.notificacion.deleteMany({ where: { creadoEn: { lt: new Date(Date.now() - RETENCION_DIAS * 86_400_000) } } });
+    const pasos = [recordarEntregables, recordarCartasFianza, recordarCobros, recordarObservaciones, recordarCotizaciones, recordarConformidades, recordarPlazos, recordarEmpresa, limpiar];
+    for (const paso of pasos) {
+      try {
+        await paso();
+      } catch (e) {
+        console.error(`[NOTIFICACIONES] Falló ${paso.name}:`, e instanceof Error ? e.message : e);
+      }
     }
+    ultimoMantenimiento = Date.now();
+    enCurso = null;
   })();
   return enCurso;
 }
@@ -157,13 +155,15 @@ export function hoyEnLima(ahora = new Date()) {
 
 const fechaCorta = (d: Date) => d.toISOString().slice(0, 10).split('-').reverse().join('/');
 
-/** Entregables sin aprobar que vencen pronto o ya vencieron: al responsable, o a la jefatura si no tiene */
+/** Entregables pendientes que vencen pronto o ya vencieron: al responsable, o a la jefatura si no tiene */
 async function recordarEntregables() {
   const hoy = hoyEnLima();
   const limite = new Date(hoy.getTime() + (await parametro('aviso_entregable_dias')) * 86_400_000);
   const entregables = await prisma.entregable.findMany({
     where: {
-      estado: { not: EstadoRevision.APROBADO },
+      // Sin aprobar, o aprobado y devuelto por la entidad antes de su fecha límite (pasada esa fecha manda el
+      // plazo de la observación, que tiene sus propios avisos)
+      OR: [{ estado: { not: EstadoRevision.APROBADO } }, { estadoEntidad: EstadoEntidad.OBSERVADO, fechaLimite: { gte: hoy } }],
       fechaLimite: { not: null, lte: limite },
       proyecto: { estado: { not: EstadoProyecto.FINALIZADA }, archivadoEn: null },
     },
@@ -373,4 +373,38 @@ async function recordarPlazos() {
       },
     })),
   );
+}
+
+/** Inscripciones del RNP y documentos de la empresa que vencen pronto o ya vencieron: a la jefatura */
+async function recordarEmpresa() {
+  const hoy = hoyEnLima();
+  const p = await parametros('aviso_rnp_dias', 'aviso_documento_dias');
+  const hasta = (dias: number) => new Date(hoy.getTime() + dias * 86_400_000);
+  const [inscripciones, documentos] = await Promise.all([
+    prisma.inscripcionRnp.findMany({ where: { vigenteHasta: { not: null, lte: hasta(p.aviso_rnp_dias) } } }),
+    prisma.documentoEmpresa.findMany({ where: { venceEl: { not: null, lte: hasta(p.aviso_documento_dias) } }, select: { id: true, nombre: true, tipo: true, venceEl: true } }),
+  ]);
+  if (!inscripciones.length && !documentos.length) return;
+  const jefes = await jefaturas();
+  const aviso = (a: { base: string; clave: string; titulo: string; mensaje: string; enlace: string; fecha: Date }) => {
+    const vencido = a.fecha < hoy;
+    return {
+      destinatarios: jefes,
+      n: {
+        tipo: `${a.base}_${vencido ? 'VENCIDO' : 'POR_VENCER'}`,
+        titulo: `${a.titulo} ${vencido ? 'venció' : 'por vencer'}`,
+        mensaje: `${a.mensaje} · ${vencido ? 'venció' : 'vence'} el ${fechaCorta(a.fecha)}`,
+        enlace: a.enlace,
+        clave: `${a.clave}:${vencido ? 'vencido' : 'vence'}:${a.fecha.toISOString().slice(0, 10)}`,
+      },
+    };
+  };
+  await notificarLote([
+    ...inscripciones.map((i) =>
+      aviso({ base: 'RNP', clave: `rnp:${i.rubro}`, titulo: 'Inscripción del RNP', mensaje: `${NOMBRE_RUBRO[i.rubro]}, categoría ${i.categoria}`, enlace: '/empresa/capacidad', fecha: i.vigenteHasta! }),
+    ),
+    ...documentos.map((d) =>
+      aviso({ base: 'DOCUMENTO_EMPRESA', clave: `documento-empresa:${d.id}`, titulo: d.nombre, mensaje: d.tipo, enlace: '/empresa/documentos', fecha: d.venceEl! }),
+    ),
+  ]);
 }

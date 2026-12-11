@@ -12,6 +12,7 @@ import {
   cambiarEstadoSchema,
   convertirSchema,
   crearCotizacionSchema,
+  enviarSchema,
   guardarVersionSchema,
   listarCotizacionesQuery,
 } from './cotizaciones.schema';
@@ -32,7 +33,7 @@ router.delete('/cotizaciones/:id', admin, conId, controller.eliminar);
 // Versión en borrador (se guarda completa), versión nueva, envío y resultado
 router.put('/cotizaciones/:id/borrador', admin, validate({ params: idParamSchema, body: guardarVersionSchema }), controller.guardarVersion);
 router.post('/cotizaciones/:id/versiones', admin, conId, controller.nuevaVersion);
-router.post('/cotizaciones/:id/enviar', admin, conId, controller.enviar);
+router.post('/cotizaciones/:id/enviar', admin, validate({ params: idParamSchema, body: enviarSchema }), controller.enviar);
 router.post('/cotizaciones/:id/estado', admin, validate({ params: idParamSchema, body: cambiarEstadoSchema }), controller.cambiarEstado);
 router.post('/cotizaciones/:id/convertir', admin, validate({ params: idParamSchema, body: convertirSchema }), controller.convertir);
 

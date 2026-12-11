@@ -41,8 +41,14 @@ export function Historial() {
           );
         })}
       </ul>
-      {(c.fechaResultado || c.mensaje) && (
+      {(c.fechaResultado || c.mensaje || c.motivoRnp) && (
         <dl className="space-y-2 border-t border-slate-200 px-5 py-4 text-sm">
+          {c.motivoRnp && (
+            <div>
+              <dt className="text-slate-600">Enviada sin que el RNP alcanzara</dt>
+              <dd className="text-slate-900">{c.motivoRnp}</dd>
+            </div>
+          )}
           {c.fechaResultado && (
             <div>
               <dt className="text-slate-600">Resultado</dt>

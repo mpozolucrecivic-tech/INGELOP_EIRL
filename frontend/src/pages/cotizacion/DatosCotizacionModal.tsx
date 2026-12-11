@@ -10,7 +10,7 @@ import { Spinner } from '@/components/ui/Display';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { CancelarModal, Modal } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
-import { RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
+import { CATEGORIAS_RNP, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
 import type { Cotizacion, RubroObra, TipoServicio } from '@/types/api';
 
 const dias = (max: number) => z.number({ invalid_type_error: 'Indica los días', required_error: 'Indica los días' }).int('Días enteros').max(max, `Máximo ${max} días`);
@@ -20,6 +20,7 @@ const schema = z.object({
   objeto: z.string().trim().min(5, 'Describe el objeto (mínimo 5 caracteres)').max(300, 'Máximo 300 caracteres'),
   tipoServicio: z.enum(Object.keys(TIPO_SERVICIO) as [TipoServicio, ...TipoServicio[]]),
   rubro: z.enum(Object.keys(RUBRO_OBRA) as [RubroObra, ...RubroObra[]]),
+  categoriaExigida: z.enum(['', ...CATEGORIAS_RNP]),
   ubicacion: z.string().trim().max(300),
   plazoDias: dias(3650).min(1, 'Mínimo 1 día'),
   validezDias: dias(365).min(1, 'Mínimo 1 día'),
@@ -51,6 +52,7 @@ export function DatosCotizacionModal({ open, onClose, cotizacion, onCreada }: { 
       objeto: cotizacion?.objeto ?? '',
       tipoServicio: cotizacion?.tipoServicio ?? 'EXPEDIENTE_TECNICO',
       rubro: cotizacion?.rubro ?? 'EDIFICACIONES',
+      categoriaExigida: cotizacion?.categoriaExigida ?? '',
       ubicacion: cotizacion?.ubicacion ?? '',
       plazoDias: cotizacion?.plazoDias || undefined, // 0 = sin definir
       validezDias: cotizacion?.validezDias ?? validez,
@@ -60,7 +62,7 @@ export function DatosCotizacionModal({ open, onClose, cotizacion, onCreada }: { 
   }, [open, cotizacion?.id, validez, usuario?.id, reset]);
 
   const onSubmit = async (data: FormData) => {
-    const datos = { ...data, ubicacion: data.ubicacion || null };
+    const datos = { ...data, ubicacion: data.ubicacion || null, categoriaExigida: data.categoriaExigida || null };
     if (cotizacion) await actualizar.mutateAsync(datos);
     else onCreada?.(await crear.mutateAsync(datos));
     onClose();
@@ -114,6 +116,14 @@ export function DatosCotizacionModal({ open, onClose, cotizacion, onCreada }: { 
             {Object.entries(RUBRO_OBRA).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
+              </option>
+            ))}
+          </Select>
+          <Select label="Categoría del RNP que piden las bases" hint="Solo si el procedimiento la exige" error={errors.categoriaExigida?.message} {...register('categoriaExigida')}>
+            <option value="">No la exige</option>
+            {CATEGORIAS_RNP.map((x) => (
+              <option key={x} value={x}>
+                {x} o superior
               </option>
             ))}
           </Select>

@@ -1,9 +1,11 @@
 import {
+  Award,
   Briefcase,
   CalendarClock,
   Building2,
   CircleHelp,
   Contact,
+  FileCheck2,
   FileSignature,
   FileText,
   FolderKanban,
@@ -66,6 +68,8 @@ export const navGestion: NavGrupo[] = [
   {
     titulo: 'Empresa',
     items: [
+      { to: '/empresa/capacidad', label: 'RNP y experiencia', icon: Award, acceso: 'admin' },
+      { to: '/empresa/documentos', label: 'Documentos de la empresa', icon: FileCheck2, acceso: 'admin' },
       { to: '/usuarios', label: 'Usuarios', icon: KeyRound, acceso: 'admin' },
       { to: '/ajustes', label: 'Ajustes', icon: SlidersHorizontal, acceso: 'admin' },
       { to: '/auditoria', label: 'Auditoría', icon: ShieldCheck, acceso: 'admin' },
