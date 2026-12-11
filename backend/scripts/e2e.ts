@@ -263,6 +263,86 @@ async function pruebasRentabilidad(t: { A: string; U: string; adminId: number; u
   }
 }
 
+/** Fase 6: oportunidades (convocatorias y contactos directos) hasta su cotización */
+async function pruebasOportunidades(t: { A: string; U: string; adminId: number; clienteId: number; sufijo: number }) {
+  const { A, U, sufijo } = t;
+  const creadas: number[] = [];
+  const entidad = `Municipalidad E2E op ${sufijo}`;
+  try {
+    seccion('Oportunidades');
+    const base = { origen: 'CONVOCATORIA', entidad, objeto: `Expediente E2E op ${sufijo}`, nomenclatura: `CP-E2E-${sufijo}`, rubro: 'VIALES', categoriaExigida: 'D', valorReferencial: 120000.5, fechaConsultas: fechaRel(1), fechaPresentacion: fechaRel(3), fechaBuenaPro: fechaRel(9) };
+    expectStatus('USUARIO no ve oportunidades', await call('GET', '/oportunidades', { token: U }), 403);
+    expectStatus('USUARIO no crea oportunidades', await call('POST', '/oportunidades', { token: U, json: base }), 403);
+    expectStatus('oportunidades sin token', await call('GET', '/oportunidades'), 401);
+    expectStatus('sin cliente ni entidad', await call('POST', '/oportunidades', { token: A, json: { ...base, entidad: '' } }), 422);
+    expectStatus('cliente inexistente', await call('POST', '/oportunidades', { token: A, json: { ...base, clienteId: 999999 } }), 422);
+    expectStatus('categoría fuera de A–D', await call('POST', '/oportunidades', { token: A, json: { ...base, categoriaExigida: 'F' } }), 422);
+    expectStatus('presentación antes de las consultas', await call('POST', '/oportunidades', { token: A, json: { ...base, fechaConsultas: fechaRel(5) } }), 422);
+    expectStatus('buena pro antes de la presentación', await call('POST', '/oportunidades', { token: A, json: { ...base, fechaBuenaPro: fechaRel(2) } }), 422);
+    const op = await call('POST', '/oportunidades', { token: A, json: base });
+    const O = op.body.id as number;
+    creadas.push(O);
+    check('crear oportunidad', op.status === 201 && op.body.estado === 'NUEVA' && op.body.valorReferencial === 120000.5 && op.body.diasParaPresentar === 3 && op.body.cotizacion === null, op.body);
+    check('avisa si el RNP no alcanza', op.body.rnp?.categoriaExigida === 'D' && op.body.rnp.problema !== null, op.body.rnp);
+    expectStatus('editar: la fecha se compara con lo ya guardado', await call('PUT', `/oportunidades/${O}`, { token: A, json: { fechaPresentacion: fechaRel(0) } }), 422);
+    const lista = await call('GET', `/oportunidades?estado=ABIERTAS&q=cp-e2e-${sufijo}`, { token: A });
+    check('se busca por nomenclatura', lista.status === 200 && lista.body.length === 1 && lista.body[0].id === O, lista.body);
+    expectStatus('estado de filtro no válido', await call('GET', '/oportunidades?estado=OTRO', { token: A }), 422);
+
+    await mantenimiento(true);
+    const avisos = await prisma.notificacion.findMany({ where: { usuarioId: t.adminId, tipo: 'OPORTUNIDAD_PLAZO', clave: { startsWith: `oportunidad:${O}:` } } });
+    check('avisa de las consultas y de la presentación', avisos.length === 2 && avisos.every((n) => n.enlace === `/oportunidades/${O}`), avisos);
+    check('no avisa al equipo técnico', (await prisma.notificacion.count({ where: { clave: { startsWith: `oportunidad:${O}:` }, usuario: { rol: 'USUARIO' } } })) === 0);
+    const enAgenda = async () => (await call('GET', '/vencimientos?tipo=oportunidades&rango=todos', { token: A })).body.vencimientos.map((v: any) => v.clave) as string[];
+    check('aparece en Vencimientos', (await enAgenda()).filter((c) => [`consultas-${O}`, `presentacion-${O}`].includes(c)).length === 2);
+    const vU = await call('GET', '/vencimientos?rango=todos', { token: U });
+    check('el equipo no ve oportunidades en Vencimientos', !vU.body.tipos.includes('oportunidades') && !vU.body.vencimientos.some((v: any) => v.tipo === 'oportunidades'), vU.body.tipos);
+
+    expectStatus('descartar sin motivo', await call('POST', `/oportunidades/${O}/estado`, { token: A, json: { estado: 'DESCARTADA' } }), 422);
+    expectStatus('no se marca COTIZADA a mano', await call('POST', `/oportunidades/${O}/estado`, { token: A, json: { estado: 'COTIZADA' } }), 422);
+    const desc = await call('POST', `/oportunidades/${O}/estado`, { token: A, json: { estado: 'DESCARTADA', motivoDescarte: 'Plazo muy corto' } });
+    check('descartar con motivo', desc.status === 200 && desc.body.estado === 'DESCARTADA' && desc.body.motivoDescarte === 'Plazo muy corto' && desc.body.diasParaPresentar === null, desc.body);
+    check('descartada sale de Vencimientos', !(await enAgenda()).includes(`presentacion-${O}`));
+    expectStatus('descartada no se cotiza', await call('POST', `/oportunidades/${O}/cotizacion`, { token: A, json: { tipoServicio: 'EXPEDIENTE_TECNICO', tipoCliente: 'MUNICIPALIDAD' } }), 409);
+    const eva = await call('POST', `/oportunidades/${O}/estado`, { token: A, json: { estado: 'EN_EVALUACION' } });
+    check('retomarla borra el motivo', eva.body.estado === 'EN_EVALUACION' && eva.body.motivoDescarte === null, eva.body);
+    expectStatus('evaluar dos veces', await call('POST', `/oportunidades/${O}/estado`, { token: A, json: { estado: 'EN_EVALUACION' } }), 409);
+
+    expectStatus('USUARIO no cotiza', await call('POST', `/oportunidades/${O}/cotizacion`, { token: U, json: { tipoServicio: 'EXPEDIENTE_TECNICO' } }), 403);
+    expectStatus('cotizar a una entidad nueva pide su tipo', await call('POST', `/oportunidades/${O}/cotizacion`, { token: A, json: { tipoServicio: 'EXPEDIENTE_TECNICO' } }), 422);
+    const dos = await Promise.all([1, 2].map(() => call('POST', `/oportunidades/${O}/cotizacion`, { token: A, json: { tipoServicio: 'SUPERVISION', tipoCliente: 'MUNICIPALIDAD' } })));
+    check('dos clics a la vez crean una sola cotización', dos.map((r) => r.status).sort().join() === '201,409', dos.map((r) => r.body));
+    const cot = dos.find((r) => r.status === 201)!.body;
+    check('la cotización hereda los datos', cot.objeto === base.objeto && cot.rubro === 'VIALES' && cot.categoriaExigida === 'D' && cot.tipoServicio === 'SUPERVISION' && cot.cliente.nombre === entidad && cot.cliente.tipo === 'MUNICIPALIDAD' && cot.oportunidad?.id === O, cot);
+    check('el cliente se registra una sola vez', (await prisma.cliente.count({ where: { nombre: entidad } })) === 1);
+    const cotizada = await call('GET', `/oportunidades/${O}`, { token: A });
+    check('la oportunidad queda cotizada y enlazada', cotizada.body.estado === 'COTIZADA' && cotizada.body.cotizacion?.id === cot.id && cotizada.body.clienteId === cot.clienteId && cotizada.body.diasParaPresentar === 3, cotizada.body);
+    check('sigue avisando hasta enviar la propuesta', (await enAgenda()).includes(`presentacion-${O}`));
+    expectStatus('cotizar otra vez', await call('POST', `/oportunidades/${O}/cotizacion`, { token: A, json: { tipoServicio: 'SUPERVISION' } }), 409);
+    expectStatus('cotizada: la especialidad no se cambia aquí', await call('PUT', `/oportunidades/${O}`, { token: A, json: { rubro: 'EDIFICACIONES' } }), 409);
+    expectStatus('cotizada: el cliente no se cambia aquí', await call('PUT', `/oportunidades/${O}`, { token: A, json: { clienteId: null, entidad: 'Otra entidad E2E' } }), 409);
+    const reprogramada = await call('PUT', `/oportunidades/${O}`, { token: A, json: { clienteId: cot.clienteId, entidad: null, rubro: 'VIALES', categoriaExigida: 'D', fechaPresentacion: fechaRel(4) } });
+    check('cotizada: las fechas sí se reprograman', reprogramada.status === 200 && reprogramada.body.diasParaPresentar === 4, reprogramada.body);
+    expectStatus('cotizada no se descarta', await call('POST', `/oportunidades/${O}/estado`, { token: A, json: { estado: 'DESCARTADA', motivoDescarte: 'No va' } }), 409);
+    expectStatus('con cotización no se elimina', await call('DELETE', `/oportunidades/${O}`, { token: A }), 409);
+    expectStatus('un cliente con oportunidades no se elimina', await call('DELETE', `/clientes/${cot.clienteId}`, { token: A }), 409);
+    expectStatus('eliminar la cotización en borrador', await call('DELETE', `/cotizaciones/${cot.id}`, { token: A }), 204);
+    check('la oportunidad vuelve a evaluación', (await call('GET', `/oportunidades/${O}`, { token: A })).body.estado === 'EN_EVALUACION');
+    expectStatus('eliminar oportunidad', await call('DELETE', `/oportunidades/${O}`, { token: A }), 204);
+    expectStatus('oportunidad eliminada', await call('GET', `/oportunidades/${O}`, { token: A }), 404);
+
+    const directo = await call('POST', '/oportunidades', { token: A, json: { origen: 'DIRECTO', clienteId: t.clienteId, entidad: 'Sobra', objeto: `Llamada E2E op ${sufijo}` } });
+    creadas.push(directo.body.id);
+    check('contacto directo: manda el cliente registrado', directo.status === 201 && directo.body.entidad === null && directo.body.cliente.id === t.clienteId && directo.body.rnp === null, directo.body);
+    expectStatus('sin especialidad hay que indicarla al cotizar', await call('POST', `/oportunidades/${directo.body.id}/cotizacion`, { token: A, json: { tipoServicio: 'CONSULTORIA' } }), 422);
+  } finally {
+    await prisma.cotizacion.deleteMany({ where: { oportunidadId: { in: creadas } } });
+    await prisma.oportunidad.deleteMany({ where: { id: { in: creadas } } });
+    await prisma.cliente.deleteMany({ where: { nombre: entidad } });
+    await prisma.notificacion.deleteMany({ where: { tipo: 'OPORTUNIDAD_PLAZO', OR: creadas.map((i) => ({ clave: { startsWith: `oportunidad:${i}:` } })) } });
+  }
+}
+
 /** Fase 3: RNP, experiencia acreditada y documentos de la empresa. El RNP es un dato real: se deja como estaba. */
 async function pruebasEmpresa(t: { A: string; U: string; adminId: number; clienteId: number; sufijo: number }) {
   const { A, U, sufijo } = t;
@@ -1505,6 +1585,7 @@ async function main() {
   await pruebasComercial({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
   await pruebasVencimientos({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
   await pruebasEmpresa({ A, U, adminId: me.body.id, clienteId: C, sufijo });
+  await pruebasOportunidades({ A, U, adminId: me.body.id, clienteId: C, sufijo });
   await pruebasRentabilidad({ A, U, adminId: me.body.id, usuarioId, clienteId: C, sufijo });
 
   seccion('Varios');

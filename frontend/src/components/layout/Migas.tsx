@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { Link, useLocation } from 'react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCotizacion } from '@/api/cotizaciones';
+import { useOportunidad } from '@/api/oportunidades';
 import { useProyecto } from '@/api/proyectos';
 import { AREAS } from '@/pages/proyecto/secciones';
 import { seccionDe } from './navegacion';
@@ -70,12 +71,19 @@ function MigasCotizacion({ id }: { id: number }) {
   return <Ruta migas={[{ label: 'Comercial' }, { label: 'Cotizaciones', to: '/cotizaciones' }, { label: data?.codigo ?? 'Cotización' }]} />;
 }
 
+function MigasOportunidad({ id }: { id: number }) {
+  const { data } = useOportunidad(id);
+  return <Ruta migas={[{ label: 'Comercial' }, { label: 'Oportunidades', to: '/oportunidades' }, { label: data?.nomenclatura ?? data?.objeto ?? 'Oportunidad' }]} />;
+}
+
 export function Migas() {
   const { pathname } = useLocation();
   const proyecto = pathname.match(/^\/proyectos\/(\d+)\/?(.*)$/);
   if (proyecto) return <MigasProyecto id={Number(proyecto[1])} resto={proyecto[2]} />;
   const cotizacion = pathname.match(/^\/cotizaciones\/(\d+)/);
   if (cotizacion) return <MigasCotizacion id={Number(cotizacion[1])} />;
+  const oportunidad = pathname.match(/^\/oportunidades\/(\d+)/);
+  if (oportunidad) return <MigasOportunidad id={Number(oportunidad[1])} />;
   if (pathname === '/mi-cuenta') return <Ruta migas={[{ label: 'Mi cuenta' }]} />;
   return <Ruta migas={[{ label: seccionDe(pathname)?.label ?? 'Intranet' }]} />;
 }

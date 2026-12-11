@@ -17,7 +17,8 @@ import type { CategoriaRnp,
 
 // Todo cuelga de ['cotizaciones']: la lista, el detalle y el embudo se refrescan juntos
 const RAIZ = ['cotizaciones'] as const;
-const INVALIDAR = [[...RAIZ]];
+// El estado de la oportunidad y su aviso de presentación dependen de su cotización
+const INVALIDAR = [[...RAIZ], ['oportunidades'], ['vencimientos']];
 
 export interface CotizacionInput {
   clienteId: number;

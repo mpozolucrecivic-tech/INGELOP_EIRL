@@ -1,4 +1,4 @@
-import { EstadoCotizacion, EstadoMensaje, EstadoProyecto, Prisma, Rol, TipoCliente, TipoCobro, TipoServicio } from '../../generated/prisma/client';
+import { EstadoCotizacion, EstadoMensaje, EstadoOportunidad, EstadoProyecto, Prisma, Rol, TipoCliente, TipoCobro, TipoServicio } from '../../generated/prisma/client';
 import { ZodError } from 'zod';
 import { prisma } from '../../config/prisma';
 import { storage, toStorageKey } from '../../config/storage';
@@ -19,6 +19,7 @@ import type {
   GuardarVersionInput,
   ListarCotizacionesQuery,
 } from './cotizaciones.schema';
+import type { CotizarOportunidadInput } from '../oportunidades/oportunidades.schema';
 
 const DIA_MS = 86_400_000;
 const sumarDias = (d: Date, dias: number) => new Date(d.getTime() + dias * DIA_MS);
@@ -145,6 +146,7 @@ export async function obtener(id: number) {
       cliente: { select: { id: true, nombre: true, tipo: true, documento: true, contacto: true } },
       responsable: { select: { id: true, nombre: true } },
       mensaje: { select: { id: true, nombre: true, fecha: true } },
+      oportunidad: { select: { id: true, objeto: true, nomenclatura: true, fechaPresentacion: true } },
       proyecto: { select: { id: true, nombre: true } },
       adjuntos: { orderBy: { id: 'asc' }, include: { usuario: { select: { id: true, nombre: true } } } },
       versiones: { orderBy: { numero: 'desc' }, include: incluirVersion },
@@ -332,6 +334,55 @@ export async function crearDesdeMensaje(usuarioId: number, mensajeId: number) {
   return obtener(creada.id);
 }
 
+/**
+ * «Cotizar» desde una oportunidad: crea la cotización con su cliente (o lo registra con el nombre de la entidad),
+ * objeto, especialidad y categoría exigida. Una oportunidad solo tiene una cotización a la vez.
+ */
+export async function crearDesdeOportunidad(usuarioId: number, oportunidadId: number, data: CotizarOportunidadInput) {
+  const o = await prisma.oportunidad.findUnique({
+    where: { id: oportunidadId },
+    include: { cliente: { select: { activo: true } }, cotizaciones: { select: { id: true }, orderBy: { id: 'desc' }, take: 1 } },
+  });
+  if (!o) throw AppError.notFound('Oportunidad no encontrada');
+  if (o.cotizaciones[0]) throw AppError.conflict('Esta oportunidad ya tiene una cotización', { cotizacionId: o.cotizaciones[0].id });
+  if (o.estado === EstadoOportunidad.DESCARTADA) throw AppError.conflict('La oportunidad está descartada: vuelve a evaluarla antes de cotizar');
+  if (o.cliente && !o.cliente.activo) throw AppError.conflict('El cliente está inactivo: actívalo antes de cotizar');
+  const rubro = o.rubro ?? data.rubro;
+  if (!rubro) throw invalido('rubro', 'Selecciona la especialidad del RNP');
+  const existente = o.clienteId
+    ? null
+    : await prisma.cliente.findFirst({ where: { activo: true, nombre: { equals: o.entidad!, mode: 'insensitive' } }, orderBy: { id: 'asc' }, select: { id: true } });
+  if (!o.clienteId && !existente && !data.tipoCliente) throw invalido('tipoCliente', 'Indica qué tipo de cliente es, para registrarlo');
+  await assertResponsableJefatura(usuarioId);
+  const [validez, pcts] = await Promise.all([parametros('cotizacion_validez_dias'), porcentajesIniciales()]);
+
+  const creada = await prisma.$transaction(async (tx) => {
+    const clienteId = o.clienteId ?? existente?.id ?? (await tx.cliente.create({ data: { nombre: o.entidad!, tipo: data.tipoCliente! }, select: { id: true } })).id;
+    // Cambia el estado primero: con dos clics a la vez, el segundo no encuentra la oportunidad abierta
+    const { count } = await tx.oportunidad.updateMany({
+      where: { id: o.id, estado: o.estado, cotizaciones: { none: {} } },
+      data: { estado: EstadoOportunidad.COTIZADA, clienteId, entidad: null, rubro },
+    });
+    if (count === 0) throw AppError.conflict('La oportunidad cambió mientras tanto: vuelve a cargarla');
+    return tx.cotizacion.create({
+      data: {
+        codigo: await siguienteCodigo(tx),
+        clienteId,
+        oportunidadId: o.id,
+        objeto: o.objeto,
+        tipoServicio: data.tipoServicio,
+        rubro,
+        categoriaExigida: o.categoriaExigida,
+        plazoDias: 0, // se exige al enviar
+        validezDias: validez.cotizacion_validez_dias,
+        responsableId: usuarioId,
+        versiones: { create: { numero: 1, ...pcts, creadoPorId: usuarioId } },
+      },
+    });
+  });
+  return obtener(creada.id);
+}
+
 export async function actualizar(id: number, data: ActualizarCotizacionInput) {
   const c = await buscar(id);
   assertNoFinal(c);
@@ -350,8 +401,12 @@ export async function eliminar(id: number) {
   const c = await prisma.cotizacion.findUnique({ where: { id }, include: { adjuntos: true, mensaje: { select: { adjuntoRuta: true } } } });
   if (!c) throw AppError.notFound('Cotización no encontrada');
   if (c.fechaEnvio || c.estado !== EstadoCotizacion.BORRADOR) throw AppError.conflict('Solo se elimina una cotización que nunca se envió');
-  const { count } = await prisma.cotizacion.deleteMany({ where: { id, estado: EstadoCotizacion.BORRADOR, fechaEnvio: null } });
-  if (count === 0) throw AppError.conflict('La cotización cambió mientras tanto: vuelve a cargarla');
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.cotizacion.deleteMany({ where: { id, estado: EstadoCotizacion.BORRADOR, fechaEnvio: null } });
+    if (count === 0) throw AppError.conflict('La cotización cambió mientras tanto: vuelve a cargarla');
+    // Su oportunidad vuelve a quedar por decidir
+    if (c.oportunidadId) await tx.oportunidad.updateMany({ where: { id: c.oportunidadId, cotizaciones: { none: {} } }, data: { estado: EstadoOportunidad.EN_EVALUACION } });
+  });
   for (const a of c.adjuntos) {
     if (a.ruta === c.mensaje?.adjuntoRuta) continue; // el archivo sigue siendo del mensaje
     await storage.remove(a.ruta).catch((e) => console.error('[COTIZACIONES] No se pudo borrar el adjunto', a.ruta, e));

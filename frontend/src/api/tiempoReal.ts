@@ -18,7 +18,8 @@ const EXPEDIENTE: QueryKey[] = [['etapas'], ['documentos'], ...PROYECTOS];
  * pedir las que están en pantalla. Una entidad que no está en la lista refresca todo, como antes.
  */
 const CLAVES: Record<string, QueryKey[]> = {
-  cotizaciones: [['cotizaciones'], ['mensajes'], ['clientes'], ...PROYECTOS],
+  oportunidades: [['oportunidades'], ['cotizaciones'], ['clientes'], ['vencimientos']],
+  cotizaciones: [['cotizaciones'], ['oportunidades'], ['vencimientos'], ['mensajes'], ['clientes'], ...PROYECTOS],
   'adjuntos-cotizacion': [['cotizaciones']],
   contacto: [['mensajes']],
   clientes: [['clientes'], ['cotizaciones'], ...PROYECTOS],

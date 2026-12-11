@@ -20,6 +20,7 @@ import {
   Palette,
   ShieldCheck,
   SlidersHorizontal,
+  Target,
   Wallet,
   Wrench,
   type LucideIcon,
@@ -45,6 +46,7 @@ export const navGestion: NavGrupo[] = [
     titulo: 'Comercial',
     items: [
       { to: '/mensajes', label: 'Mensajes', icon: Inbox, acceso: 'admin', contador: 'mensajes' },
+      { to: '/oportunidades', label: 'Oportunidades', icon: Target, acceso: 'admin' },
       { to: '/cotizaciones', label: 'Cotizaciones', icon: FileSignature, acceso: 'admin' },
       { to: '/clientes', label: 'Clientes', icon: Briefcase, acceso: 'admin' },
     ],

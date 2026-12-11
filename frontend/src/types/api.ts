@@ -646,7 +646,7 @@ export interface SugerenciaCarta {
 
 // ---------- Vencimientos ----------
 
-export type TipoVencimiento = 'entregables' | 'etapas' | 'observaciones' | 'fianzas' | 'cobros' | 'plazos' | 'cotizaciones' | 'empresa';
+export type TipoVencimiento = 'entregables' | 'etapas' | 'observaciones' | 'fianzas' | 'cobros' | 'plazos' | 'oportunidades' | 'cotizaciones' | 'empresa';
 export type RangoVencimiento = 'semana' | 'mes' | '30dias' | 'vencidos' | 'todos';
 
 export interface Vencimiento {
@@ -892,6 +892,7 @@ export interface AdjuntoCotizacion {
 export interface Cotizacion extends CotizacionBase {
   cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo' | 'documento' | 'contacto'>;
   mensaje: { id: number; nombre: string; fecha: string } | null;
+  oportunidad: { id: number; objeto: string; nomenclatura: string | null; fechaPresentacion: string | null } | null;
   adjuntos: AdjuntoCotizacion[];
   versiones: CotizacionVersion[];
   borrador: CotizacionVersion | null;
@@ -901,6 +902,38 @@ export interface Cotizacion extends CotizacionBase {
   /** Por qué se envió aunque el RNP no alcanzaba */
   motivoRnp: string | null;
   rnp: VerificacionRnp;
+}
+
+// ---------- Oportunidades ----------
+
+export type OrigenOportunidad = 'WEB' | 'CONVOCATORIA' | 'DIRECTO';
+export type EstadoOportunidad = 'NUEVA' | 'EN_EVALUACION' | 'DESCARTADA' | 'COTIZADA';
+
+export interface Oportunidad {
+  id: number;
+  origen: OrigenOportunidad;
+  estado: EstadoOportunidad;
+  clienteId: number | null;
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo'> | null;
+  /** Nombre, mientras no sea cliente */
+  entidad: string | null;
+  objeto: string;
+  tipoProcedimiento: string | null;
+  nomenclatura: string | null;
+  valorReferencial: number | null;
+  rubro: RubroObra | null;
+  categoriaExigida: CategoriaRnp | null;
+  fechaConsultas: string | null;
+  fechaPresentacion: string | null;
+  fechaBuenaPro: string | null;
+  motivoDescarte: string | null;
+  cotizacion: { id: number; codigo: string; estado: EstadoCotizacion } | null;
+  /** null si la propuesta ya salió, se descartó o no tiene fecha */
+  diasParaPresentar: number | null;
+}
+export interface OportunidadDetalle extends Oportunidad {
+  /** null si aún no tiene especialidad */
+  rnp: VerificacionRnp | null;
 }
 
 export interface ResumenComercial {
@@ -926,6 +959,7 @@ export interface ResultadoBusqueda {
   proyectos: { id: number; nombre: string; archivadoEn: string | null; cliente: { nombre: string } }[];
   clientes: { id: number; nombre: string; documento: string | null }[];
   cotizaciones: { id: number; codigo: string; objeto: string; estado: EstadoCotizacion }[];
+  oportunidades: { id: number; objeto: string; nomenclatura: string | null; estado: EstadoOportunidad }[];
 }
 
 // ---------- Capacidad para postular ----------

@@ -1,4 +1,4 @@
-import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion, EstadoCotizacion, MotivoPerdida, TipoCobro, TipoPartida, EstadoEntidad, TipoVencimiento } from '@/types/api';
+import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion, EstadoCotizacion, EstadoOportunidad, OrigenOportunidad, MotivoPerdida, TipoCobro, TipoPartida, EstadoEntidad, TipoVencimiento } from '@/types/api';
 
 const soles = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 });
 const solesCorto = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', notation: 'compact', maximumFractionDigits: 1 });
@@ -294,6 +294,19 @@ export const ESTADO_COTIZACION: Record<EstadoCotizacion, { label: string; color:
   VENCIDA: { label: 'Vencida', color: 'amber' },
 };
 
+export const ESTADO_OPORTUNIDAD: Record<EstadoOportunidad, { label: string; color: 'slate' | 'blue' | 'violet' | 'green' }> = {
+  NUEVA: { label: 'Nueva', color: 'blue' },
+  EN_EVALUACION: { label: 'En evaluación', color: 'violet' },
+  COTIZADA: { label: 'Cotizada', color: 'green' },
+  DESCARTADA: { label: 'Descartada', color: 'slate' },
+};
+
+export const ORIGEN_OPORTUNIDAD: Record<OrigenOportunidad, string> = {
+  CONVOCATORIA: 'Convocatoria pública',
+  DIRECTO: 'Contacto directo',
+  WEB: 'Página web',
+};
+
 export const MOTIVO_PERDIDA: Record<MotivoPerdida, string> = {
   PRECIO: 'Precio',
   PUNTAJE_TECNICO: 'Puntaje técnico',
@@ -321,6 +334,7 @@ export const TIPO_VENCIMIENTO: Record<TipoVencimiento, { label: string; uno: str
   fianzas: { label: 'Cartas fianza', uno: 'Carta fianza' },
   cobros: { label: 'Cobros', uno: 'Cobro' },
   plazos: { label: 'Plazos de contrato', uno: 'Plazo de contrato' },
+  oportunidades: { label: 'Oportunidades', uno: 'Oportunidad' },
   cotizaciones: { label: 'Validez de cotizaciones', uno: 'Cotización' },
   empresa: { label: 'RNP y documentos de la empresa', uno: 'Empresa' },
 };

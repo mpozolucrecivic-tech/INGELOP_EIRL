@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Award, Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning, Wallet } from 'lucide-react';
+import { Award, Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning, Target, Wallet } from 'lucide-react';
 import { Card, PageHeader } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 
@@ -41,6 +41,17 @@ const guias: Guia[] = [
       <>¿Te equivocaste? En <b>Versiones anteriores</b> puedes recuperar cualquier versión guardada.</>,
     ],
     consejo: <>Las fotos se suben una vez en <Link to="/biblioteca" className={enlace}>Fotos</Link> y luego se eligen con «Poner una foto». Los servicios, proyectos realizados y datos de contacto se cambian desde sus tarjetas en Mi página web.</>,
+  },
+  {
+    icono: <Target className="size-5" />,
+    titulo: 'Seguir una convocatoria hasta cotizarla',
+    admin: true,
+    pasos: [
+      <>En <Link to="/oportunidades" className={enlace}>Oportunidades</Link>, pulsa <b>Nueva oportunidad</b> y copia de las bases el objeto, la especialidad, la categoría y las fechas.</>,
+      <>Al abrirla verás si tu RNP alcanza para postular. La campana avisa antes de las consultas y de la presentación.</>,
+      <>Si vas a postular, pulsa <b>Cotizar</b>: la cotización se crea con esos datos. Si no, pulsa <b>Descartar</b> y escribe el motivo.</>,
+    ],
+    consejo: <>También sirve para los pedidos que llegan por teléfono: elige «Contacto directo».</>,
   },
   {
     icono: <Building2 className="size-5" />,

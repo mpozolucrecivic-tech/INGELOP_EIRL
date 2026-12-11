@@ -9,7 +9,7 @@ import { Badge, ErrorState } from '@/components/ui/Display';
 import { EstadoPlazo, nivelDe, textoDias } from '@/components/ui/EstadoPlazo';
 import { useConfirm } from '@/components/ui/Modal';
 import { SkeletonBloque } from '@/components/ui/Skeleton';
-import { ESTADO_COTIZACION, formatSoles, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
+import { ESTADO_COTIZACION, formatFecha, formatSoles, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
 import { textoRnp } from '@/lib/rnp';
 import { Adjuntos } from './Adjuntos';
 import { ConvertirModal } from './ConvertirModal';
@@ -177,6 +177,11 @@ function Cabecera({ abrir }: { abrir: (d: Dialogo) => void }) {
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700">
             <span>{c.plazoDias > 0 ? `Plazo ${c.plazoDias} días` : 'Plazo sin definir'}</span>
             <span>Validez {c.validezDias} días</span>
+            {c.oportunidad && (
+              <Link to={`/oportunidades/${c.oportunidad.id}`} className="inline-flex items-center font-medium text-brand-700 hover:underline max-sm:min-h-11">
+                {c.oportunidad.fechaPresentacion && c.estado === 'BORRADOR' ? `Se presenta el ${formatFecha(c.oportunidad.fechaPresentacion)}` : 'Ver oportunidad'}
+              </Link>
+            )}
             {c.diasParaVencer !== null && <EstadoPlazo nivel={nivelDe(c.diasParaVencer, umbral)}>{textoDias(c.diasParaVencer)}</EstadoPlazo>}
             {!final && rnp.nivel !== 'aldia' && (
               <Link to="/empresa/capacidad" className="flex items-start gap-1.5 hover:underline max-sm:min-h-11 max-sm:items-center">

@@ -5,6 +5,7 @@ import type { ListarNotificacionesQuery } from './notificaciones.schema';
 import { publicarA } from '../eventos/eventos.service';
 import { marcarVencidas } from '../cotizaciones/cotizaciones.service';
 import { parametro, parametros } from '../parametros/parametros.service';
+import { SIN_PRESENTAR } from '../oportunidades/oportunidades.service';
 import { NOMBRE_RUBRO } from '../../utils/rubros';
 
 export interface NuevaNotificacion {
@@ -134,7 +135,7 @@ export function mantenimiento(forzar = false): Promise<void> {
   enCurso ??= (async () => {
     // Cada paso va por su cuenta: si uno falla, los demás avisos salen igual y se reintenta en la siguiente hora
     const limpiar = () => prisma.notificacion.deleteMany({ where: { creadoEn: { lt: new Date(Date.now() - RETENCION_DIAS * 86_400_000) } } });
-    const pasos = [recordarEntregables, recordarCartasFianza, recordarCobros, recordarObservaciones, recordarCotizaciones, recordarConformidades, recordarPlazos, recordarEmpresa, limpiar];
+    const pasos = [recordarEntregables, recordarCartasFianza, recordarCobros, recordarObservaciones, recordarCotizaciones, recordarConformidades, recordarPlazos, recordarEmpresa, recordarOportunidades, limpiar];
     for (const paso of pasos) {
       try {
         await paso();
@@ -407,4 +408,41 @@ async function recordarEmpresa() {
       aviso({ base: 'DOCUMENTO_EMPRESA', clave: `documento-empresa:${d.id}`, titulo: d.nombre, mensaje: d.tipo, enlace: '/empresa/documentos', fecha: d.venceEl! }),
     ),
   ]);
+}
+
+/** Consultas y presentación de propuestas que están por cumplirse, mientras la propuesta no haya salido: a la jefatura */
+async function recordarOportunidades() {
+  const hoy = hoyEnLima();
+  const pronto = { gte: hoy, lte: new Date(hoy.getTime() + (await parametro('aviso_oportunidad_dias')) * 86_400_000) };
+  const oportunidades = await prisma.oportunidad.findMany({
+    where: { ...SIN_PRESENTAR, AND: { OR: [{ fechaConsultas: pronto }, { fechaPresentacion: pronto }] } },
+    select: { id: true, objeto: true, entidad: true, fechaConsultas: true, fechaPresentacion: true, cliente: { select: { nombre: true } } },
+  });
+  if (!oportunidades.length) return;
+  const jefes = await jefaturas();
+  await notificarLote(
+    oportunidades.flatMap((o) =>
+      (
+        [
+          ['consultas', 'Consultas a las bases', o.fechaConsultas],
+          ['presentacion', 'Presentación de propuesta', o.fechaPresentacion],
+        ] as const
+      ).flatMap(([clave, titulo, fecha]) =>
+        fecha && fecha >= pronto.gte && fecha <= pronto.lte
+          ? [
+              {
+                destinatarios: jefes,
+                n: {
+                  tipo: 'OPORTUNIDAD_PLAZO',
+                  titulo: `${titulo}: ${fechaCorta(fecha)}`,
+                  mensaje: [o.cliente?.nombre ?? o.entidad, o.objeto].filter(Boolean).join(' · '),
+                  enlace: `/oportunidades/${o.id}`,
+                  clave: `oportunidad:${o.id}:${clave}:${fecha.toISOString().slice(0, 10)}`,
+                },
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
 }

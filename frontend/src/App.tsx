@@ -29,6 +29,8 @@ const GastosEmpresaPage = lazy(() => import('@/pages/GastosEmpresaPage'));
 const MiCuentaPage = lazy(() => import('@/pages/MiCuentaPage'));
 const CobrosPage = lazy(() => import('@/pages/CobrosPage'));
 const VencimientosPage = lazy(() => import('@/pages/VencimientosPage'));
+const OportunidadesPage = lazy(() => import('@/pages/OportunidadesPage'));
+const OportunidadPage = lazy(() => import('@/pages/oportunidad/OportunidadPage'));
 const CotizacionesPage = lazy(() => import('@/pages/CotizacionesPage'));
 const CotizacionPage = lazy(() => import('@/pages/cotizacion/CotizacionPage'));
 const CapacidadPage = lazy(() => import('@/pages/empresa/CapacidadPage'));
@@ -100,6 +102,8 @@ export default function App() {
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/clientes" element={<ClientesPage />} />
             <Route path="/gastos-empresa" element={<GastosEmpresaPage />} />
+            <Route path="/oportunidades" element={<OportunidadesPage />} />
+            <Route path="/oportunidades/:id" element={<OportunidadPage />} />
             <Route path="/cotizaciones" element={<CotizacionesPage />} />
             <Route path="/cotizaciones/:id" element={<CotizacionPage />} />
             <Route path="/cobros" element={<CobrosPage />} />

@@ -422,6 +422,8 @@ model Cotizacion {
   codigo           String              @unique // COT-NNN-AAAA, correlativo que se reinicia cada año
   clienteId        Int
   cliente          Cliente             @relation(fields: [clienteId], references: [id])
+  oportunidadId    Int? // oportunidad comercial de la que salió
+  oportunidad      Oportunidad?        @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
   mensajeId        Int?                @unique // solicitud de la web que la originó
   mensaje          MensajeContacto?    @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
   objeto           String
@@ -449,6 +451,46 @@ model Cotizacion {
 
   @@index([estado, fechaEnvio])
   @@index([clienteId])
+  @@index([oportunidadId])
+}
+
+// ---------- Oportunidades: convocatorias y contactos, antes de cotizar ----------
+
+enum OrigenOportunidad {
+  WEB
+  CONVOCATORIA
+  DIRECTO
+}
+
+enum EstadoOportunidad {
+  NUEVA
+  EN_EVALUACION
+  DESCARTADA
+  COTIZADA
+}
+
+model Oportunidad {
+  id                Int               @id @default(autoincrement())
+  origen            OrigenOportunidad
+  estado            EstadoOportunidad @default(NUEVA)
+  clienteId         Int?
+  cliente           Cliente?          @relation(fields: [clienteId], references: [id])
+  entidad           String? // nombre, si aún no es cliente
+  objeto            String
+  tipoProcedimiento String? // [por confirmar con la normativa vigente: Ley 32069 y su reglamento]
+  nomenclatura      String? // código del proceso
+  valorReferencial  Decimal?          @db.Decimal(14, 2)
+  rubro             RubroObra?
+  categoriaExigida  String? // categoría del RNP que piden las bases (A–D) [por confirmar con la normativa vigente]
+  fechaConsultas    DateTime?         @db.Date
+  fechaPresentacion DateTime?         @db.Date
+  fechaBuenaPro     DateTime?         @db.Date
+  motivoDescarte    String?
+  cotizaciones      Cotizacion[]
+  creadoEn          DateTime          @default(now())
+  actualizadoEn     DateTime          @updatedAt
+
+  @@index([estado, fechaPresentacion])
 }
 
 model CotizacionVersion {
@@ -522,18 +564,19 @@ model AdjuntoCotizacion {
 }
 
 model Cliente {
-  id           Int          @id @default(autoincrement())
-  tipo         TipoCliente  @default(EMPRESA_PRIVADA)
-  nombre       String // razón social, entidad o nombre completo
-  documento    String?      @unique // RUC o DNI
-  contacto     String? // persona de contacto
-  telefono     String?
-  email        String?
-  direccion    String?
-  activo       Boolean      @default(true)
-  creadoEn     DateTime     @default(now())
-  proyectos    Proyecto[]
-  cotizaciones Cotizacion[]
+  id            Int           @id @default(autoincrement())
+  tipo          TipoCliente   @default(EMPRESA_PRIVADA)
+  nombre        String // razón social, entidad o nombre completo
+  documento     String?       @unique // RUC o DNI
+  contacto      String? // persona de contacto
+  telefono      String?
+  email         String?
+  direccion     String?
+  activo        Boolean       @default(true)
+  creadoEn      DateTime      @default(now())
+  proyectos     Proyecto[]
+  cotizaciones  Cotizacion[]
+  oportunidades Oportunidad[]
 }
 
 model Proyecto {
@@ -890,9 +933,9 @@ model DatoSitio {
 
 // Proyectos realizados que muestra la web (portafolio público, distinto de los proyectos de la intranet)
 model ProyectoWeb {
-  id            Int      @id @default(autoincrement())
+  id            Int                    @id @default(autoincrement())
   sitioId       Int
-  sitio         Sitio    @relation(fields: [sitioId], references: [id], onDelete: Restrict)
+  sitio         Sitio                  @relation(fields: [sitioId], references: [id], onDelete: Restrict)
   titulo        String
   cliente       String?
   ubicacion     String?
@@ -903,10 +946,10 @@ model ProyectoWeb {
   experienciaId Int?                   @unique
   experiencia   ExperienciaAcreditada? @relation(fields: [experienciaId], references: [id], onDelete: SetNull)
   foto          String? // key del archivo en UPLOAD_DIR (portafolio/...)
-  orden         Int      @default(0)
-  activo        Boolean  @default(true)
-  creadoEn      DateTime @default(now())
-  actualizadoEn DateTime @updatedAt
+  orden         Int                    @default(0)
+  activo        Boolean                @default(true)
+  creadoEn      DateTime               @default(now())
+  actualizadoEn DateTime               @updatedAt
 
   @@index([sitioId, activo, orden])
 }

@@ -2,12 +2,12 @@ import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type Key
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import clsx from 'clsx';
-import { Archive, Briefcase, Building2, CornerDownLeft, FileSignature, Loader2, Search, X, type LucideIcon } from 'lucide-react';
+import { Archive, Briefcase, Building2, CornerDownLeft, FileSignature, Loader2, Search, Target, X, type LucideIcon } from 'lucide-react';
 import { useBuscar } from '@/api/buscar';
 import { IconButton } from '@/components/ui/Button';
 import { useCapaModal } from '@/components/ui/useCapaModal';
 import { useAuth } from '@/context/AuthContext';
-import { ESTADO_COTIZACION } from '@/lib/format';
+import { ESTADO_COTIZACION, ESTADO_OPORTUNIDAD } from '@/lib/format';
 import { pedirSalida } from '@/lib/salida';
 import { navGestion, navWeb, puedeVer } from './navegacion';
 
@@ -78,6 +78,7 @@ function Dialogo({ onClose }: { onClose: () => void }) {
     return [
       ...data.proyectos.map((p) => ({ id: `p${p.id}`, grupo: 'Proyectos', label: p.nombre, detalle: p.cliente.nombre, to: `/proyectos/${p.id}`, icon: p.archivadoEn ? Archive : Building2 })),
       ...data.cotizaciones.map((c) => ({ id: `c${c.id}`, grupo: 'Cotizaciones', label: `${c.codigo} · ${c.objeto}`, detalle: ESTADO_COTIZACION[c.estado].label, to: `/cotizaciones/${c.id}`, icon: FileSignature })),
+      ...data.oportunidades.map((o) => ({ id: `o${o.id}`, grupo: 'Oportunidades', label: o.nomenclatura ? `${o.nomenclatura} · ${o.objeto}` : o.objeto, detalle: ESTADO_OPORTUNIDAD[o.estado].label, to: `/oportunidades/${o.id}`, icon: Target })),
       ...data.clientes.map((c) => ({ id: `k${c.id}`, grupo: 'Clientes', label: c.nombre, detalle: c.documento ?? undefined, to: `/clientes?q=${encodeURIComponent(c.nombre)}`, icon: Briefcase })),
       ...secciones,
     ];

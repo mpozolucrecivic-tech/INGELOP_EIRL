@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { emptyToUndefined } from '../../utils/schemas';
 
-export const TIPOS_VENCIMIENTO = ['entregables', 'etapas', 'observaciones', 'fianzas', 'cobros', 'plazos', 'cotizaciones', 'empresa'] as const;
+export const TIPOS_VENCIMIENTO = ['entregables', 'etapas', 'observaciones', 'fianzas', 'cobros', 'plazos', 'oportunidades', 'cotizaciones', 'empresa'] as const;
 /** Todos incluyen lo ya vencido; cambian hasta dónde miran: domingo, fin de mes, 30 días o sin límite */
 export const RANGOS = ['semana', 'mes', '30dias', 'vencidos', 'todos'] as const;
 

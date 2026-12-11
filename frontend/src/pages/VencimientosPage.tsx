@@ -35,7 +35,7 @@ export default function VencimientosPage() {
     <>
       <PageHeader
         title="Vencimientos"
-        subtitle={esAdmin ? 'Entregables, observaciones, cartas fianza, cobros, plazos, cotizaciones y documentos de toda la empresa, por fecha.' : 'Tus entregables, etapas, observaciones y plazos, por fecha.'}
+        subtitle={esAdmin ? 'Entregables, observaciones, cartas fianza, cobros, plazos, oportunidades, cotizaciones y documentos de toda la empresa, por fecha.' : 'Tus entregables, etapas, observaciones y plazos, por fecha.'}
       />
 
       <div className="mb-5 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 lg:flex-row lg:items-center">

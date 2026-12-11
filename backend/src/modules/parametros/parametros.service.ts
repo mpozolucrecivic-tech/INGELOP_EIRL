@@ -30,6 +30,7 @@ export type ClaveParametro =
   | 'aviso_cotizacion_dias'
   | 'aviso_rnp_dias'
   | 'aviso_documento_dias'
+  | 'aviso_oportunidad_dias'
   | 'costo_aviso_pct'
   | 'costo_limite_pct';
 

@@ -48,6 +48,7 @@ const GRUPOS: Record<string, string> = {
   portafolio: 'Web: proyectos realizados',
   cms: 'Web: editor de páginas (CMS)',
   notificaciones: 'Notificaciones',
+  oportunidades: 'Comercial: oportunidades',
   cotizaciones: 'Comercial: cotizaciones',
   'adjuntos-cotizacion': 'Comercial: cotizaciones',
   mensajes: 'Web: contacto',
