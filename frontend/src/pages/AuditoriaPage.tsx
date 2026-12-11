@@ -192,7 +192,7 @@ export default function AuditoriaPage() {
                     </td>
                     <td className={`${td} text-sm text-slate-600`}>
                       {r.modulo}
-                      {r.registroId && <span className="text-slate-400"> #{r.registroId}</span>}
+                      {r.registroId && <span className="text-slate-500"> #{r.registroId}</span>}
                     </td>
                     <td className={td}>{r.resultado === 'EXITO' ? <Badge color="green">Correcto</Badge> : <Badge color="red">Fallido</Badge>}</td>
                     <td className={`${td} font-mono text-xs`}>{r.ip ?? '—'}</td>

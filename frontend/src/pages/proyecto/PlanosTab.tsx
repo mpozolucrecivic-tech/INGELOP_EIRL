@@ -199,7 +199,7 @@ export default function PlanosTab({ proyectoId }: { proyectoId: number }) {
                             <span className="block text-xs text-slate-500">{formatFecha(p.ultimaVersion.fecha)}</span>
                           </button>
                         ) : (
-                          <span className="text-xs text-slate-400">Sin archivo</span>
+                          <span className="text-xs text-slate-500">Sin archivo</span>
                         )}
                       </td>
                       <td className={`${td} text-slate-600`}>{p.responsable?.nombre ?? '—'}</td>
@@ -386,7 +386,7 @@ function NuevoPlanoModal({ proyectoId, open, onClose, esAdmin }: { proyectoId: n
         )}
         <div className="col-span-2">
           <p className="mb-1.5 text-sm font-medium text-slate-700">
-            Archivo <span className="font-normal text-slate-400">(opcional)</span>
+            Archivo <span className="font-normal text-slate-500">(opcional)</span>
           </p>
           <SelectorArchivo archivo={archivo} onChange={setArchivo} />
         </div>

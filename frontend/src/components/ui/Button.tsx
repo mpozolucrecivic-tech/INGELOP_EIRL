@@ -19,9 +19,10 @@ const variants: Record<Variant, string> = {
   danger: 'border border-red-600 bg-red-600 text-white hover:border-red-500 hover:bg-red-500 focus-visible:ring-red-500',
 };
 
+// Por debajo de 640 px, 44 px de alto: el objetivo táctil recomendado en el celular
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
+  sm: 'h-8 max-sm:h-11 px-3 text-sm gap-1.5',
+  md: 'h-10 max-sm:h-11 px-4 text-sm gap-2',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -66,7 +67,8 @@ export function IconButton({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={clsx(
-        'inline-flex size-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900',
+        // max-sm: gana también al tamaño que pase quien lo usa (p. ej. size-7 en tarjetas densas)
+        'inline-flex size-8 max-sm:size-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-40',
         className,
       )}

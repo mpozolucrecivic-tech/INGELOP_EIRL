@@ -119,7 +119,7 @@ function SelectorPanel({ panel, onNavigate }: { panel: Panel; onNavigate?: () =>
           aria-pressed={panel === valor}
           onClick={() => { navigate(to); onNavigate?.(); }}
           className={clsx(
-            'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+            'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
             panel === valor ? 'bg-brand-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
           )}
         >
@@ -138,7 +138,7 @@ function SelectorWeb() {
   if (!hayVarias || !sitio) return null;
   return (
     <div className="mx-1 -mt-2 mb-5">
-      <label htmlFor="selector-web" className="block px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+      <label htmlFor="selector-web" className="block px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
         Web que editas
       </label>
       <select
@@ -211,7 +211,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <nav className="flex-1 space-y-5 overflow-y-auto pb-4" aria-label="Navegación principal">
         {grupos.map((grupo, index) => (
           <div key={grupo.titulo ?? index} className="space-y-1">
-            {grupo.titulo && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">{grupo.titulo}</p>}
+            {grupo.titulo && <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">{grupo.titulo}</p>}
             {grupo.items.map(({ to, label, icon: Icon, end, contador }) => (
               <NavLink
                 key={to}
@@ -264,7 +264,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </NavLink>
           <button
             onClick={logout}
-            className="rounded-md p-2 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="inline-flex size-11 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 sm:size-8"
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
           >
@@ -310,7 +310,7 @@ export function AppLayout() {
           <aside className="absolute inset-y-0 left-0 w-72 shadow-2xl" aria-label="Menú móvil">
             <button
               onClick={() => setMenuAbierto(false)}
-              className="absolute right-3 top-4 z-10 rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
+              className="absolute right-2 top-2.5 z-10 inline-flex size-11 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white sm:right-3 sm:top-4 sm:size-8"
               aria-label="Cerrar menú"
             >
               <X className="size-5" />
@@ -324,14 +324,14 @@ export function AppLayout() {
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:h-16 lg:px-8">
           <button
             onClick={() => setMenuAbierto(true)}
-            className="rounded-md p-1.5 text-slate-600 hover:bg-slate-100 lg:hidden"
+            className="-ml-2 inline-flex size-11 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 sm:ml-0 sm:size-8 lg:hidden"
             aria-label="Abrir menú"
           >
             <Menu className="size-5" />
           </button>
           <img src="/logo.svg?v=2" alt="" className="size-7 lg:hidden" />
           <span className="text-sm font-semibold text-slate-700">{nombreSeccion(location.pathname)}</span>
-          <span className="ml-auto hidden text-xs font-medium uppercase tracking-wide text-slate-400 sm:block">
+          <span className="ml-auto hidden text-xs font-medium uppercase tracking-wide text-slate-500 sm:block">
             {panelWeb ? 'Panel de la página web' : 'Gestión de proyectos y documentos'}
           </span>
           <div className="ml-auto sm:ml-2">

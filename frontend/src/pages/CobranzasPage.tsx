@@ -29,7 +29,7 @@ function Pestanas<T extends string>({ opciones, valor, onChange, etiqueta }: { o
           aria-pressed={valor === o.valor}
           onClick={() => onChange(o.valor)}
           className={clsx(
-            'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+            'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11',
             valor === o.valor ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
           )}
         >

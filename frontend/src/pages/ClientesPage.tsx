@@ -71,7 +71,7 @@ export default function ClientesPage() {
             </thead>
             <tbody>
               {clientes.map((c) => (
-                <tr key={c.id} className={c.activo ? 'hover:bg-slate-50' : 'text-slate-400'}>
+                <tr key={c.id} className={c.activo ? 'hover:bg-slate-50' : 'text-slate-500'}>
                   <td className={td}>
                     <span className="font-medium text-slate-900">{c.nombre}</span>
                     {!c.activo && (
@@ -107,7 +107,7 @@ export default function ClientesPage() {
                         {c._count.proyectos}
                       </Link>
                     ) : (
-                      <span className="text-slate-400">0</span>
+                      <span className="text-slate-500">0</span>
                     )}
                   </td>
                   <td className={td}>

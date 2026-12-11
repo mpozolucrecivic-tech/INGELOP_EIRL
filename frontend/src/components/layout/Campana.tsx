@@ -52,7 +52,7 @@ export function Campana() {
     <div className="relative" ref={panel}>
       <button
         onClick={() => setAbierta((a) => !a)}
-        className="relative rounded-md p-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        className="relative inline-flex size-11 items-center justify-center rounded-md text-slate-600 sm:size-9 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
         aria-label={noLeidas ? `Notificaciones: ${noLeidas} sin leer` : 'Notificaciones'}
         aria-expanded={abierta}
       >
@@ -93,7 +93,7 @@ export function Campana() {
                       <span className="min-w-0 flex-1">
                         <span className={clsx('block text-sm', n.leidaEn ? 'text-slate-600' : 'font-semibold text-slate-900')}>{n.titulo}</span>
                         {n.mensaje && <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500">{n.mensaje}</span>}
-                        <span className="mt-1 block text-[11px] text-slate-400">{haceCuanto(n.creadoEn)}</span>
+                        <span className="mt-1 block text-[11px] text-slate-500">{haceCuanto(n.creadoEn)}</span>
                       </span>
                     </button>
                   </li>

@@ -39,7 +39,7 @@ function PrimerosPasos({ data }: { data: DashboardGeneral }) {
             <Link to={p.to} className="flex items-center gap-3 px-5 py-3 hover:bg-slate-50">
               {p.hecho ? <CheckCircle2 className="size-5 shrink-0 text-emerald-500" /> : <Circle className="size-5 shrink-0 text-slate-300" />}
               <div className="min-w-0 flex-1">
-                <p className={clsx('text-sm font-medium', p.hecho ? 'text-slate-400 line-through' : 'text-slate-900')}>{p.texto}</p>
+                <p className={clsx('text-sm font-medium', p.hecho ? 'text-slate-500 line-through' : 'text-slate-900')}>{p.texto}</p>
                 {!p.hecho && <p className="text-xs text-slate-500">{p.detalle}</p>}
               </div>
               {!p.hecho && <ChevronRight className="size-4 text-slate-400" />}
@@ -129,7 +129,7 @@ export default function DashboardPage() {
                           {ESPECIALIDAD[p.especialidad].label} · {p.proyecto.nombre}
                         </p>
                       </div>
-                      <span className="text-xs text-slate-400">{formatFecha(p.actualizadoEn)}</span>
+                      <span className="text-xs text-slate-500">{formatFecha(p.actualizadoEn)}</span>
                     </Link>
                   </li>
                 ))}

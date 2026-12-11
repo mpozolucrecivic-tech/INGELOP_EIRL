@@ -78,7 +78,7 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
           <ul className="divide-y divide-slate-100">
             {entregables!.map((e, i) => (
               <li key={e.id} className={clsx('flex flex-wrap items-center gap-3 px-5 py-3', e.vencido && 'bg-red-50/40')}>
-                <span className="w-6 text-right text-xs tabular-nums text-slate-400">{i + 1}</span>
+                <span className="w-6 text-right text-xs tabular-nums text-slate-500">{i + 1}</span>
                 <span className="shrink-0">
                   {e.estado === 'APROBADO' ? <CheckCircle2 className="size-5 text-emerald-500" /> : <span className="block size-5 rounded-full border-2 border-slate-300" />}
                 </span>
@@ -101,7 +101,7 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
                   <select
                     value={e.estado}
                     onChange={(ev) => actualizar.mutate({ id: e.id, estado: ev.target.value as EstadoRevision })}
-                    className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm"
+                    className="h-8 max-sm:h-11 rounded-lg border border-slate-300 bg-white px-2 text-sm"
                     aria-label={`Estado de ${e.nombre}`}
                   >
                     {ORDEN_REVISION.map((s) => (

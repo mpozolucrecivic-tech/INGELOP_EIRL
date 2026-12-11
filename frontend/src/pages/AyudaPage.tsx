@@ -180,7 +180,7 @@ export default function AyudaPage() {
               <span className="flex size-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{g.icono}</span>
               {g.titulo}
             </h2>
-            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700 marker:font-semibold marker:text-slate-400">
+            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700 marker:font-semibold marker:text-slate-500">
               {g.pasos.map((p, i) => (
                 <li key={i}>{p}</li>
               ))}

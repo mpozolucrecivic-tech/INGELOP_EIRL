@@ -65,7 +65,7 @@ export default function UsuariosPage() {
             </thead>
             <tbody>
               {usuarios.map((u) => (
-                <tr key={u.id} className={u.activo ? 'hover:bg-slate-50' : 'bg-slate-50/60 text-slate-400'}>
+                <tr key={u.id} className={u.activo ? 'hover:bg-slate-50' : 'bg-slate-50/60 text-slate-500'}>
                   <td className={td}>
                     <p className="font-medium text-slate-900">
                       {u.nombre} {u.id === yo?.id && <span className="text-xs font-normal text-slate-500">(tú)</span>}
@@ -81,7 +81,7 @@ export default function UsuariosPage() {
                   </td>
                   <td className={`${td} text-slate-600`}>
                     {u.rol === 'ADMIN' ? (
-                      <span className="text-xs text-slate-400">Todas</span>
+                      <span className="text-xs text-slate-500">Todas</span>
                     ) : u.proyectosAsignados?.length ? (
                       <span className="text-xs">{u.proyectosAsignados.map((p) => p.proyecto.nombre).join(', ')}</span>
                     ) : (

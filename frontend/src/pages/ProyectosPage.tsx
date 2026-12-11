@@ -67,7 +67,7 @@ export default function ProyectosPage() {
               type="button"
               aria-pressed={vista === v}
               onClick={() => setVista(v)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${vista === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium max-sm:min-h-11 ${vista === v ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
             >
               {v === 'lista' ? <List className="size-4" /> : <GanttChart className="size-4" />}
               {v === 'lista' ? 'Lista' : 'Cronograma'}

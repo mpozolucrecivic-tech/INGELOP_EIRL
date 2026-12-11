@@ -88,7 +88,7 @@ function TarjetaBloque({
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{numero}</span>
           <span className="min-w-0">
             <span className="block text-xs font-medium uppercase tracking-wide text-slate-500">{tipo.nombre}</span>
-            <span className="block truncate font-semibold text-slate-900">{bloque.titulo || <i className="font-normal text-slate-400">Sin título</i>}</span>
+            <span className="block truncate font-semibold text-slate-900">{bloque.titulo || <i className="font-normal text-slate-500">Sin título</i>}</span>
           </span>
           {!bloque.visible && <Badge>Oculto</Badge>}
           <ChevronDown className={`ml-auto size-5 shrink-0 text-slate-400 transition-transform ${abierto ? 'rotate-180' : ''}`} />

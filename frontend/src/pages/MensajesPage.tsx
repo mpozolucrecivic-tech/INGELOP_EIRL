@@ -91,7 +91,7 @@ export default function MensajesPage() {
             aria-pressed={vista === v.valor}
             onClick={() => setVista(v.valor)}
             className={clsx(
-              'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+              'whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11',
               vista === v.valor ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-white hover:text-slate-900',
             )}
           >

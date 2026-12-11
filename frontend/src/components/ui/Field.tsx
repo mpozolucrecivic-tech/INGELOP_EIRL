@@ -2,7 +2,7 @@ import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type Selec
 import clsx from 'clsx';
 
 const controlBase =
-  'block w-full rounded-md border bg-white px-3 text-sm text-slate-900 transition-colors placeholder:text-slate-400 ' +
+  'block w-full rounded-md border bg-white px-3 text-sm text-slate-900 transition-colors placeholder:text-slate-500 ' +
   'focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 disabled:bg-slate-100 disabled:text-slate-500';
 
 const borde = (error?: string) => (error ? 'border-red-400' : 'border-slate-300');
@@ -46,7 +46,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   const inputId = id ?? autoId;
   return (
     <Wrapper label={label} error={error} hint={hint} id={inputId} className={wrapperClassName}>
-      <input ref={ref} id={inputId} aria-invalid={!!error} aria-describedby={error || hint ? `${inputId}-message` : undefined} className={clsx(controlBase, borde(error), 'h-10', className)} {...props} />
+      <input ref={ref} id={inputId} aria-invalid={!!error} aria-describedby={error || hint ? `${inputId}-message` : undefined} className={clsx(controlBase, borde(error), 'h-10 max-sm:h-11', className)} {...props} />
     </Wrapper>
   );
 });
@@ -59,7 +59,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   const selectId = id ?? autoId;
   return (
     <Wrapper label={label} error={error} hint={hint} id={selectId} className={wrapperClassName}>
-      <select ref={ref} id={selectId} aria-invalid={!!error} aria-describedby={error || hint ? `${selectId}-message` : undefined} className={clsx(controlBase, borde(error), 'h-10 pr-8', className)} {...props}>
+      <select ref={ref} id={selectId} aria-invalid={!!error} aria-describedby={error || hint ? `${selectId}-message` : undefined} className={clsx(controlBase, borde(error), 'h-10 max-sm:h-11 pr-8', className)} {...props}>
         {children}
       </select>
     </Wrapper>

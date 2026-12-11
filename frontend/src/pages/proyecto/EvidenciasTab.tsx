@@ -49,7 +49,7 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
               key={t || 'todos'}
               onClick={() => setTipo(t)}
               className={clsx(
-                'rounded-full border px-3 py-1 text-sm font-medium transition-colors',
+                'rounded-full border px-3 py-1 text-sm font-medium transition-colors max-sm:min-h-11',
                 tipo === t ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
               )}
             >
@@ -91,7 +91,7 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
                   {esImagen(e) && e.descargaUrl ? (
                     <AuthImage url={e.descargaUrl} alt={e.titulo} className="size-full object-cover transition-opacity group-hover:opacity-90" />
                   ) : (
-                    <div className="flex size-full flex-col items-center justify-center gap-2 text-slate-400">
+                    <div className="flex size-full flex-col items-center justify-center gap-2 text-slate-500">
                       {e.descargaUrl && descargando(e.descargaUrl) ? <Loader2 className="size-10 animate-spin" /> : <FileText className="size-10" />}
                       <span className="text-xs font-medium uppercase">{e.archivoUrl.split('.').pop()}</span>
                     </div>
@@ -147,7 +147,7 @@ export default function EvidenciasTab({ proyectoId }: { proyectoId: number }) {
       <Modal open={!!viendo} onClose={() => setViendo(null)} title={viendo?.titulo ?? ''} description={viendo?.descripcion ?? undefined} size="lg">
         {viendo?.descargaUrl && (
           <div className="space-y-3">
-            <AuthImage url={viendo.descargaUrl} alt={viendo.titulo} className="max-h-[65vh] w-full rounded-lg object-contain" />
+            <AuthImage url={viendo.descargaUrl} alt={viendo.titulo} className="max-h-[65dvh] w-full rounded-lg object-contain" />
             <div className="flex justify-end">
               <Button variant="secondary" size="sm" icon={<ExternalLink className="size-4" />} loading={descargando(viendo.descargaUrl)} onClick={() => descargar(abrirEvidencia(viendo))}>
                 Abrir en pestaña nueva
@@ -263,7 +263,7 @@ function SubirModal({ proyectoId, open, onClose }: { proyectoId: number; open: b
         </div>
 
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">Archivo {tipo === 'OBSERVACION' && <span className="font-normal text-slate-400">(opcional)</span>}</p>
+          <p className="mb-1.5 text-sm font-medium text-slate-700">Archivo {tipo === 'OBSERVACION' && <span className="font-normal text-slate-500">(opcional)</span>}</p>
           <input ref={inputRef} type="file" accept={ACCEPT[tipo]} onChange={onFile} className="hidden" />
           {archivo ? (
             <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">

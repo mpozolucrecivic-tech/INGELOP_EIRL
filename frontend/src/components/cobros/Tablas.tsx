@@ -39,7 +39,7 @@ export function TablaCobros({ cobros, conProyecto = false, onEditar }: { cobros:
         </thead>
         <tbody>
           {cobros.map((c) => (
-            <tr key={c.id} className={c.estado === 'ANULADO' ? 'text-slate-400' : 'hover:bg-slate-50'}>
+            <tr key={c.id} className={c.estado === 'ANULADO' ? 'text-slate-500' : 'hover:bg-slate-50'}>
               {conProyecto && <Proyecto p={c.proyecto} />}
               <td className={td}>
                 <p className={c.estado === 'ANULADO' ? 'line-through' : 'font-medium text-slate-900'}>{c.concepto}</p>
@@ -59,7 +59,7 @@ export function TablaCobros({ cobros, conProyecto = false, onEditar }: { cobros:
                     {c.fechaEmision && <p className="text-xs text-slate-500">{formatFecha(c.fechaEmision)}</p>}
                   </>
                 ) : (
-                  <span className="text-slate-400">—</span>
+                  <span className="text-slate-500">—</span>
                 )}
               </td>
               <td className={`${td} text-right font-semibold tabular-nums`}>{formatSoles(c.monto)}</td>
@@ -77,7 +77,7 @@ export function TablaCobros({ cobros, conProyecto = false, onEditar }: { cobros:
                     )}
                   </>
                 ) : (
-                  <span className="text-slate-400">—</span>
+                  <span className="text-slate-500">—</span>
                 )}
               </td>
               <td className={td}>

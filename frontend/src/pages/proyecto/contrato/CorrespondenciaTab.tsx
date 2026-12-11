@@ -101,7 +101,7 @@ export default function CorrespondenciaTab({ proyectoId }: { proyectoId: number 
                         {c.tamano ? formatBytes(c.tamano) : 'Descargar'}
                       </button>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-slate-500">—</span>
                     )}
                   </td>
                   <td className={td}>
