@@ -5,17 +5,21 @@ import { uploadFotoServicio } from '../../middlewares/upload';
 import { validate } from '../../middlewares/validate';
 import { idParamSchema } from '../../utils/schemas';
 import * as controller from './servicios.controller';
+import { sitioIntranet, sitioPublico } from '../sitios/sitios.middleware';
 import { actualizarServicioSchema, crearServicioSchema } from './servicios.schema';
 
 // ---------- Públicas (web informativa): se montan ANTES de verifyToken ----------
 export const serviciosPublicRoutes = Router();
 
-serviciosPublicRoutes.get('/servicios', controller.listarActivos);
+serviciosPublicRoutes.get('/servicios', sitioPublico, controller.listarActivos); // ?sitio=<slug>
 serviciosPublicRoutes.get('/servicios/:id/foto', validate({ params: idParamSchema }), controller.verFoto);
 
 // ---------- Intranet: solo ADMIN ----------
 const router = Router();
 const admin = requireRole(Rol.ADMIN);
+
+// Todas trabajan sobre la web elegida en la intranet (cabecera X-Sitio)
+router.use('/servicios', sitioIntranet);
 
 router.get('/servicios/todos', admin, controller.listarTodos);
 router.post('/servicios', admin, validate({ body: crearServicioSchema }), controller.crear);

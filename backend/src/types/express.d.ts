@@ -1,4 +1,4 @@
-import type { Rol } from '../generated/prisma/client';
+import type { Rol, Sitio } from '../generated/prisma/client';
 
 export interface UsuarioAutenticado {
   id: number;
@@ -16,6 +16,8 @@ declare global {
       proyectoIdUpload?: number;
       /** Identificador único de la petición (auditoría y cabecera X-Request-Id) */
       idPeticion: string;
+      /** Web con la que trabaja la petición (middlewares sitioIntranet / sitioPublico) */
+      sitio?: Sitio;
     }
   }
 }

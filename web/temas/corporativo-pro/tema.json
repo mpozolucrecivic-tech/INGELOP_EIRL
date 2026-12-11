@@ -1,0 +1,9 @@
+{
+  "nombre": "Corporativo Pro",
+  "descripcion": "Cabecera de dos niveles, portada con formulario de cotización, certificaciones, proyectos en mosaico y mapa al pie.",
+  "hereda": "base",
+  "paleta": "azul",
+  "rubro": "construcción",
+  "estilo": "Constructora",
+  "orden": 3
+}

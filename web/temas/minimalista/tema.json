@@ -1,0 +1,9 @@
+{
+  "nombre": "Minimalista",
+  "descripcion": "Mucho blanco, títulos enormes y líneas finas. Sin fotos de fondo.",
+  "hereda": "base",
+  "paleta": "verde",
+  "rubro": "construcción",
+  "estilo": "Elegante",
+  "orden": 12
+}

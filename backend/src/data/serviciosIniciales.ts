@@ -37,13 +37,18 @@ export const SERVICIOS_INICIALES = [
   },
 ];
 
-/** Crea los servicios que falten (por slug). Nunca sobrescribe los que el ADMIN ya editó. */
+/**
+ * Crea en la web principal (la primera de «Mis webs», que crea la migración) los servicios que falten (por slug).
+ * Nunca sobrescribe los que el ADMIN ya editó.
+ */
 export async function cargarServiciosIniciales(prisma: PrismaClient) {
+  const principal = await prisma.sitio.findFirst({ orderBy: { id: 'asc' }, select: { id: true } });
+  if (!principal) throw new Error('No hay ninguna web registrada: aplica las migraciones primero.');
   let creados = 0;
   for (const [i, servicio] of SERVICIOS_INICIALES.entries()) {
-    const existe = await prisma.servicio.findUnique({ where: { slug: servicio.slug }, select: { id: true } });
+    const existe = await prisma.servicio.findUnique({ where: { sitioId_slug: { sitioId: principal.id, slug: servicio.slug } }, select: { id: true } });
     if (existe) continue;
-    await prisma.servicio.create({ data: { ...servicio, orden: i + 1 } });
+    await prisma.servicio.create({ data: { ...servicio, sitioId: principal.id, orden: i + 1 } });
     creados++;
   }
   return creados;

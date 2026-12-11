@@ -5,12 +5,14 @@ import { limiteContacto } from '../../middlewares/rateLimit';
 import { validate } from '../../middlewares/validate';
 import { idParamSchema } from '../../utils/schemas';
 import * as controller from './contacto.controller';
+import { sitioPublico } from '../sitios/sitios.middleware';
 import { actualizarMensajeSchema, crearMensajeSchema, listarMensajesQuery, marcarLeidoSchema } from './contacto.schema';
 
 // ---------- Pública (formulario de la web): se monta ANTES de verifyToken ----------
 export const contactoPublicRoutes = Router();
 
-contactoPublicRoutes.post('/contacto', limiteContacto, validate({ body: crearMensajeSchema }), controller.crear);
+// ?sitio=<slug>: web desde la que se envía (sin él, la principal)
+contactoPublicRoutes.post('/contacto', limiteContacto, sitioPublico, validate({ body: crearMensajeSchema }), controller.crear);
 
 // ---------- Intranet: solo ADMIN ----------
 const router = Router();

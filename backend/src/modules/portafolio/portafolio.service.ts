@@ -5,7 +5,7 @@ import { AppError } from '../../utils/AppError';
 import type { ActualizarProyectoWebInput, CrearProyectoWebInput } from './portafolio.schema';
 
 /** Nunca expone la ruta interna: fotoUrl es relativa a la URL de la API y cambia con ?v= al editar */
-const aPublico = ({ foto, ...p }: ProyectoWeb) => ({
+const aPublico = ({ foto, sitioId: _sitioId, ...p }: ProyectoWeb) => ({
   ...p,
   fotoUrl: foto ? `/portafolio/${p.id}/foto?v=${p.actualizadoEn.getTime()}` : null,
 });
@@ -13,34 +13,35 @@ const aPublico = ({ foto, ...p }: ProyectoWeb) => ({
 const orden = [{ orden: 'asc' as const }, { id: 'asc' as const }];
 
 /** Web pública: solo los activos, en el orden definido */
-export async function listarPublicos() {
-  return (await prisma.proyectoWeb.findMany({ where: { activo: true }, orderBy: orden })).map(aPublico);
+export async function listarPublicos(sitioId: number) {
+  return (await prisma.proyectoWeb.findMany({ where: { sitioId, activo: true }, orderBy: orden })).map(aPublico);
 }
 
 /** Intranet (ADMIN): todos, incluidos los ocultos */
-export async function listarTodos() {
-  return (await prisma.proyectoWeb.findMany({ orderBy: orden })).map(aPublico);
+export async function listarTodos(sitioId: number) {
+  return (await prisma.proyectoWeb.findMany({ where: { sitioId }, orderBy: orden })).map(aPublico);
 }
 
-async function buscar(id: number) {
+/** Sin sitioId (foto pública) busca en todas las webs; con él, solo en esa web */
+async function buscar(id: number, sitioId?: number) {
   const proyecto = await prisma.proyectoWeb.findUnique({ where: { id } });
-  if (!proyecto) throw AppError.notFound('Proyecto realizado no encontrado');
+  if (!proyecto || (sitioId !== undefined && proyecto.sitioId !== sitioId)) throw AppError.notFound('Proyecto realizado no encontrado');
   return proyecto;
 }
 
-export async function crear(data: CrearProyectoWebInput) {
-  const ordenFinal = data.orden ?? ((await prisma.proyectoWeb.aggregate({ _max: { orden: true } }))._max.orden ?? 0) + 1;
-  return aPublico(await prisma.proyectoWeb.create({ data: { ...data, orden: ordenFinal } }));
+export async function crear(sitioId: number, data: CrearProyectoWebInput) {
+  const ordenFinal = data.orden ?? ((await prisma.proyectoWeb.aggregate({ where: { sitioId }, _max: { orden: true } }))._max.orden ?? 0) + 1;
+  return aPublico(await prisma.proyectoWeb.create({ data: { ...data, sitioId, orden: ordenFinal } }));
 }
 
-export async function actualizar(id: number, data: ActualizarProyectoWebInput) {
-  await buscar(id);
+export async function actualizar(sitioId: number, id: number, data: ActualizarProyectoWebInput) {
+  await buscar(id, sitioId);
   return aPublico(await prisma.proyectoWeb.update({ where: { id }, data }));
 }
 
 /** Baja lógica: deja de verse en la web, pero se conserva */
-export async function ocultar(id: number) {
-  await buscar(id);
+export async function ocultar(sitioId: number, id: number) {
+  await buscar(id, sitioId);
   await prisma.proyectoWeb.update({ where: { id }, data: { activo: false } });
 }
 
@@ -52,16 +53,16 @@ export async function obtenerFoto(id: number) {
 }
 
 /** Reemplaza la foto. Si falla la BD, el middleware borra el archivo nuevo; si no, se borra la anterior. */
-export async function cambiarFoto(id: number, archivo: Express.Multer.File | undefined) {
+export async function cambiarFoto(sitioId: number, id: number, archivo: Express.Multer.File | undefined) {
   if (!archivo) throw AppError.badRequest('Adjunta una foto en el campo "archivo"');
-  const anterior = await buscar(id);
+  const anterior = await buscar(id, sitioId);
   const p = await prisma.proyectoWeb.update({ where: { id }, data: { foto: toStorageKey(archivo.path) } });
   if (anterior.foto) await storage.remove(anterior.foto).catch(() => {});
   return aPublico(p);
 }
 
-export async function quitarFoto(id: number) {
-  const anterior = await buscar(id);
+export async function quitarFoto(sitioId: number, id: number) {
+  const anterior = await buscar(id, sitioId);
   const p = await prisma.proyectoWeb.update({ where: { id }, data: { foto: null } });
   if (anterior.foto) await storage.remove(anterior.foto).catch(() => {});
   return aPublico(p);

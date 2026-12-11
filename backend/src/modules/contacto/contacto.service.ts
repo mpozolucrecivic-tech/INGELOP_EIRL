@@ -1,9 +1,10 @@
-import { Prisma, type MensajeContacto } from '../../generated/prisma/client';
+import { Prisma, type MensajeContacto, type Sitio } from '../../generated/prisma/client';
 import { ZodError } from 'zod';
 import { env } from '../../config/env';
 import { enviarEnSegundoPlano, escaparHtml } from '../../config/mailer';
 import { prisma } from '../../config/prisma';
 import type { ActualizarMensajeInput, CrearMensajeInput, ListarMensajesQuery } from './contacto.schema';
+import { esPrincipal } from '../sitios/sitios.service';
 
 const TIPOS: Record<string, string> = { CONTACTO: 'Contacto', CONSULTA_TECNICA: 'Consulta técnica' };
 
@@ -11,26 +12,29 @@ const TIPOS: Record<string, string> = { CONTACTO: 'Contacto', CONSULTA_TECNICA: 
  * Guarda un mensaje del formulario de la web.
  * Devuelve false si era un bot (campo trampa lleno): no se guarda, pero se le responde igual que a una persona.
  */
-export async function crear({ sitio_web, servicio, ...data }: CrearMensajeInput, ip: string | undefined) {
+export async function crear(sitio: Sitio, { sitio_web, servicio, ...data }: CrearMensajeInput, ip: string | undefined) {
   if (sitio_web) return false;
 
   const servicioElegido = servicio
-    ? await prisma.servicio.findFirst({ where: { slug: servicio, activo: true }, select: { nombre: true } })
+    ? await prisma.servicio.findFirst({ where: { sitioId: sitio.id, slug: servicio, activo: true }, select: { nombre: true } })
     : null;
   if (servicio && !servicioElegido) {
     // Mismo formato 422 que el middleware validate
     throw new ZodError([{ code: 'custom', path: ['body', 'servicio'], message: 'Selecciona un servicio de la lista.' }]);
   }
 
-  const mensaje = await prisma.mensajeContacto.create({ data: { ...data, servicioSlug: servicio, ip } });
-  // El mensaje ya está guardado: si el correo falla, no se pierde ni se demora la respuesta
-  if (env.CONTACTO_EMAIL) enviarEnSegundoPlano(avisoMensaje(mensaje, servicioElegido?.nombre ?? null), `aviso del mensaje ${mensaje.id}`);
+  const mensaje = await prisma.mensajeContacto.create({ data: { ...data, sitioId: sitio.id, servicioSlug: servicio, ip } });
+  // El mensaje ya está guardado: si el correo falla, no se pierde ni se demora la respuesta.
+  // Los de la web principal se avisan igual que siempre; los de otra web dicen de cuál llegaron.
+  const web = (await esPrincipal(sitio)) ? null : sitio.nombre;
+  if (env.CONTACTO_EMAIL) enviarEnSegundoPlano(avisoMensaje(mensaje, servicioElegido?.nombre ?? null, web), `aviso del mensaje ${mensaje.id}`);
   return true;
 }
 
 /** Correo a la empresa con el mensaje completo; "Responder" va directo a quien escribió */
-function avisoMensaje(m: MensajeContacto, servicioNombre: string | null) {
+function avisoMensaje(m: MensajeContacto, servicioNombre: string | null, web: string | null) {
   const filas: [string, string | null][] = [
+    ['Web', web],
     ['Nombre', m.nombre],
     ['Correo', m.correo],
     ['Teléfono', m.telefono],
@@ -45,7 +49,7 @@ function avisoMensaje(m: MensajeContacto, servicioNombre: string | null) {
     para: env.CONTACTO_EMAIL!,
     responderA: m.correo,
     // Sin saltos de línea en el asunto (el nombre viene de un formulario público)
-    asunto: `Nuevo mensaje de la web: ${m.nombre.replace(/[\r\n]+/g, ' ').slice(0, 80)}`,
+    asunto: `Nuevo mensaje de la web${web ? ` ${web.replace(/[\r\n]+/g, ' ')}` : ''}: ${m.nombre.replace(/[\r\n]+/g, ' ').slice(0, 80)}`,
     texto: [
       'Llegó un mensaje desde el formulario de contacto de la web.',
       '',
@@ -67,6 +71,7 @@ function avisoMensaje(m: MensajeContacto, servicioNombre: string | null) {
 
 export async function listar(filtros: ListarMensajesQuery) {
   const where: Prisma.MensajeContactoWhereInput = {
+    ...(filtros.sitioId && { sitioId: filtros.sitioId }),
     ...(filtros.tipo && { tipo: filtros.tipo }),
     ...(filtros.leido !== undefined && { leido: filtros.leido }),
     ...(filtros.estado === 'PENDIENTES' ? { estado: { not: 'ARCHIVADO' } } : filtros.estado && { estado: filtros.estado }),
@@ -79,15 +84,16 @@ export async function listar(filtros: ListarMensajesQuery) {
       ],
     }),
   };
-  const mensajes = await prisma.mensajeContacto.findMany({ where, orderBy: { fecha: 'desc' } });
+  // Una sola bandeja para todas las webs: cada mensaje dice de cuál llegó
+  const mensajes = await prisma.mensajeContacto.findMany({ where, orderBy: { fecha: 'desc' }, include: { sitio: { select: { id: true, nombre: true } } } });
 
-  // Nombre legible del servicio de interés (el slug se guarda sin FK)
+  // Nombre legible del servicio de interés (el slug se guarda sin FK y se busca en la web del mensaje)
   const slugs = [...new Set(mensajes.map((m) => m.servicioSlug).filter((s): s is string => !!s))];
   const servicios = slugs.length
-    ? await prisma.servicio.findMany({ where: { slug: { in: slugs } }, select: { slug: true, nombre: true } })
+    ? await prisma.servicio.findMany({ where: { slug: { in: slugs } }, select: { sitioId: true, slug: true, nombre: true } })
     : [];
-  const nombres = new Map(servicios.map((s) => [s.slug, s.nombre]));
-  return mensajes.map((m) => ({ ...m, servicioNombre: m.servicioSlug ? (nombres.get(m.servicioSlug) ?? m.servicioSlug) : null }));
+  const nombres = new Map(servicios.map((s) => [`${s.sitioId}:${s.slug}`, s.nombre]));
+  return mensajes.map((m) => ({ ...m, servicioNombre: m.servicioSlug ? (nombres.get(`${m.sitioId}:${m.servicioSlug}`) ?? m.servicioSlug) : null }));
 }
 
 export async function marcarLeido(id: number, leido: boolean) {

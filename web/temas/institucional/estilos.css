@@ -1,0 +1,153 @@
+/* ==========================================================================
+   Tema «Institucional»: sobrio, para clientes del sector público. Franja con RUC y registros, marca con la
+   razón social completa, portada con la ficha de la empresa, tablas (especialidades y experiencia en obras
+   públicas), zona de descargas (solo si hay archivos) y pie formal con los datos de la empresa.
+   Hereda de base: las páginas que no trae (Nosotros, Servicios, Proyectos, Contacto) usan el HTML base.
+   ========================================================================== */
+
+.diseno-institucional { --radio: 4px; --in-tinta: #14213d; --in-linea: #d9dee7; --in-gris: #f3f5f8; }
+.diseno-institucional h1, .diseno-institucional h2, .diseno-institucional h3 { letter-spacing: -0.01em; }
+.diseno-institucional .boton { border-radius: var(--radio); }
+.diseno-institucional .boton:hover { transform: none; }
+
+.in-etiqueta { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--marca-500); font-size: 0.78rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--marca-700); }
+.in-etiqueta--clara { color: #fff; border-color: var(--marca-300); }
+.in-titulo { max-width: 48rem; margin-bottom: 36px; }
+.in-titulo > p:not(.in-etiqueta) { color: var(--texto-suave); font-size: 1.04rem; margin: 0; }
+.in-acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+.in-mas { margin: 28px 0 0; }
+.in-gris { background: var(--in-gris); }
+.in-seccion { padding: clamp(56px, 8vw, 88px) 0; }
+
+/* ---------- Cabecera: franja de registros + marca y menú ---------- */
+.in-cabecera { background: #fff; border-bottom: 1px solid var(--in-linea); }
+.in-registros { background: var(--in-tinta); color: rgb(255 255 255 / 0.82); font-size: 0.8rem; }
+.in-registros__fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; min-height: 36px; }
+.in-registros__fila > * { display: inline-flex; align-items: center; gap: 6px; }
+.in-registros strong { color: #fff; }
+.in-registros .icono { width: 14px; height: 14px; color: var(--marca-300); }
+.in-registros a { color: inherit; text-decoration: none; }
+.in-registros__fin { margin-left: auto; }
+.in-marca img { width: 44px; height: 44px; }
+.in-marca .marca__texto small { max-width: 220px; }
+@media (min-width: 961px) {
+  .in-cabecera .menu ul a { border-radius: 0; font-weight: 700; }
+  .in-cabecera .menu ul a[aria-current='page'] { color: var(--in-tinta); box-shadow: inset 0 -3px 0 var(--marca-500); }
+}
+@media (max-width: 960px) { .diseno-institucional .menu { inset: calc(var(--alto-cabecera) + 36px) 0 auto 0; } }
+
+/* ---------- Portada con ficha ---------- */
+.in-portada { padding: clamp(40px, 6vw, 80px) 0; background: linear-gradient(180deg, var(--in-gris), #fff); border-bottom: 1px solid var(--in-linea); }
+.in-portada__grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
+.in-portada h1 { font-size: clamp(2rem, 3.8vw, 3.1rem); color: var(--in-tinta); }
+.in-portada__lead { color: var(--texto-suave); font-size: 1.08rem; margin-bottom: 28px; }
+.in-ficha { background: #fff; border: 1px solid var(--in-linea); border-top: 4px solid var(--marca-500); border-radius: var(--radio); box-shadow: 0 20px 40px rgb(20 33 61 / 0.08); overflow: hidden; }
+.in-ficha__foto { height: 150px; background-size: cover; background-position: center; }
+.in-ficha__titulo { display: flex; align-items: center; gap: 8px; margin: 0; padding: 18px 22px 6px; font-size: 1.05rem; color: var(--in-tinta); }
+.in-ficha__titulo .icono { color: var(--marca-600); }
+.in-ficha dl { margin: 0; padding: 6px 22px 18px; }
+.in-ficha dl div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--in-linea); font-size: 0.92rem; }
+.in-ficha dl div:last-child { border-bottom: 0; }
+.in-ficha dt { color: var(--texto-suave); }
+.in-ficha dd { margin: 0; font-weight: 600; color: var(--in-tinta); }
+
+/* ---------- Tablas ---------- */
+.in-tabla { overflow-x: auto; border: 1px solid var(--in-linea); border-radius: var(--radio); background: #fff; }
+.in-tabla table { width: 100%; border-collapse: collapse; font-size: 0.94rem; }
+.in-tabla th { text-align: left; padding: 14px 18px; background: var(--in-tinta); color: #fff; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.in-tabla td { padding: 14px 18px; border-top: 1px solid var(--in-linea); vertical-align: top; color: var(--pizarra-700); }
+.in-tabla tbody tr:nth-child(even) td { background: var(--in-gris); }
+.in-tabla td strong { color: var(--in-tinta); }
+.in-tabla td:first-child { display: flex; gap: 10px; align-items: flex-start; }
+.in-tabla__icono { display: inline-grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: var(--radio); background: var(--marca-50); color: var(--marca-700); }
+.in-tabla__icono .icono { width: 18px; height: 18px; }
+.in-categoria { display: inline-block; white-space: nowrap; padding: 3px 10px; border: 1px solid var(--marca-300); border-radius: var(--radio); font-weight: 700; font-size: 0.82rem; color: var(--marca-700); }
+
+/* ---------- Experiencia ---------- */
+.in-cifras { list-style: none; margin: 0 0 32px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--in-linea); border-radius: var(--radio); }
+.in-cifras li { padding: 22px 24px; display: grid; gap: 4px; }
+.in-cifras li + li { border-left: 1px solid var(--in-linea); }
+.in-cifras strong { font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.1; color: var(--in-tinta); }
+.in-cifras span { color: var(--texto-suave); font-size: 0.9rem; }
+.in-tipos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.in-tipos article { display: flex; gap: 14px; padding: 20px; border: 1px solid var(--in-linea); border-radius: var(--radio); }
+.in-tipos h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.in-tipos p { margin: 0; color: var(--texto-suave); font-size: 0.92rem; }
+
+/* ---------- Servicios ---------- */
+.in-servicios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--in-linea); border: 1px solid var(--in-linea); border-radius: var(--radio); overflow: hidden; }
+.in-servicios article { display: flex; flex-direction: column; gap: 8px; padding: 26px; background: #fff; }
+.in-servicios h3 { margin: 6px 0 0; font-size: 1.1rem; }
+.in-servicios p { margin: 0; color: var(--texto-suave); flex: 1; font-size: 0.95rem; }
+
+/* ---------- Pasos ---------- */
+.in-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.in-pasos li { padding: 22px; border: 1px solid var(--in-linea); border-top: 3px solid var(--in-tinta); border-radius: var(--radio); }
+.in-pasos__fase { display: block; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--marca-700); margin-bottom: 8px; }
+.in-pasos h3 { font-size: 1.08rem; margin-bottom: 6px; }
+.in-pasos p { margin: 0; color: var(--texto-suave); font-size: 0.93rem; }
+
+/* ---------- Descargas ---------- */
+.in-descargas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.in-descargas a { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--in-linea); border-radius: var(--radio); background: #fff; text-decoration: none; color: var(--in-tinta); transition: border-color .2s; }
+.in-descargas a:hover { border-color: var(--marca-500); }
+.in-descargas a > span:nth-child(2) { flex: 1; display: grid; }
+.in-descargas small { color: var(--texto-suave); }
+.in-descargas .icono { transform: rotate(90deg); color: var(--marca-600); }
+.in-descargas__formato { display: grid; place-items: center; width: 46px; height: 46px; border-radius: var(--radio); background: var(--in-tinta); color: #fff; font-size: 0.72rem; font-weight: 800; }
+
+/* ---------- Llamado ---------- */
+.in-llamado { padding: clamp(48px, 7vw, 72px) 0; background: var(--in-tinta); color: #fff; }
+.in-llamado__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
+.in-llamado h2 { color: #fff; margin-bottom: 6px; }
+.in-llamado h2 .resaltado { color: var(--marca-300); }
+.in-llamado p:not(.in-etiqueta) { margin: 0; color: rgb(255 255 255 / 0.8); }
+
+/* ---------- Pie ---------- */
+.in-pie { background: #0e172b; color: rgb(255 255 255 / 0.7); padding-top: 60px; font-size: 0.93rem; border-top: 4px solid var(--marca-500); }
+.in-pie__grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 36px; padding-bottom: 48px; }
+.in-pie .marca__texto strong { color: #fff; }
+.in-pie .marca__texto small { color: var(--pizarra-400); }
+.in-pie .marca img { background: #fff; border-radius: 4px; padding: 2px; }
+.in-pie__datos { margin: 18px 0 0; display: grid; gap: 8px; }
+.in-pie__datos div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+.in-pie__datos dt { color: rgb(255 255 255 / 0.5); }
+.in-pie__datos dd { margin: 0; color: #fff; }
+.in-pie__titulo { color: #fff; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 14px; }
+.in-pie__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.in-pie__lista a { color: inherit; text-decoration: none; }
+.in-pie__lista a:hover { color: #fff; text-decoration: underline; }
+.in-pie__lista--iconos li { display: flex; gap: 10px; align-items: flex-start; }
+.in-pie__lista--iconos .icono { color: var(--marca-300); width: 1.1em; height: 1.1em; margin-top: 3px; flex-shrink: 0; }
+.in-pie__base { border-top: 1px solid rgb(255 255 255 / 0.1); padding: 18px 0; font-size: 0.84rem; }
+
+/* ---------- Páginas heredadas de base: la cabecera no es transparente ---------- */
+.diseno-institucional .portada { padding-top: 64px; min-height: 42vh; }
+.diseno-institucional .portada::before { background: linear-gradient(90deg, rgb(20 33 61 / 0.94), rgb(20 33 61 / 0.6)); }
+
+/* ---------- Celular y tableta ---------- */
+@media (max-width: 1060px) {
+  .in-pie__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .in-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .in-servicios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .in-portada__grid { grid-template-columns: 1fr; }
+  .in-registros__extra { display: none; }
+  /* Las tablas se leen como fichas en el celular */
+  .in-tabla { border: 0; background: none; overflow: visible; }
+  .in-tabla thead { display: none; }
+  .in-tabla tr { display: block; margin-bottom: 12px; border: 1px solid var(--in-linea); border-radius: var(--radio); background: #fff; }
+  .in-tabla td { display: block; border-top: 1px solid var(--in-linea); background: none !important; }
+  .in-tabla td:first-child { border-top: 0; }
+  .in-tabla td[data-titulo] { display: flex; justify-content: space-between; gap: 12px; text-align: right; }
+  .in-tabla td[data-titulo]::before { content: attr(data-titulo); font-weight: 700; color: var(--texto-suave); text-align: left; }
+}
+@media (max-width: 640px) {
+  .in-registros__fin { display: none !important; }
+  .in-cifras { grid-template-columns: 1fr; }
+  .in-cifras li + li { border-left: 0; border-top: 1px solid var(--in-linea); }
+  .in-pasos, .in-servicios, .in-pie__grid { grid-template-columns: 1fr; }
+  .in-ficha dl div { grid-template-columns: 1fr; gap: 2px; }
+  .in-marca .marca__texto small { max-width: 160px; }
+}

@@ -149,7 +149,7 @@ export const useQuitarFotoServicio = () =>
 // ---------- Mensajes del formulario de contacto ----------
 
 export const useMensajes = (
-  filtros: { tipo?: TipoMensaje; leido?: boolean; estado?: EstadoMensaje | 'PENDIENTES'; q?: string } = {},
+  filtros: { tipo?: TipoMensaje; leido?: boolean; estado?: EstadoMensaje | 'PENDIENTES'; q?: string; sitioId?: number } = {},
   enabled = true,
 ) =>
   useQuery({

@@ -9,7 +9,8 @@
  * Dejar vacío ('') para no usar la API: la web muestra los servicios fijos de config.php
  * y el formulario se procesa solo con PHP.
  *
- * Importante: el dominio de esta web debe estar en CORS_ORIGIN del backend.
+ * Importante: el dominio de esta web debe estar en CORS_ORIGIN del backend, o registrado con su dirección en
+ * la intranet («Página web → Mis webs»): las webs activas de esa lista se aceptan solas.
  */
 
 declare(strict_types=1);
@@ -18,6 +19,17 @@ declare(strict_types=1);
 const ICONOS_SERVICIO = ['lupa', 'carpeta', 'compas', 'casco', 'check', 'chat', 'edificio', 'agua', 'via', 'rayo', 'represa', 'escudo', 'regla', 'usuario', 'flecha'];
 
 define('API_URL', rtrim(getenv('API_URL') !== false ? (string) getenv('API_URL') : 'http://localhost:4000/api/v1', '/'));
+
+// Qué web de «Mis webs» es esta copia de la carpeta web/: su identificador, ej. 'obras' (se ve en la intranet).
+// Vacío = la web principal (INGELOP), como siempre. Igual que API_URL: variable de entorno SITIO, o se cambia
+// aquí el valor por defecto en un hosting que no permite variables de entorno (InfinityFree).
+define('SITIO', strtolower(trim(getenv('SITIO') !== false ? (string) getenv('SITIO') : '')));
+
+/** Ruta de la API con la web de esta copia (?sitio=…); sin SITIO queda igual que antes */
+function ruta_sitio(string $ruta): string
+{
+    return SITIO === '' ? $ruta : $ruta . (str_contains($ruta, '?') ? '&' : '?') . 'sitio=' . rawurlencode(SITIO);
+}
 
 // Dirección que usa el PROPIO SERVIDOR PHP para leer la API. Normalmente es la misma (InfinityFree, Render).
 // Solo cambia dentro de Docker, donde "localhost" es el contenedor: ver docker-compose.yml.
@@ -55,8 +67,10 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
 const API_TIEMPO_MAX = 3;          // segundos
 const API_PAUSA_TRAS_FALLO = 60;   // segundos
 define('CACHE_DIR', dirname(__DIR__) . '/storage/cache');
-define('CACHE_WEB', CACHE_DIR . '/web.json');
-define('CACHE_FALLO', CACHE_DIR . '/web.fallo');
+// Una copia por web: si dos webs compartieran la carpeta storage/, nunca se mezclan sus contenidos
+define('CACHE_NOMBRE', SITIO === '' ? 'web' : 'web-' . preg_replace('/[^a-z0-9-]/', '_', SITIO));
+define('CACHE_WEB', CACHE_DIR . '/' . CACHE_NOMBRE . '.json');
+define('CACHE_FALLO', CACHE_DIR . '/' . CACHE_NOMBRE . '.fallo');
 
 /**
  * Datos publicados y proyectos realizados: ['datos' => [clave => valor], 'proyectos' => [...]].
@@ -86,7 +100,7 @@ function contenido_web(): ?array
 
     $enPausa = is_file(CACHE_FALLO) && time() - (int) @filemtime(CACHE_FALLO) < API_PAUSA_TRAS_FALLO;
     if (!$enPausa) {
-        $respuesta = pedir_api('/web');
+        $respuesta = pedir_api(ruta_sitio('/web'));
         if ($respuesta !== null && is_array($respuesta['datos'] ?? null) && is_array($respuesta['proyectos'] ?? null)) {
             guardar_copia($respuesta);
             @unlink(CACHE_FALLO);

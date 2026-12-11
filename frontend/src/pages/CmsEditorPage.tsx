@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import {
@@ -8,6 +8,7 @@ import {
 import {
   useAccionCms, useDocumentosCms, useGuardarCms, useHistorialCms,
   type BloqueCms, type ConfiguracionCms, type ContenidoCms, type DocumentoCms, type PaginaCms, type PlantillaCms,
+  useTemasWeb,
 } from '@/api/cms';
 import { api, mensajeError } from '@/api/client';
 import { ElegirFoto } from '@/components/cms/Fotos';
@@ -20,8 +21,9 @@ import { useAuth } from '@/context/AuthContext';
 import { formatFechaHora } from '@/lib/format';
 import {
   ACCIONES_HISTORIAL, bloqueNuevo, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, TIPOS_BLOQUE,
-  WEB_URL, DISENOS, PALETAS,
+  PALETAS, VARIANTES_BLOQUE,
 } from '@/lib/cms';
+import { useOrigenWeb } from '@/api/sitios';
 
 type Destino = { valor: string; nombre: string };
 
@@ -117,6 +119,9 @@ function TarjetaBloque({
             onChange={(e) => onChange({ texto: e.target.value })}
             hint="Para empezar otro párrafo, deja una línea en blanco (pulsa Enter dos veces)."
           />
+          {VARIANTES_BLOQUE[bloque.tipo] && (
+            <ElegirVariante tipo={bloque.tipo} valor={bloque.variante} onChange={(variante) => onChange({ variante })} />
+          )}
           {bloque.tipo === 'texto' && (
             <>
               <ElegirFoto label="Foto (opcional)" value={bloque.medioId} onChange={(medioId) => onChange({ medioId })} />
@@ -127,6 +132,49 @@ function TarjetaBloque({
       )}
     </Card>
     </div>
+  );
+}
+
+// ---------- Cómo se ve un bloque (variantes) ----------
+
+/** Miniatura de una variante, dibujada con cajas (sin imágenes): gris = texto, color = foto o tarjeta */
+function MiniaturaVariante({ tipo, valor }: { tipo: BloqueCms['tipo']; valor?: string }) {
+  const t = 'rounded-sm bg-slate-300';
+  const f = 'rounded-sm bg-brand-300';
+  const lineas = (ancho = 'w-full') => <span className="flex flex-col gap-0.5"><span className={`h-1.5 w-3/4 ${t}`} /><span className={`h-1 ${ancho} ${t}`} /><span className={`h-1 ${ancho} ${t}`} /></span>;
+  let dibujo: ReactNode;
+  if (!valor) dibujo = <span className="flex h-full items-center justify-center text-[10px] font-semibold text-slate-500">Plantilla</span>;
+  else if (tipo === 'texto' && (valor === 'foto-derecha' || valor === 'foto-izquierda'))
+    dibujo = <span className={`grid h-full grid-cols-2 items-center gap-1.5 ${valor === 'foto-izquierda' ? '[&>*:first-child]:order-2' : ''}`}>{lineas()}<span className={`h-full ${f}`} /></span>;
+  else if (tipo === 'texto' && valor === 'foto-fondo')
+    dibujo = <span className="flex h-full items-center rounded-sm bg-slate-700 px-1.5"><span className="flex w-2/3 flex-col gap-0.5"><span className="h-1.5 w-3/4 rounded-sm bg-white/80" /><span className="h-1 rounded-sm bg-white/50" /><span className="h-1 rounded-sm bg-white/50" /></span></span>;
+  else if (tipo === 'texto') dibujo = <span className="flex h-full flex-col items-center gap-0.5"><span className={`h-1.5 w-1/2 ${t}`} /><span className={`h-1 w-3/4 ${t}`} /><span className={`mt-0.5 w-full flex-1 ${f}`} /></span>;
+  else if (valor === 'lista') dibujo = <span className="flex h-full flex-col justify-center gap-1">{[0, 1, 2].map((i) => <span key={i} className="flex items-center gap-1"><span className={`size-2 ${f}`} /><span className={`h-1 flex-1 ${t}`} /></span>)}</span>;
+  else if (valor === 'carrusel') dibujo = <span className="flex h-full gap-1 overflow-hidden">{[0, 1, 2].map((i) => <span key={i} className={`h-full w-2/5 shrink-0 ${f}`} />)}</span>;
+  else if (valor === 'mosaico') dibujo = <span className="grid h-full grid-cols-3 grid-rows-2 gap-0.5"><span className={`col-span-2 row-span-2 ${f}`} /><span className={f} /><span className={f} /></span>;
+  else dibujo = <span className="grid h-full grid-cols-3 gap-1">{[0, 1, 2].map((i) => <span key={i} className={f} />)}</span>;
+  return <span className="block h-12 w-full rounded border border-slate-200 bg-white p-1.5">{dibujo}</span>;
+}
+
+function ElegirVariante({ tipo, valor, onChange }: { tipo: BloqueCms['tipo']; valor?: string; onChange: (v: string | undefined) => void }) {
+  const opciones = [{ valor: undefined as string | undefined, nombre: 'Como la plantilla' }, ...(VARIANTES_BLOQUE[tipo] ?? [])];
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-slate-700">Cómo se ve</legend>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {opciones.map((o) => {
+          const elegida = valor === o.valor;
+          return (
+            <button key={o.valor ?? 'plantilla'} type="button" aria-pressed={elegida} onClick={() => onChange(o.valor)}
+              className={`rounded-lg border-2 p-1.5 text-left transition ${elegida ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400'}`}>
+              <MiniaturaVariante tipo={tipo} valor={o.valor} />
+              <span className="mt-1 block text-[11px] font-medium leading-tight text-slate-700">{o.nombre}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">«Como la plantilla» usa el diseño que trae la plantilla elegida para la web.</p>
+    </fieldset>
   );
 }
 
@@ -150,12 +198,12 @@ function ElegirTipoBloque({ abierto, onClose, onElegir, esContacto }: { abierto:
 // ---------- Editor de una página ----------
 
 function EditorPagina({ contenido, onChange, destinos }: { contenido: PaginaCms; onChange: (c: PaginaCms) => void; destinos: Destino[] }) {
+  const origenWeb = useOrigenWeb();
   const [abierto, setAbierto] = useState<string | null>(contenido.bloques[0]?.id ?? null);
   const [resaltado, setResaltado] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState(false);
   // Clic en un bloque de la vista de la derecha → se abre aquí, se muestra y se pone el cursor en su título
   useEffect(() => {
-    const origenWeb = new URL(WEB_URL).origin;
     const alRecibir = (e: MessageEvent) => {
       if (e.origin !== origenWeb || e.data?.tipo !== 'ingelop-editar-bloque' || typeof e.data.bloque !== 'string') return;
       const id = e.data.bloque as string;
@@ -171,7 +219,7 @@ function EditorPagina({ contenido, onChange, destinos }: { contenido: PaginaCms;
     };
     window.addEventListener('message', alRecibir);
     return () => window.removeEventListener('message', alRecibir);
-  }, [contenido.bloques]);
+  }, [contenido.bloques, origenWeb]);
   const { confirm, dialog } = useConfirm();
   const esContacto = contenido.slug === 'contacto';
   const cambiarBloque = (i: number, p: Partial<BloqueCms>) => onChange({ ...contenido, bloques: contenido.bloques.map((b, j) => (j === i ? { ...b, ...p } : b)) });
@@ -246,6 +294,7 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
   contenido: PlantillaCms; onChange: (c: PlantillaCms) => void; inventario: InventarioPagina | null; enviar: (m: object) => void;
 }) {
   const { esAdmin } = useAuth();
+  const origenWeb = useOrigenWeb();
   const [abierta, setAbierta] = useState<string | null>('portada');
   const [resaltada, setResaltada] = useState<string | null>(null);
   const actual = useRef(contenido);
@@ -283,7 +332,6 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
 
   // Lo que pasa en la página de la derecha: clic en una parte, o texto escrito directamente sobre ella
   useEffect(() => {
-    const origenWeb = new URL(WEB_URL).origin;
     const alRecibir = (e: MessageEvent) => {
       if (e.origin !== origenWeb || !e.data) return;
       if (e.data.tipo === 'ingelop-campo-editado' && typeof e.data.clave === 'string' && typeof e.data.valor === 'string') {
@@ -301,7 +349,7 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar }: {
     window.addEventListener('message', alRecibir);
     return () => window.removeEventListener('message', alRecibir);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inventario]);
+  }, [inventario, origenWeb]);
 
   if (!inventario) return <Card className="p-6"><Spinner label="Leyendo las partes de la página…" /></Card>;
 
@@ -432,6 +480,7 @@ function EditorConfiguracion({ contenido, onChange, paginas }: { contenido: Conf
   const cambiarMenu = (nuevo: ConfiguracionCms['menu']) => onChange({ ...contenido, menu: nuevo });
   const diseno = contenido.diseno ?? 'fotografico';
   const paleta = contenido.paleta ?? 'verde';
+  const { temas } = useTemasWeb();
   return (
     <div className="space-y-4">
       <Card className="space-y-3 p-4">
@@ -443,10 +492,14 @@ function EditorConfiguracion({ contenido, onChange, paginas }: { contenido: Conf
           <p className="text-sm text-slate-500">Cambia cómo se ven todas las páginas: portadas, menú, tarjetas y letras. Tus textos y fotos se mantienen.</p>
         </div>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-          {DISENOS.map((d) => (
+          {temas.map((d) => (
             <button key={d.valor} type="button" onClick={() => onChange({ ...contenido, diseno: d.valor })}
               className={`rounded-lg border-2 p-2 text-left transition ${diseno === d.valor ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400'}`}>
-              <div className="overflow-hidden rounded-md ring-1 ring-slate-200"><MuestraTema tema={d.valor} paleta={paleta} alto={96} /></div>
+              <div className="overflow-hidden rounded-md ring-1 ring-slate-200">
+                {d.captura
+                  ? <img src={d.captura} alt="" loading="lazy" className="block h-24 w-full object-cover object-top" />
+                  : <MuestraTema tema={d.valor} paleta={paleta} alto={96} />}
+              </div>
               <b className="mt-2 flex items-center gap-1 text-sm text-slate-900">{diseno === d.valor && <CheckCircle2 className="size-4 text-brand-600" />}{d.nombre}</b>
               <span className="block text-xs text-slate-500">{d.descripcion}</span>
             </button>
@@ -536,7 +589,7 @@ function VistaEnVivo({ clave, contenido, aviso, canal, onInventario }: {
   const scrollY = useRef(0);
   const activoRef = useRef<0 | 1>(0);
   activoRef.current = activo;
-  const origenWeb = new URL(WEB_URL).origin;
+  const origenWeb = useOrigenWeb();
   // Los textos de una página original se cambian en la página al instante: no hace falta recargarla
   const texto = JSON.stringify(contenido.tipo === 'plantilla' ? { ...contenido, campos: null } : contenido);
   const ultimo = useRef(contenido);
@@ -719,17 +772,19 @@ export default function CmsEditorPage() {
     return () => window.removeEventListener('beforeunload', aviso);
   }, [sucio]);
 
-  if (docs.isLoading) return <Spinner />;
-  if (docs.error) return <ErrorState error={docs.error} onRetry={docs.refetch} />;
+  if (docs.isLoading) return <Spinner className="h-full" />;
+  if (docs.error) return <div className="p-6"><ErrorState error={docs.error} onRetry={docs.refetch} /></div>;
   if (!documento) {
     return (
-      <Card className="p-8 text-center">
-        <p className="mb-4 text-slate-600">No encontramos esta página.</p>
-        <Link to="/cms"><Button variant="secondary">Volver a Mi página web</Button></Link>
-      </Card>
+      <div className="p-6">
+        <Card className="mx-auto max-w-xl p-8 text-center">
+          <p className="mb-4 text-slate-600">No encontramos esta página.</p>
+          <Link to="/cms"><Button variant="secondary">Volver a Mi página web</Button></Link>
+        </Card>
+      </div>
     );
   }
-  if (!contenido || !base) return <Spinner />;
+  if (!contenido || !base) return <Spinner className="h-full" />;
 
   const aceptar = (d: DocumentoCms) => { setBase(d); setContenido(structuredClone(d.borrador)); };
   const estado = ESTADOS[estadoDocumento(base)];
@@ -765,19 +820,22 @@ export default function CmsEditorPage() {
   });
 
   return (
-    <div>
-      {/* Barra superior: dónde estoy, en qué estado está y el siguiente paso */}
-      <div className="sticky top-14 z-10 -mx-4 -mt-6 mb-5 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:top-16 lg:-mx-8 lg:-mt-7 lg:px-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button variant="ghost" size="sm" icon={<ArrowLeft className="size-4" />} onClick={volver}>Mi página web</Button>
+    <div className="flex min-h-screen flex-col bg-slate-100 lg:h-screen">
+      {/* Una sola barra: volver, qué página es, en qué estado está y el siguiente paso */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 px-3 py-2 backdrop-blur sm:px-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant="ghost" size="sm" icon={<ArrowLeft className="size-4" />} onClick={volver}>Volver</Button>
+          <img src="/logo.svg?v=2" alt="" className="size-7 shrink-0" />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-xl font-bold text-slate-900">{nombreDocumento(base)}</h1>
-            <p className="text-xs text-slate-500">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg">{nombreDocumento(base)}</h1>
+              {!sucio && <Badge color={estado.color}>{estado.texto}</Badge>}
+            </div>
+            <p className="truncate text-xs text-slate-500">
               {sucio ? <span className="font-medium text-amber-700">Tienes cambios sin guardar</span> : estado.ayuda}
               {!sucio && base.publicadoEn && ` Publicada el ${formatFechaHora(base.publicadoEn)}.`}
             </p>
           </div>
-          {!sucio && <Badge color={estado.color}>{estado.texto}</Badge>}
           <Button size="sm" variant="ghost" icon={<History className="size-4" />} onClick={() => setVerHistorial(true)}>Versiones anteriores</Button>
           {sucio ? (
             <>
@@ -786,7 +844,13 @@ export default function CmsEditorPage() {
             </>
           ) : hayAlgoQuePublicar ? (
             esAdmin ? (
-              <Button loading={accion.isPending} onClick={onPublicar}>Publicar en la web</Button>
+              <Button
+                loading={accion.isPending}
+                onClick={onPublicar}
+                className="border-brand-600! bg-brand-600! hover:border-brand-700! hover:bg-brand-700!"
+              >
+                Publicar en la web
+              </Button>
             ) : (
               <span className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">Guardado. La jefatura lo publicará.</span>
             )
@@ -796,10 +860,11 @@ export default function CmsEditorPage() {
             <span className="flex items-center gap-1.5 text-sm font-medium text-green-700"><CheckCircle2 className="size-4" />Al día con la web</span>
           )}
         </div>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <div>
+      {/* Bloques a la izquierda y la web en vivo a la derecha; en el celular, uno debajo del otro */}
+      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:min-h-0 lg:grid-cols-[440px_minmax(0,1fr)]">
+        <aside className="border-b border-slate-200 bg-white p-4 lg:min-h-0 lg:overflow-y-auto lg:border-b-0 lg:border-r">
           {contenido.tipo === 'pagina' ? (
             <EditorPagina contenido={contenido} onChange={setContenido} destinos={destinos} />
           ) : contenido.tipo === 'plantilla' ? (
@@ -812,22 +877,20 @@ export default function CmsEditorPage() {
               <Button size="sm" variant="ghost" className="text-red-700" disabled={ocupado || sucio} onClick={onRetirar}>Quitar de la web…</Button>
             </div>
           )}
-        </div>
-        <div className="lg:sticky lg:top-40 lg:h-[calc(100vh-11rem)]">
-          <div className="h-[70vh] lg:h-full">
-            <VistaEnVivo
-              key={clave}
-              clave={clave}
-              contenido={contenido}
-              canal={canal}
-              onInventario={setInventario}
-              aviso={
-                sucio || hayAlgoQuePublicar
-                  ? contenido.tipo !== 'configuracion' ? 'Así quedará. Haz clic en cualquier texto para cambiarlo. Los visitantes lo verán cuando se publique.' : 'Así quedará la web. Los visitantes la verán cuando se publique.'
-                  : contenido.tipo !== 'configuracion' ? 'Haz clic en cualquier texto de la página para cambiarlo ahí mismo.' : null
-              }
-            />
-          </div>
+        </aside>
+        <div className="h-[70vh] p-3 lg:h-auto lg:min-h-0">
+          <VistaEnVivo
+            key={clave}
+            clave={clave}
+            contenido={contenido}
+            canal={canal}
+            onInventario={setInventario}
+            aviso={
+              sucio || hayAlgoQuePublicar
+                ? contenido.tipo !== 'configuracion' ? 'Así quedará. Haz clic en cualquier texto para cambiarlo. Los visitantes lo verán cuando se publique.' : 'Así quedará la web. Los visitantes la verán cuando se publique.'
+                : contenido.tipo !== 'configuracion' ? 'Haz clic en cualquier texto de la página para cambiarlo ahí mismo.' : null
+            }
+          />
         </div>
       </div>
 

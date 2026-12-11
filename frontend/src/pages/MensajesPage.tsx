@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { Archive, ArchiveRestore, CheckCheck, Inbox, Mail, MailOpen, Phone, RotateCcw, Search, StickyNote, Trash2 } from 'lucide-react';
 import { useCambiarEstadoMensaje, useEliminarMensaje, useGuardarNotaMensaje, useMarcarLeido, useMensajes } from '@/api/admin';
+import { useSitios } from '@/api/sitios';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
 import { Input, Select, Textarea } from '@/components/ui/Field';
@@ -28,6 +29,10 @@ const VACIO: Record<Vista, string> = {
 export default function MensajesPage() {
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState<TipoMensaje | ''>('');
+  // Una sola bandeja para todas las webs: con más de una, se puede filtrar y cada mensaje dice de cuál llegó
+  const [webId, setWebId] = useState<number | ''>('');
+  const { data: webs = [] } = useSitios();
+  const variasWebs = webs.length > 1;
   const [vista, setVista] = useState<Vista>('NUEVO');
   const [soloNoLeidos, setSoloNoLeidos] = useState(false);
   const [abierto, setAbierto] = useState<MensajeContacto | null>(null);
@@ -38,6 +43,7 @@ export default function MensajesPage() {
     ...(tipo && { tipo }),
     ...(vista !== 'TODOS' && { estado: vista }),
     ...(soloNoLeidos && { leido: false }),
+    ...(variasWebs && webId !== '' && { sitioId: webId }),
   });
   const { data: porAtender } = useMensajes({ estado: 'NUEVO' });
   const marcar = useMarcarLeido();
@@ -100,6 +106,16 @@ export default function MensajesPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input placeholder="Buscar por nombre, correo, entidad o texto…" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" aria-label="Buscar mensajes" />
         </div>
+        {variasWebs && (
+          <Select aria-label="Web" value={webId} onChange={(e) => setWebId(e.target.value ? Number(e.target.value) : '')} wrapperClassName="sm:w-52">
+            <option value="">Todas las webs</option>
+            {webs.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.nombre}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select aria-label="Tipo de mensaje" value={tipo} onChange={(e) => setTipo(e.target.value as TipoMensaje | '')} wrapperClassName="sm:w-52">
           <option value="">Todos los tipos</option>
           {(Object.keys(TIPO_MENSAJE) as TipoMensaje[]).map((t) => (
@@ -145,6 +161,7 @@ export default function MensajesPage() {
                   </td>
                   <td className={td}>
                     <Badge color={TIPO_MENSAJE[m.tipo].color}>{TIPO_MENSAJE[m.tipo].label}</Badge>
+                    {variasWebs && <p className="mt-1 text-xs font-medium text-violet-700">{m.sitio.nombre}</p>}
                   </td>
                   <td className={td}>
                     {m.servicioNombre && <p className="text-xs font-medium text-slate-700">{m.servicioNombre}</p>}
@@ -259,6 +276,7 @@ export default function MensajesPage() {
               <Badge color={ESTADO_MENSAJE[abierto.estado].color}>{ESTADO_MENSAJE[abierto.estado].label}</Badge>
               <Badge color={TIPO_MENSAJE[abierto.tipo].color}>{TIPO_MENSAJE[abierto.tipo].label}</Badge>
               {abierto.servicioNombre && <Badge color="amber">{abierto.servicioNombre}</Badge>}
+              {variasWebs && <Badge color="violet">Web: {abierto.sitio.nombre}</Badge>}
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-slate-700">
               <dt className="text-slate-500">Correo</dt>

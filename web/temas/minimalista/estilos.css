@@ -1,0 +1,57 @@
+/* ======================================================================
+   Tema «Minimalista»: mucho blanco, títulos grandes, sin fotos de fondo
+   ====================================================================== */
+.diseno-minimalista { --radio: 0px; --sombra: none; --sombra-alta: none; }
+.diseno-minimalista h1 { font-size: clamp(2.6rem, 6vw, 5rem); font-weight: 800; letter-spacing: -0.04em; }
+.diseno-minimalista h2 { letter-spacing: -0.03em; }
+.diseno-minimalista .portada, .diseno-minimalista .encabezado { background: #fff; color: var(--pizarra-800); min-height: auto; padding-bottom: 56px; border-bottom: 1px solid var(--borde); }
+.diseno-minimalista .portada--inicio { min-height: 82vh; }
+.diseno-minimalista .portada__foto, .diseno-minimalista .portada::before, .diseno-minimalista .portada::after,
+.diseno-minimalista .encabezado::after, .diseno-minimalista .portada__bajar { display: none; }
+.diseno-minimalista .portada h1, .diseno-minimalista .encabezado h1 { color: var(--pizarra-900); }
+.diseno-minimalista .portada__lead, .diseno-minimalista .encabezado__lead { color: var(--pizarra-600); }
+.diseno-minimalista .etiqueta { background: none; border: 0; padding: 0; border-radius: 0; color: var(--marca-600); }
+.diseno-minimalista .etiqueta::before { width: 24px; height: 2px; border-radius: 0; animation: none; box-shadow: none; background: var(--marca-500); }
+.diseno-minimalista .portada .resaltado, .diseno-minimalista .encabezado .resaltado { color: var(--marca-600); }
+.diseno-minimalista .portada .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-800); background: none; backdrop-filter: none; }
+.diseno-minimalista .boton { border-radius: 0; box-shadow: none; }
+.diseno-minimalista .boton:hover { transform: none; }
+.diseno-minimalista .portada__chips li, .diseno-minimalista .metrica { background: none; border: 0; border-left: 2px solid var(--marca-500); border-radius: 0; color: var(--pizarra-800); backdrop-filter: none; }
+.diseno-minimalista .metrica__icono { display: none; }
+.diseno-minimalista .metrica strong { color: var(--pizarra-900); font-size: 2.2rem; }
+.diseno-minimalista .metrica strong .unidad, .diseno-minimalista .portada__chips .icono { color: var(--marca-600); }
+.diseno-minimalista .metrica div > span { color: var(--pizarra-500); }
+.diseno-minimalista .cabecera--transparente:not(.cabecera--scroll) .marca__texto strong,
+.diseno-minimalista .cabecera--transparente:not(.cabecera--scroll) .menu ul a,
+.diseno-minimalista .cabecera--transparente:not(.cabecera--scroll) .menu__abrir { color: var(--pizarra-800); }
+.diseno-minimalista .cabecera--transparente:not(.cabecera--scroll) .marca__texto small { color: var(--pizarra-500); }
+.diseno-minimalista .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--pizarra-900); box-shadow: inset 0 -2px 0 var(--pizarra-900); }
+.diseno-minimalista .seccion--suave, .diseno-minimalista .seccion--gris { background: #fff; border-top: 1px solid var(--borde); }
+.diseno-minimalista .seccion--oscura { background: #fff; color: var(--pizarra-700); border-top: 1px solid var(--borde); }
+.diseno-minimalista .seccion--oscura::before { display: none; }
+.diseno-minimalista .seccion__cabecera--claro h2, .diseno-minimalista .especialidad h3 { color: var(--pizarra-900); }
+.diseno-minimalista .seccion__cabecera--claro p:last-child, .diseno-minimalista .especialidad p { color: var(--texto-suave); }
+.diseno-minimalista .especialidad { background: none; border: 0; border-top: 1px solid var(--borde); border-radius: 0; }
+.diseno-minimalista .tarjeta, .diseno-minimalista .paso, .diseno-minimalista .sector, .diseno-minimalista .dato, .diseno-minimalista .compromiso {
+  border: 0; border-top: 2px solid var(--pizarra-900); border-radius: 0; box-shadow: none; background: none; padding-inline: 0;
+}
+.diseno-minimalista .tarjeta:hover, .diseno-minimalista .paso:hover, .diseno-minimalista .sector:hover { transform: none; box-shadow: none; }
+.diseno-minimalista .tarjeta::after, .diseno-minimalista .pasos::before { display: none; }
+.diseno-minimalista .tarjeta-foto { padding: 0; }
+.diseno-minimalista .tarjeta-foto__cuerpo { padding: 18px 0 0; }
+.diseno-minimalista .tarjeta-foto__imagen::after, .diseno-minimalista .tarjeta-foto__icono, .diseno-minimalista .tarjeta-foto__num { display: none; }
+.diseno-minimalista .franja { color: var(--pizarra-800); text-align: left; border-top: 1px solid var(--borde); }
+.diseno-minimalista .franja__foto, .diseno-minimalista .franja::before { display: none; }
+.diseno-minimalista .franja h2 { color: var(--pizarra-900); margin-inline: 0; }
+.diseno-minimalista .franja p { color: var(--texto-suave); margin-inline: 0; }
+.diseno-minimalista .franja .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-800); background: none; }
+.diseno-minimalista .franja .etiqueta, .diseno-minimalista .cta .etiqueta { color: var(--marca-600); }
+.diseno-minimalista .cta__caja, .diseno-minimalista .cifras, .diseno-minimalista .siguientes {
+  background: var(--pizarra-50); color: var(--pizarra-800); border: 0; border-top: 2px solid var(--pizarra-900); border-radius: 0; box-shadow: none;
+}
+.diseno-minimalista .cta__caja::before, .diseno-minimalista .cta__caja::after, .diseno-minimalista .siguientes::before { display: none; }
+.diseno-minimalista .cta__caja h2, .diseno-minimalista .cifra strong, .diseno-minimalista .siguientes__titulo, .diseno-minimalista .siguientes strong, .diseno-minimalista .cta__lista strong { color: var(--pizarra-900); }
+.diseno-minimalista .cta__caja p, .diseno-minimalista .cifra div > span, .diseno-minimalista .siguientes li, .diseno-minimalista .cta__lista span { color: var(--texto-suave); }
+.diseno-minimalista .cta .resaltado { color: var(--marca-600); }
+.diseno-minimalista .cta__lista li { background: #fff; border-color: var(--borde); }
+.diseno-minimalista .cifra + .cifra { border-left-color: var(--borde); }

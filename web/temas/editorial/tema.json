@@ -1,0 +1,9 @@
+{
+  "nombre": "Editorial",
+  "descripcion": "Títulos enormes con letra clásica, centrados, como una revista.",
+  "hereda": "base",
+  "paleta": "grafito",
+  "rubro": "construcción",
+  "estilo": "Elegante",
+  "orden": 11
+}

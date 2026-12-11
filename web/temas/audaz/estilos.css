@@ -1,0 +1,64 @@
+/* ======================================================================
+   Plantillas de portada clara: piezas compartidas por Audaz, Startup, Editorial y Cálido
+   (la cabecera sobre la portada va con letras oscuras)
+   ====================================================================== */
+.diseno-audaz .cabecera--transparente:not(.cabecera--scroll) .marca__texto strong,
+.diseno-audaz .cabecera--transparente:not(.cabecera--scroll) .menu ul a,
+.diseno-audaz .cabecera--transparente:not(.cabecera--scroll) .menu__abrir { color: var(--pizarra-800); }
+.diseno-audaz .cabecera--transparente:not(.cabecera--scroll) .marca__texto small { color: var(--pizarra-500); }
+.diseno-audaz .cabecera--transparente:not(.cabecera--scroll) .menu ul a:hover { background: rgb(0 0 0 / 0.05); }
+.diseno-audaz .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--pizarra-900); box-shadow: inset 0 -2px 0 var(--marca-500); }
+.diseno-audaz .portada { color: var(--pizarra-800); }
+.diseno-audaz .portada::before,
+.diseno-audaz .portada::after,
+.diseno-audaz .portada__bajar { display: none; }
+.diseno-audaz .portada h1 { color: var(--pizarra-900); }
+.diseno-audaz .portada__lead { color: var(--pizarra-600); }
+.diseno-audaz .portada .resaltado { color: var(--marca-600); }
+.diseno-audaz .portada .etiqueta { color: var(--marca-700); background: #fff; border-color: var(--marca-200); }
+.diseno-audaz .portada .etiqueta::before { background: var(--marca-500); }
+.diseno-audaz .portada .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-300); background: #fff; backdrop-filter: none; }
+.diseno-audaz :is(.portada__chips li, .metrica) { color: var(--pizarra-800); background: #fff; border-color: var(--borde); backdrop-filter: none; }
+.diseno-audaz :is(.portada__chips .icono, .metrica__icono, .metrica strong .unidad) { color: var(--marca-600); }
+.diseno-audaz .metrica__icono { background: var(--marca-100); }
+.diseno-audaz .metrica strong { color: var(--pizarra-900); }
+.diseno-audaz .metrica div > span { color: var(--pizarra-500); }
+
+/* ======================================================================
+   «Audaz»: bordes negros gruesos, sombras duras y bloques de color (neo‑brutalista)
+   ====================================================================== */
+.diseno-audaz { --radio: 14px; --sombra: 5px 5px 0 #111; --sombra-alta: 7px 7px 0 #111; --borde: #111; }
+.diseno-audaz h1 { font-weight: 800; letter-spacing: -0.03em; }
+.diseno-audaz .portada { background: #fff; align-items: center; }
+.diseno-audaz .portada__foto {
+  inset: auto; top: calc(var(--alto-cabecera) + 36px); right: max(16px, calc((100vw - var(--ancho)) / 2)); bottom: 48px; width: 40%;
+  border: 3px solid #111; border-radius: 22px; box-shadow: 8px 8px 0 #111; transform: none; animation: none;
+}
+.diseno-audaz .portada__contenido, .diseno-audaz .metricas { max-width: 54%; }
+.diseno-audaz .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.diseno-audaz .portada .resaltado { color: #111; background: var(--marca-300); padding: 0 .15em; border-radius: 8px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.diseno-audaz .etiqueta, .diseno-audaz .portada .etiqueta { color: #111; background: var(--marca-300); border: 2px solid #111; }
+.diseno-audaz .etiqueta::before { background: #111; animation: none; box-shadow: none; }
+.diseno-audaz .boton { border: 2px solid #111; box-shadow: 4px 4px 0 #111; border-radius: 12px; }
+.diseno-audaz .boton:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #111; }
+.diseno-audaz .boton--primario { background: var(--marca-400); color: #111; }
+.diseno-audaz .boton--primario:hover { background: var(--marca-300); }
+.diseno-audaz :is(.tarjeta, .paso, .sector, .dato, .compromiso, .metrica, .portada__chips li, .expediente, .profesional, .contacto__form, .ficha, .tabla-envoltura) { border: 2px solid #111; box-shadow: 5px 5px 0 #111; }
+.diseno-audaz .tarjeta:hover, .diseno-audaz .sector:hover, .diseno-audaz .paso:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 #111; }
+.diseno-audaz .tarjeta::after, .diseno-audaz .tarjeta-foto__imagen::after { display: none; }
+.diseno-audaz .tarjeta-foto__imagen { border-bottom: 2px solid #111; }
+.diseno-audaz :is(.tarjeta__icono, .tarjeta-foto__icono, .dato__icono, .metrica__icono) { background: var(--marca-300); color: #111; border: 2px solid #111; box-shadow: none; }
+.diseno-audaz .seccion--suave { background: var(--marca-100); }
+.diseno-audaz .seccion--oscura, .diseno-audaz .cta__caja, .diseno-audaz .cifras, .diseno-audaz .siguientes { background: #111; border: 2px solid #111; }
+.diseno-audaz .especialidad { border: 2px solid var(--marca-300); background: #1b1b1b; }
+.diseno-audaz .franja::before { background: linear-gradient(120deg, rgb(17 17 17 / 0.92), rgb(17 17 17 / 0.7)); }
+.diseno-audaz .cta__caja { border-radius: 22px; box-shadow: 8px 8px 0 var(--marca-400); }
+.diseno-audaz .cta__caja::after { display: none; }
+.diseno-audaz .pie { background: #111; }
+
+/* En el celular, las portadas con foto al costado ponen la foto arriba */
+@media (max-width: 860px) {
+  .diseno-audaz .portada { flex-direction: column; align-items: stretch; padding-top: calc(var(--alto-cabecera) + 16px); }
+  .diseno-audaz .portada__foto { position: relative; inset: auto; width: auto; height: 260px; margin: 0 16px 28px; }
+  .diseno-audaz :is(.portada__contenido, .metricas) { max-width: none; }
+}

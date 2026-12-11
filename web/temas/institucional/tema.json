@@ -1,0 +1,10 @@
+{
+  "nombre": "Institucional",
+  "descripcion": "Sobrio, para clientes del sector público: franja con RUC y registros, ficha de la empresa, experiencia en obras públicas y zona de descargas (brochure, certificados).",
+  "hereda": "base",
+  "paleta": "azul",
+  "rubro": "construcción",
+  "estilo": "Formal",
+  "orden": 6,
+  "variantes": { "texto": "foto-derecha", "servicios": "lista", "portafolio": "lista" }
+}

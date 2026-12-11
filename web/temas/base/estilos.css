@@ -1,0 +1,94 @@
+/* ==========================================================================
+   Tema base: plantilla madre. Su aspecto está en assets/css/estilos.css y temas.css.
+   Aquí solo van las VARIANTES de bloque del CMS (partes/<bloque>-<variante>.php). Todas sus clases
+   empiezan con .variante, así que los bloques sin variante se ven exactamente igual que antes.
+   Usan los colores de la paleta (--marca-*) y el radio de cada tema (--radio).
+   ========================================================================== */
+
+.variante__cabeza { max-width: 46rem; margin-bottom: 36px; }
+.variante__cabeza:empty { display: none; }
+.variante__icono { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: var(--radio); background: var(--marca-50); color: var(--marca-600); }
+.variante__icono .icono { width: 26px; height: 26px; }
+
+/* ---------- Texto: foto a un lado ---------- */
+.variante__dos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+.variante--texto-izquierda .variante__foto { order: -1; }
+.variante__foto { margin: 0; }
+.variante__foto img { display: block; width: 100%; max-height: 520px; object-fit: cover; border-radius: var(--radio); box-shadow: 0 24px 48px rgb(0 0 0 / 0.12); }
+
+/* ---------- Texto: foto de fondo ---------- */
+.variante--texto-fondo { position: relative; isolation: isolate; overflow: hidden; padding: clamp(80px, 12vw, 150px) 0; background: var(--marca-900); color: #fff; }
+.variante--texto-fondo .variante__fondo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.variante--texto-fondo::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.35)); }
+.variante--sin-foto::before { background: linear-gradient(135deg, var(--marca-900), var(--marca-700)); }
+.variante--texto-fondo .variante__texto { max-width: 42rem; }
+.variante--texto-fondo h1, .variante--texto-fondo h2 { color: #fff; }
+.variante--texto-fondo p { color: rgb(255 255 255 / 0.86); font-size: 1.08rem; }
+
+/* ---------- Texto: centrado ---------- */
+.variante--texto-centrado .variante__texto { max-width: 44rem; margin-inline: auto; text-align: center; }
+.variante--texto-centrado .variante__texto p { color: var(--texto-suave); font-size: 1.08rem; }
+.variante--texto-centrado .variante__foto { margin-top: 40px; }
+
+/* ---------- Servicios: cuadrícula ---------- */
+.variante__rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.variante__tarjeta { display: flex; flex-direction: column; gap: 10px; padding: 26px; border: 1px solid var(--borde); border-radius: var(--radio); background: #fff; }
+.variante__tarjeta h3 { margin: 6px 0 0; font-size: 1.15rem; }
+.variante__tarjeta p { margin: 0; color: var(--texto-suave); flex: 1; }
+
+/* ---------- Servicios: lista numerada ---------- */
+.variante__filas { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--borde); }
+.variante__fila { display: grid; grid-template-columns: 64px minmax(0, 1.2fr) minmax(0, 1fr) auto; gap: 24px; align-items: start; padding: 28px 0; border-bottom: 1px solid var(--borde); }
+.variante__num { font-size: 2rem; font-weight: 800; line-height: 1; color: var(--marca-500); }
+.variante__fila h3 { margin: 0 0 6px; font-size: 1.2rem; }
+.variante__fila p { margin: 0; color: var(--texto-suave); }
+.variante__fila .lista-check { margin: 0; gap: 6px; font-size: 0.92rem; }
+
+/* ---------- Carruseles (servicios y proyectos): deslizables, sin JavaScript ---------- */
+.variante__carrusel, .variante--portafolio-carrusel .variante__obras {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 31%); gap: 20px;
+  overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 14px; scrollbar-width: thin;
+}
+.variante__carrusel > *, .variante--portafolio-carrusel .variante__obras > * { scroll-snap-align: start; }
+.variante__carrusel img { width: calc(100% + 52px); margin: -26px -26px 6px; height: 170px; object-fit: cover; max-width: none; }
+.variante__carrusel .variante__tarjeta { overflow: hidden; }
+
+/* ---------- Proyectos: piezas comunes ---------- */
+.variante__obra { position: relative; overflow: hidden; border-radius: var(--radio); background: var(--marca-800); color: #fff; min-height: 230px; display: flex; align-items: flex-end; }
+.variante__obra img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.variante__obra::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, rgb(0 0 0 / 0.8)); }
+.variante__obra > .variante__icono { position: absolute; top: 20px; left: 20px; background: rgb(255 255 255 / 0.14); color: #fff; }
+.variante__obra--tipo { background: linear-gradient(135deg, var(--marca-700), var(--marca-500)); }
+.variante__obra--tipo::after { display: none; }
+.variante__obra-texto { position: relative; z-index: 1; padding: 20px 22px; }
+.variante__obra-texto h3 { margin: 0 0 4px; color: #fff; font-size: 1.1rem; }
+.variante__obra-texto p { margin: 0; font-size: 0.88rem; color: rgb(255 255 255 / 0.82); }
+
+/* Mosaico: el primero ocupa 2×2 */
+.variante--portafolio-mosaico .variante__obras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 210px; grid-auto-flow: dense; gap: 14px; }
+.variante--portafolio-mosaico .variante__obra { min-height: 0; }
+.variante--portafolio-mosaico .variante__obra:first-child { grid-column: span 2; grid-row: span 2; }
+
+/* Lista: foto pequeña y datos en una fila */
+.variante--portafolio-lista .variante__obras { display: grid; gap: 12px; }
+.variante--portafolio-lista .variante__obra { min-height: 0; display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; background: #fff; color: inherit; border: 1px solid var(--borde); }
+.variante--portafolio-lista .variante__obra::after { display: none; }
+.variante--portafolio-lista .variante__obra img { position: static; height: 120px; }
+.variante--portafolio-lista .variante__obra > .variante__icono { position: static; margin: 20px auto; background: var(--marca-50); color: var(--marca-600); }
+.variante--portafolio-lista .variante__obra-texto h3 { color: var(--pizarra-900); }
+.variante--portafolio-lista .variante__obra-texto p { color: var(--texto-suave); }
+
+@media (max-width: 860px) {
+  .variante__dos { grid-template-columns: 1fr; }
+  .variante--texto-izquierda .variante__foto { order: 0; }
+  .variante__fila { grid-template-columns: 48px minmax(0, 1fr); }
+  .variante__fila .lista-check, .variante__fila > .enlace { grid-column: 2; }
+  .variante--portafolio-mosaico .variante__obras { grid-template-columns: 1fr 1fr; grid-auto-rows: 170px; }
+  .variante__carrusel, .variante--portafolio-carrusel .variante__obras { grid-auto-columns: 82%; }
+}
+@media (max-width: 560px) {
+  .variante--portafolio-mosaico .variante__obras { grid-template-columns: 1fr; }
+  .variante--portafolio-mosaico .variante__obra:first-child { grid-column: auto; }
+  .variante--portafolio-lista .variante__obra { grid-template-columns: 96px minmax(0, 1fr); }
+  .variante--portafolio-lista .variante__obra img { height: 96px; }
+}

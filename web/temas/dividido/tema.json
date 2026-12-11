@@ -1,0 +1,9 @@
+{
+  "nombre": "Dividido",
+  "descripcion": "Texto a un lado y la foto al otro, sobre fondo claro.",
+  "hereda": "base",
+  "paleta": "petroleo",
+  "rubro": "construcción",
+  "estilo": "Claro",
+  "orden": 9
+}

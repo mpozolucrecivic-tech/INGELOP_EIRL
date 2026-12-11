@@ -5,6 +5,7 @@ import { requireEditorWeb, requireRole } from '../../middlewares/auth';
 import { validate } from '../../middlewares/validate';
 import { uploadFotoCms } from '../../middlewares/upload';
 import * as controller from './cms.controller';
+import { sitioIntranet } from '../sitios/sitios.middleware';
 import { claveParams, contenidoSchema, guardarCmsSchema, medioParams, versionSchema } from './cms.schema';
 
 // ---------- Públicas (las usa el PHP de la web): se montan ANTES de verifyToken ----------
@@ -17,7 +18,8 @@ cmsPublicRoutes.get('/cms/medios/:id/archivo', validate({ params: medioParams })
 const router = Router();
 const admin = requireRole(Rol.ADMIN);
 
-router.use('/cms', requireEditorWeb);
+// Los documentos son de la web elegida en la intranet (cabecera X-Sitio); la biblioteca de fotos es de todas
+router.use('/cms', requireEditorWeb, sitioIntranet);
 router.get('/cms/documentos', controller.listar);
 router.put('/cms/documentos/:clave', validate({ params: claveParams, body: guardarCmsSchema }), controller.guardar);
 router.post('/cms/documentos/:clave/publicar', admin, validate({ params: claveParams, body: versionSchema }), controller.publicar);

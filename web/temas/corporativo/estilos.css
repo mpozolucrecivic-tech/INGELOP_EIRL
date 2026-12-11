@@ -1,0 +1,41 @@
+/* ======================================================================
+   Tema «Corporativo clásico»: barra de contacto, menú sólido, títulos clásicos, esquinas rectas
+   ====================================================================== */
+.diseno-corporativo {
+  --radio: 4px;
+  --fuente-titulos: Georgia, 'Times New Roman', Times, serif;
+  --sombra: 0 1px 2px rgb(32 38 37 / 0.06), 0 4px 12px rgb(32 38 37 / 0.06);
+}
+.diseno-corporativo .barra-contacto { display: block; background: var(--marca-700); color: #fff; font-size: 0.82rem; }
+.diseno-corporativo .barra-contacto .contenedor { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 34px; }
+.diseno-corporativo .barra-contacto__datos { display: flex; gap: 18px; }
+.diseno-corporativo .barra-contacto a { display: inline-flex; align-items: center; gap: 6px; color: #fff; text-decoration: none; }
+.diseno-corporativo .barra-contacto .icono { width: 14px; height: 14px; }
+.diseno-corporativo .portada { padding-top: calc(var(--alto-cabecera) + 34px + 72px); }
+.diseno-corporativo h1, .diseno-corporativo h2, .diseno-corporativo h3 { letter-spacing: 0; font-weight: 700; }
+.diseno-corporativo .boton, .diseno-corporativo .boton--pequeno { border-radius: 4px; }
+.diseno-corporativo .boton:hover { transform: none; }
+.diseno-corporativo .etiqueta { border-radius: 2px; letter-spacing: 0.16em; }
+.diseno-corporativo .etiqueta::before { border-radius: 0; animation: none; }
+.diseno-corporativo .tarjeta, .diseno-corporativo .paso, .diseno-corporativo .sector { border-top: 3px solid var(--marca-500); }
+.diseno-corporativo .tarjeta:hover, .diseno-corporativo .paso:hover, .diseno-corporativo .sector:hover { transform: none; }
+.diseno-corporativo .tarjeta__icono, .diseno-corporativo .tarjeta-foto__icono, .diseno-corporativo .metrica,
+.diseno-corporativo .metrica__icono, .diseno-corporativo .portada__chips li, .diseno-corporativo .dato,
+.diseno-corporativo .dato__icono, .diseno-corporativo .compromiso, .diseno-corporativo .chips li,
+.diseno-corporativo .campo input, .diseno-corporativo .campo select, .diseno-corporativo .campo textarea,
+.diseno-corporativo .contacto__form, .diseno-corporativo .cta__caja, .diseno-corporativo .cifras,
+.diseno-corporativo .expediente, .diseno-corporativo .siguientes, .diseno-corporativo .profesional { border-radius: 4px; }
+.diseno-corporativo .portada::after, .diseno-corporativo .encabezado::after, .diseno-corporativo .seccion--oscura::before { display: none; }
+.diseno-corporativo .cabecera,
+.diseno-corporativo .cabecera--transparente,
+.diseno-corporativo .cabecera--transparente.cabecera--scroll { background: var(--pizarra-900); backdrop-filter: none; border-bottom: 3px solid var(--marca-500); }
+.diseno-corporativo .marca__texto strong, .diseno-corporativo .menu__abrir { color: #fff; }
+.diseno-corporativo .marca__texto small { color: var(--marca-300); }
+.diseno-corporativo .marca img { background: #fff; border-radius: 4px; padding: 2px; }
+@media (min-width: 961px) {
+  .diseno-corporativo .menu ul a { color: #fff; }
+  .diseno-corporativo .menu ul a:hover { color: #fff; background: rgb(255 255 255 / 0.1); }
+  .diseno-corporativo .menu ul a[aria-current='page'],
+  .diseno-corporativo .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--marca-300); box-shadow: inset 0 -2px 0 var(--marca-300); }
+}
+@media (max-width: 700px) { .diseno-corporativo .barra-contacto .contenedor > span:first-child { display: none; } }

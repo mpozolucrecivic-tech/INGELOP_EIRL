@@ -1,0 +1,68 @@
+<?php
+/**
+ * Tema «Portafolio» · proyectos: todas las obras con filtro por tipo de obra y la ficha de cada una
+ * (galería con la foto del proyecto y hasta 3 fotos más, que se eligen en el editor de la intranet).
+ * Mismas claves y partes que la página base (portada, lista; tipos.* mientras no haya proyectos).
+ */
+$pagina = 'proyectos';
+$portada = true;
+$titulo = 'Proyectos';
+$descripcion = 'Proyectos de edificaciones, saneamiento, vías, obras electromecánicas e irrigaciones desarrollados por INGELOP en Lambayeque.';
+require RAIZ_WEB . '/includes/header.php';
+$proyectos = proyectos_realizados();
+?>
+
+<?php parte('portada'); ?>
+<section class="pf-cabeza"<?= seccion('portada', 'Portada') ?>>
+    <div class="contenedor pf-cabeza__fila" data-revelar>
+        <div>
+            <p class="pf-etiqueta"><?= txt('portada.etiqueta', 'Proyectos', 'Texto pequeño de arriba') ?></p>
+            <h1><?= txt('portada.titulo', 'Infraestructura para el *desarrollo de la región*', 'Título grande') ?></h1>
+        </div>
+        <p><?= txt('portada.texto', 'Desarrollamos proyectos en las cinco especialidades de consultoría de obras en las que estamos habilitados.', 'Texto', true) ?></p>
+    </div>
+    <div class="contenedor">
+        <div class="pf-cabeza__foto" style="background-image: url('<?= e(foto_web('portada.foto', 'assets/img/fotos/proyectos.webp')) ?>')"<?= foto_attr('portada.foto', 'Foto de la portada', 'assets/img/fotos/proyectos.webp') ?> role="img" aria-label=""></div>
+    </div>
+</section>
+<?php fin_parte(); ?>
+
+<?php parte('lista'); ?>
+<section class="seccion pf-lista" id="obras"<?= seccion('lista', 'Proyectos realizados') ?>>
+    <div class="contenedor">
+        <?php if ($proyectos): ?>
+            <div class="pf-titulo" data-revelar>
+                <div>
+                    <p class="pf-etiqueta"><?= txt('lista.etiqueta', 'Proyectos realizados', 'Texto pequeño de arriba') ?></p>
+                    <h2><?= txt('lista.titulo', 'Obras que respaldan nuestra *experiencia*', 'Título') ?></h2>
+                </div>
+            </div>
+            <?php $obrasLista = $proyectos; $obrasFichas = true; require tema_archivo('partes/obras.php'); ?>
+        <?php else: ?>
+            <div class="pf-titulo" data-revelar>
+                <div>
+                    <p class="pf-etiqueta"><?= txt('tipos.etiqueta', 'Tipos de proyecto', 'Sin proyectos: texto pequeño') ?></p>
+                    <h2><?= txt('tipos.titulo', 'Lo que diseñamos y *supervisamos*', 'Sin proyectos: título') ?></h2>
+                </div>
+            </div>
+            <div class="pf-tipos" data-revelar-grupo>
+                <?php foreach (tipos_de_obra() as $t): ?>
+                    <article class="pf-tipo">
+                        <span class="pf-tipo__icono"><?= icono($t['icono']) ?></span>
+                        <h3><?= e($t['titulo']) ?></h3>
+                        <p><?= e(implode(' · ', $t['ejemplos'])) ?></p>
+                    </article>
+                <?php endforeach; ?>
+                <article class="pf-tipo pf-tipo--consulta">
+                    <h3><?= txt('tipos.consulta.titulo', '¿Tu proyecto no está en la lista?', 'Recuadro: título') ?></h3>
+                    <p><?= txt('tipos.consulta.texto', 'Cuéntanos de qué se trata y evaluamos cómo podemos ayudarte.', 'Recuadro: texto') ?></p>
+                    <a class="boton boton--primario" href="contacto.php"><?= txt('tipos.consulta.boton', 'Consultar', 'Recuadro: botón') ?></a>
+                </article>
+            </div>
+        <?php endif; ?>
+    </div>
+</section>
+<?php fin_parte(); ?>
+
+<?php imprimir_partes(); ?>
+<?php require RAIZ_WEB . '/includes/footer.php'; ?>

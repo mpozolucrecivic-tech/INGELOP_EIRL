@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import type { ApiErrorBody } from '@/types/api';
+import { sitioElegido } from '@/lib/sitio';
 
 export const API_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 const TOKEN_KEY = 'ingelop.token';
@@ -33,6 +34,9 @@ export const api = axios.create({ baseURL: API_URL });
 api.interceptors.request.use((config) => {
   const token = tokenStorage.get();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // Web que se está editando (solo la usan las pantallas de «Página web»; sin ella, la principal)
+  const sitio = sitioElegido.get();
+  if (sitio) config.headers['X-Sitio'] = String(sitio);
   return config;
 });
 

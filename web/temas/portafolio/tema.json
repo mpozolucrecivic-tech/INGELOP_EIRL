@@ -1,0 +1,10 @@
+{
+  "nombre": "Portafolio",
+  "descripcion": "Las obras son lo principal: portada con mosaico de proyectos, filtro por tipo de obra y ficha de cada proyecto con galería de fotos.",
+  "hereda": "base",
+  "paleta": "grafito",
+  "rubro": "construcción",
+  "estilo": "Constructora",
+  "orden": 4,
+  "variantes": { "texto": "foto-izquierda", "servicios": "lista", "portafolio": "mosaico" }
+}

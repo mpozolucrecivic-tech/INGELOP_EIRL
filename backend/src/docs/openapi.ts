@@ -40,6 +40,7 @@ const GRUPOS: Record<string, string> = {
   contacto: 'Web: contacto',
   web: 'Web: contenido público',
   sitio: 'Web: datos de la empresa',
+  sitios: 'Web: mis webs',
   portafolio: 'Web: proyectos realizados',
   cms: 'Web: editor de páginas (CMS)',
   notificaciones: 'Notificaciones',

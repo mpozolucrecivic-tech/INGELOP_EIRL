@@ -1,0 +1,9 @@
+{
+  "nombre": "Obra",
+  "descripcion": "Barra con teléfono y WhatsApp, portada a pantalla completa con cifras grandes, servicios numerados, proyectos en carrusel y pie oscuro.",
+  "hereda": "base",
+  "paleta": "grafito",
+  "rubro": "construcción",
+  "estilo": "Constructora",
+  "orden": 2
+}

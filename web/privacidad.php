@@ -57,6 +57,13 @@ $canal = EMPRESA['email'] !== ''
             tu navegador la sesión iniciada. No usamos cookies de publicidad ni de seguimiento.
         </p>
 
+        <h2 id="mapa">Mapa de ubicación</h2>
+        <p>
+            Algunas plantillas de la web muestran nuestra ubicación con un mapa de Google Maps. El mapa solo se carga si tú
+            pulsas «Ver mapa»; hasta entonces la web no se conecta con Google. Al cargarlo, Google recibe datos técnicos de tu
+            visita (como tu dirección IP) según su propia política de privacidad.
+        </p>
+
         <h2>Con quién se comparten</h2>
         <p>
             No vendemos ni cedemos tus datos. Para funcionar, el sistema se aloja en proveedores de servicios en la nube que

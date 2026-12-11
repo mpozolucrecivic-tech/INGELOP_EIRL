@@ -410,6 +410,9 @@ export interface MensajeContacto {
   nota: string | null;
   respondidoEn: string | null;
   fecha: string;
+  /** Web desde la que llegó (una sola bandeja para todas) */
+  sitioId: number;
+  sitio: { id: number; nombre: string };
 }
 
 export type ClaveSitio = 'telefono' | 'whatsapp' | 'email' | 'direccion' | 'distrito' | 'horario' | 'facebook' | 'linkedin';

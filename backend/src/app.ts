@@ -29,6 +29,7 @@ import contactoRoutes, { contactoPublicRoutes } from './modules/contacto/contact
 import sitioRoutes, { sitioPublicRoutes } from './modules/sitio/sitio.routes';
 import portafolioRoutes, { portafolioPublicRoutes } from './modules/portafolio/portafolio.routes';
 import cmsRoutes, { cmsPublicRoutes } from './modules/cms/cms.routes';
+import sitiosRoutes from './modules/sitios/sitios.routes';
 import notificacionesRoutes from './modules/notificaciones/notificaciones.routes';
 import eventosRoutes, { avisarCambios } from './modules/eventos/eventos.routes';
 import cobrosRoutes from './modules/cobros/cobros.routes';
@@ -88,6 +89,7 @@ api.use(contactoRoutes);
 api.use(sitioRoutes);
 api.use(portafolioRoutes);
 api.use(cmsRoutes);
+api.use(sitiosRoutes);
 api.use(notificacionesRoutes);
 
 app.use('/api/v1', api);

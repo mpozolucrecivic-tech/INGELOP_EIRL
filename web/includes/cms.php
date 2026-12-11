@@ -122,52 +122,68 @@ function cms_enlace_seguro(string $url): bool
     return (bool) preg_match('~^(https://[^\s]+|[a-z0-9-]+\.php(?:[?#][a-zA-Z0-9%=&_#.-]*)?)$~', $url);
 }
 
+/**
+ * Dibuja una página hecha con bloques. Cada tipo de bloque lo dibuja el tema activo con
+ * temas/<tema>/partes/<tipo>.php (texto, servicios, portafolio, contacto), que recibe $b.
+ */
 function cms_renderizar(array $doc): void
 {
     global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
-    $previa = isset($_GET['vista_previa']);
     // Fuera del editor de la intranet (enlace abierto en otra pestaña) se avisa que es un borrador
-    if ($previa) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
-    $primero = true;
+    if (isset($_GET['vista_previa'])) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
+    $GLOBALS['CMS_TITULO_PRINCIPAL'] = true;
     foreach (($doc['bloques'] ?? []) as $b) {
         if (!($b['visible'] ?? false)) continue;
-        // En la vista previa, cada bloque sabe cuál es para que la intranet lo abra al hacer clic
-        $marca = $previa && preg_match('/^[A-Za-z0-9_-]{1,80}$/', (string) ($b['id'] ?? '')) ? ' data-bloque="' . e((string) $b['id']) . '"' : '';
-        echo '<section class="seccion"' . $marca . '><div class="contenedor texto-largo">';
-        $tag = $primero ? 'h1' : 'h2';
-        $titulo = (string) ($b['titulo'] ?? '');
-        if ($titulo !== '') { echo '<' . $tag . '>' . e($titulo) . '</' . $tag . '>'; $primero = false; }
-        foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) as $parrafo) {
-            if (trim($parrafo) !== '') echo '<p>' . nl2br(e($parrafo)) . '</p>';
-        }
-        if (!empty($b['medioId'])) {
-            echo '<img class="cms-imagen" src="' . e(cms_medio_url((int) $b['medioId'])) . '" alt="' . e(cms_alt((int) $b['medioId'])) . '" loading="lazy">';
-        }
-        if (($b['tipo'] ?? '') === 'servicios') {
-            echo '<div class="tarjetas tarjetas--3">';
-            foreach (SERVICIOS as $s) {
-                echo '<article class="tarjeta" id="' . e($s['slug']) . '">';
-                if (!empty($s['foto'])) echo '<img class="cms-imagen" src="' . e($s['foto']) . '" alt="' . e($s['titulo']) . '" loading="lazy">';
-                echo '<h2>' . e($s['titulo']) . '</h2><p>' . e($s['resumen']) . '</p><ul class="lista-check">';
-                foreach ($s['items'] as $item) echo '<li>' . e($item) . '</li>';
-                echo '</ul><a class="enlace" href="contacto.php?servicio=' . e($s['slug']) . '">Cotizar este servicio</a></article>';
-            }
-            echo '</div>';
-        } elseif (($b['tipo'] ?? '') === 'portafolio') {
-            echo '<div class="tarjetas tarjetas--3">';
-            foreach (proyectos_realizados() as $p) {
-                echo '<article class="tarjeta">';
-                if ($p['imagen'] !== '') echo '<img class="cms-imagen" src="' . e($p['imagen']) . '" alt="' . e($p['titulo']) . '" loading="lazy">';
-                echo '<h2>' . e($p['titulo']) . '</h2><p>' . e(implode(' · ', array_filter([$p['cliente'], $p['ubicacion'], $p['anio'], $p['servicio']]))) . '</p></article>';
-            }
-            echo '</div>';
-        } elseif (($b['tipo'] ?? '') === 'contacto' && $pagina === 'contacto') {
-            require __DIR__ . '/contacto-form.php';
-        }
-        $url = (string) ($b['botonUrl'] ?? '');
-        if (!empty($b['botonTexto']) && cms_enlace_seguro($url)) echo '<p><a class="boton boton--primario" href="' . e($url) . '">' . e($b['botonTexto']) . '</a></p>';
-        echo '</div></section>';
+        $tipo = in_array($b['tipo'] ?? '', ['texto', 'servicios', 'portafolio', 'contacto'], true) ? $b['tipo'] : 'texto';
+        // Sin variante (ni del bloque ni del tema) se dibuja como siempre: partes/<tipo>.php
+        $variante = tema_variante($tipo, $b['variante'] ?? null);
+        require tema_archivo('partes/' . $tipo . ($variante !== null ? '-' . $variante : '') . '.php');
     }
+}
+
+/** En la vista previa, cada bloque sabe cuál es para que la intranet lo abra al hacer clic */
+function cms_bloque_marca(array $b): string
+{
+    return isset($_GET['vista_previa']) && preg_match('/^[A-Za-z0-9_-]{1,80}$/', (string) ($b['id'] ?? '')) ? ' data-bloque="' . e((string) $b['id']) . '"' : '';
+}
+
+/** Título (el primero de la página es h1), párrafos y foto de un bloque */
+function cms_bloque_textos(array $b): void
+{
+    cms_bloque_titulo($b);
+    cms_bloque_parrafos($b);
+    if (!empty($b['medioId'])) {
+        echo '<img class="cms-imagen" src="' . e(cms_medio_url((int) $b['medioId'])) . '" alt="' . e(cms_alt((int) $b['medioId'])) . '" loading="lazy">';
+    }
+}
+
+/** Solo el título del bloque (el primero de la página es h1) */
+function cms_bloque_titulo(array $b): void
+{
+    $tag = ($GLOBALS['CMS_TITULO_PRINCIPAL'] ?? true) ? 'h1' : 'h2';
+    $titulo = (string) ($b['titulo'] ?? '');
+    if ($titulo !== '') { echo '<' . $tag . '>' . e($titulo) . '</' . $tag . '>'; $GLOBALS['CMS_TITULO_PRINCIPAL'] = false; }
+}
+
+/** Solo los párrafos del bloque (una línea en blanco separa párrafos) */
+function cms_bloque_parrafos(array $b): void
+{
+    foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) as $parrafo) {
+        if (trim($parrafo) !== '') echo '<p>' . nl2br(e($parrafo)) . '</p>';
+    }
+}
+
+/** Foto del bloque: [url, texto alternativo] o null si no tiene */
+function cms_bloque_foto(array $b): ?array
+{
+    return empty($b['medioId']) ? null : [cms_medio_url((int) $b['medioId']), cms_alt((int) $b['medioId'])];
+}
+
+/** Botón del bloque, solo si lleva a una página de la web o a una dirección https */
+function cms_bloque_boton(array $b): void
+{
+    $url = (string) ($b['botonUrl'] ?? '');
+    if (!empty($b['botonTexto']) && cms_enlace_seguro($url)) echo '<p><a class="boton boton--primario" href="' . e($url) . '">' . e($b['botonTexto']) . '</a></p>';
 }
 
 /**
@@ -196,7 +212,11 @@ function cms_script_editor(): void
         . 'html.en-editor .parte-oculta{position:relative;opacity:.35;filter:grayscale(1)}'
         . 'html.en-editor .parte-oculta::before{content:"Oculta: no se ve en la web";position:absolute;top:16px;left:16px;z-index:41;background:#202625;color:#fff;font:700 18px/1 system-ui,sans-serif;padding:10px 14px;border-radius:8px}'
         . '</style>';
-    $disenos = json_encode(['fotografico', 'dividido', 'minimalista', 'oscuro', 'corporativo', 'audaz', 'startup', 'editorial', 'calido']);
+    // Temas instalados (carpetas de temas/) y sus hojas de estilo, para cambiar el aspecto al instante.
+    // Si el tema nuevo trae su propio HTML, la intranet vuelve a cargar la vista enseguida.
+    $estilosTemas = [];
+    foreach (array_keys(temas_disponibles()) as $slug) $estilosTemas[$slug] = tema_estilos($slug);
+    $disenos = json_encode($estilosTemas, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
     $paletas = json_encode(['verde', 'azul', 'petroleo', 'terracota', 'grafito', 'vino']);
     // Comunicación con el editor (siempre limitada al origen de la intranet)
     echo '<script>(function(){if(window.parent===window)return;var o=' . json_encode($origen) . ',D=' . $disenos . ',P=' . $paletas . ';'
@@ -228,7 +248,10 @@ function cms_script_editor(): void
         . 'if(d.tipo==="ingelop-campo"&&typeof d.clave==="string"&&typeof d.valor==="string"){document.querySelectorAll("[data-campo]").forEach(function(x){'
         . 'if(x.getAttribute("data-campo")===d.clave&&x!==document.activeElement)x.innerHTML=ren(d.valor,x.hasAttribute("data-largo"));});}'
         . 'if(d.tipo==="ingelop-tema"&&document.body){var c=document.body.className;'
-        . 'if(D.indexOf(d.diseno)>=0)c=c.replace(/\bdiseno-[a-z]+/,"diseno-"+d.diseno);'
+        . 'if(Object.prototype.hasOwnProperty.call(D,d.diseno)){c=c.replace(/\bdiseno-[a-z0-9-]+/,"diseno-"+d.diseno);'
+        . 'var ant=document.querySelectorAll("link[data-tema-css]"),ref=document.querySelector("link[href*=\"conexion-api\"]");'
+        . 'D[d.diseno].forEach(function(h){var l=document.createElement("link");l.rel="stylesheet";l.href=h;l.setAttribute("data-tema-css","");document.head.insertBefore(l,ref);});'
+        . 'ant.forEach(function(l){l.remove();});}'
         . 'if(P.indexOf(d.paleta)>=0)c=c.replace(/\bpaleta-[a-z]+/,"paleta-"+d.paleta);document.body.className=c;}});'
         // clics: nada navega; un bloque o una parte se abre en el editor
         . 'document.addEventListener("click",function(e){var a=e.target.closest("a,button");if(a&&!e.target.closest("[data-campo]"))e.preventDefault();'

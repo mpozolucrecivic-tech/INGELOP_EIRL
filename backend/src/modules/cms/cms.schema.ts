@@ -15,6 +15,8 @@ export const bloqueSchema = z.object({
   medioId: z.number().int().positive().nullable().default(null),
   botonTexto: z.string().trim().max(80).default(''),
   botonUrl: enlaceSchema.default(''),
+  // Cómo se ve el bloque (web/temas/*/partes/<tipo>-<variante>.php). Sin variante, la que fija el tema.
+  variante: z.string().max(40).optional(),
 });
 export const paginaSchema = z.object({
   tipo: z.literal('pagina'), slug: slugSchema,
@@ -59,8 +61,8 @@ export const configuracionSchema = z.object({
   subtitulo: z.string().trim().max(120),
   descripcion: z.string().trim().max(500),
   logoId: z.number().int().positive().nullable().default(null),
-  // Aspecto de la web (clases de web/assets/css/temas.css)
-  diseno: z.enum(['fotografico', 'dividido', 'minimalista', 'oscuro', 'corporativo', 'audaz', 'startup', 'editorial', 'calido']).default('fotografico'),
+  // Tema de la web: carpeta web/temas/<slug>/ (si no existe, la web usa el tema base)
+  diseno: z.string().regex(/^[a-z0-9-]{1,40}$/).default('fotografico'),
   paleta: z.enum(['verde', 'azul', 'petroleo', 'terracota', 'grafito', 'vino']).default('verde'),
   menu: z.array(z.object({ etiqueta: z.string().trim().min(1).max(60), slug: slugSchema })).max(20),
 });

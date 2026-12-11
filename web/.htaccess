@@ -14,6 +14,10 @@ ErrorDocument 404 /404.php
 
 # Bloquea archivos internos, respaldos y paquetes que nunca deben publicarse
 RedirectMatch 404 ^/(includes|storage)(/|$)
+# Las plantillas de los temas solo se usan desde las páginas de la raíz (no se abren directamente)
+RedirectMatch 404 ^/temas/.+\.php$
+# Descargas (brochure, certificados): solo archivos para bajar, nunca PHP
+RedirectMatch 404 ^/descargas/.+\.(php|phtml|phar)$
 RedirectMatch 404 (?i)\.(zip|tar|gz|7z|rar|sql|dump|bak)$
 
 <IfModule mod_headers.c>

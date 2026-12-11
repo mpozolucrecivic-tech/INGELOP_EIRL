@@ -19,6 +19,7 @@ const DocumentosPage = lazy(() => import('@/pages/DocumentosPage'));
 const AyudaPage = lazy(() => import('@/pages/AyudaPage'));
 const SitioPage = lazy(() => import('@/pages/SitioPage'));
 const PortafolioPage = lazy(() => import('@/pages/PortafolioPage'));
+const WebsPage = lazy(() => import('@/pages/WebsPage'));
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage'));
 const CmsPage = lazy(() => import('@/pages/CmsPage'));
 const CmsEditorPage = lazy(() => import('@/pages/CmsEditorPage'));
@@ -50,6 +51,15 @@ function RequireAdmin() {
   return esAdmin ? <Outlet /> : <Navigate to="/" replace />;
 }
 
+/** Sin menú lateral: el editor de páginas ocupa toda la pantalla */
+function PantallaCompleta() {
+  return (
+    <Suspense fallback={<Spinner className="h-full" />}>
+      <Outlet />
+    </Suspense>
+  );
+}
+
 function InicioRoute() {
   const { esAdmin } = useAuth();
   return esAdmin ? <DashboardPage /> : <MiTrabajoPage />;
@@ -62,6 +72,11 @@ export default function App() {
       <Route path="/recuperar-contrasena" element={<Suspense fallback={<Spinner className="h-full" />}><RecuperarContrasenaPage /></Suspense>} />
       <Route path="/restablecer-contrasena" element={<Suspense fallback={<Spinner className="h-full" />}><RestablecerContrasenaPage /></Suspense>} />
       <Route element={<RequireAuth />}>
+        <Route element={<RequireEditor />}>
+          <Route element={<PantallaCompleta />}>
+            <Route path="/cms/:clave" element={<CmsEditorPage />} />
+          </Route>
+        </Route>
         <Route element={<AppLayout />}>
           <Route index element={<InicioRoute />} />
           <Route path="/proyectos" element={<ProyectosPage />} />
@@ -72,7 +87,6 @@ export default function App() {
           <Route element={<RequireEditor />}>
             <Route path="/cms" element={<CmsPage />} />
             <Route path="/cms/plantillas" element={<CmsPlantillasPage />} />
-            <Route path="/cms/:clave" element={<CmsEditorPage />} />
             <Route path="/biblioteca" element={<MediosPage />} />
           </Route>
           <Route element={<RequireAdmin />}>
@@ -86,6 +100,7 @@ export default function App() {
             <Route path="/documentos" element={<DocumentosPage modo="todos" />} />
             <Route path="/datos-empresa" element={<SitioPage />} />
             <Route path="/proyectos-realizados" element={<PortafolioPage />} />
+            <Route path="/webs" element={<WebsPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>

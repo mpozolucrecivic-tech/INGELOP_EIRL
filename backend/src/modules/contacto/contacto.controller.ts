@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
 import * as contactoService from './contacto.service';
 import type { ListarMensajesQuery } from './contacto.schema';
+import { sitioDe } from '../sitios/sitios.middleware';
 
 export async function crear(req: Request, res: Response) {
-  await contactoService.crear(req.body, req.ip);
+  await contactoService.crear(sitioDe(req), req.body, req.ip);
   res.status(201).json({ message: '¡Mensaje enviado! Gracias por escribirnos. Te responderemos a la brevedad.' });
 }
 

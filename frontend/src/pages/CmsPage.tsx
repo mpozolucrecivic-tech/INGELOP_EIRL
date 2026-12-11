@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import {
-  BookOpen, ChevronDown, LayoutTemplate, Contact, ExternalLink, FilePlus2, FileText, FolderKanban, Home, Images, Mail, Palette, Users, Wrench,
+  BookOpen, ChevronDown, LayoutTemplate, ExternalLink, FilePlus2, FileText, FolderKanban, Home, Mail, Palette, Users, Wrench,
 } from 'lucide-react';
-import { useDocumentosCms, useGuardarCms, type DocumentoCms } from '@/api/cms';
+import { useDocumentosCms, useGuardarCms, useTemasWeb, type DocumentoCms } from '@/api/cms';
+import { useSitioActual } from '@/api/sitios';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, ErrorState, PageHeader, Spinner } from '@/components/ui/Display';
 import { Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { MuestraTema } from '@/components/cms/MuestraTema';
 import { useAuth } from '@/context/AuthContext';
-import { aDireccion, bloqueNuevo, DISENOS, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, WEB_URL } from '@/lib/cms';
+import { aDireccion, bloqueNuevo, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, WEB_URL } from '@/lib/cms';
 
 const ICONOS: Record<string, typeof Home> = { inicio: Home, nosotros: Users, servicios: Wrench, proyectos: FolderKanban, contacto: Mail };
 
@@ -91,18 +92,6 @@ function TarjetaPagina({ doc }: { doc: DocumentoCms }) {
   );
 }
 
-function TarjetaAtajo({ to, icono: Icono, titulo, texto }: { to: string; icono: typeof Home; titulo: string; texto: string }) {
-  return (
-    <Link to={to} className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-400 hover:shadow-md">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700"><Icono className="size-5" /></span>
-      <span>
-        <b className="block text-slate-900">{titulo}</b>
-        <span className="text-sm text-slate-500">{texto}</span>
-      </span>
-    </Link>
-  );
-}
-
 /** Crea una página nueva a partir de su nombre y abre el editor */
 function NuevaPagina({ abierto, onClose, existentes }: { abierto: boolean; onClose: () => void; existentes: string[] }) {
   const [nombre, setNombre] = useState('');
@@ -152,7 +141,9 @@ function NuevaPagina({ abierto, onClose, existentes }: { abierto: boolean; onClo
 
 export default function CmsPage() {
   const docs = useDocumentosCms();
+  const { temas } = useTemasWeb();
   const { esAdmin } = useAuth();
+  const { sitio, hayVarias } = useSitioActual();
   const [nueva, setNueva] = useState(false);
   if (docs.isLoading) return <Spinner />;
   if (docs.error) return <ErrorState error={docs.error} onRetry={docs.refetch} />;
@@ -163,18 +154,21 @@ export default function CmsPage() {
     const ib = ORDEN_PAGINAS.indexOf(b.borrador.slug);
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.borrador.titulo.localeCompare(b.borrador.titulo);
   });
-  const configuracion = lista.find((d) => d.borrador.tipo === 'configuracion');
+  // Con varias webs se dice cuál se está editando; una web nueva sin dirección todavía no tiene dónde verse
+  const urlVer = sitio ? sitio.urlPublica : WEB_URL;
   const pendientes = lista.filter((d) => ['pendiente', 'sin-publicar'].includes(estadoDocumento(d))).length;
 
   return (
     <>
       <PageHeader
-        title="Mi página web"
+        title={hayVarias && sitio ? `Mi página web: ${sitio.nombre}` : 'Mi página web'}
         subtitle="Elige qué quieres cambiar. Nada se ve en la web hasta que se publica."
         actions={
-          <a href={WEB_URL} target="_blank" rel="noopener noreferrer">
-            <Button variant="secondary" icon={<ExternalLink className="size-4" />}>Ver mi web</Button>
-          </a>
+          urlVer && (
+            <a href={urlVer} target="_blank" rel="noopener noreferrer">
+              <Button variant="secondary" icon={<ExternalLink className="size-4" />}>Ver mi web</Button>
+            </a>
+          )
         }
       />
       <ComoFunciona />
@@ -190,11 +184,11 @@ export default function CmsPage() {
         <div className="flex flex-col justify-center gap-2 p-6">
           <span className="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><LayoutTemplate className="size-5" /></span>
           <h2 className="text-xl font-bold text-slate-900">Plantillas</h2>
-          <p className="text-sm text-slate-600">Cambia el diseño completo de tu web: {DISENOS.length} plantillas listas, con tus propios textos y fotos. Elige una, revísala y publícala.</p>
+          <p className="text-sm text-slate-600">Cambia el diseño completo de tu web: {temas.length} plantillas listas, con tus propios textos y fotos. Elige una, revísala y publícala.</p>
           <span className="mt-1 text-sm font-semibold text-brand-700 group-hover:underline">Ver las plantillas →</span>
         </div>
         <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3">
-          {DISENOS.slice(0, 3).map((d) => (
+          {temas.slice(0, 3).map((d) => (
             <div key={d.valor} className="overflow-hidden rounded-lg ring-1 ring-slate-200"><MuestraTema tema={d.valor} paleta={d.paleta} alto={150} /></div>
           ))}
         </div>
@@ -211,19 +205,6 @@ export default function CmsPage() {
           <FilePlus2 className="size-7" />
           <b>Crear una página nueva</b>
         </button>
-      </div>
-
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">También puedes cambiar</h2>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {configuracion && <TarjetaAtajo to={`/cms/${configuracion.clave}`} icono={Palette} titulo="Diseño, colores y menú" texto="Elige el estilo de la web, sus colores, el logo y el menú." />}
-        <TarjetaAtajo to="/biblioteca" icono={Images} titulo="Fotos" texto="Sube las fotos que usarás en la web." />
-        {esAdmin && (
-          <>
-            <TarjetaAtajo to="/servicios" icono={Wrench} titulo="Lista de servicios" texto="Los servicios que se muestran en la web." />
-            <TarjetaAtajo to="/proyectos-realizados" icono={FolderKanban} titulo="Proyectos realizados" texto="Las obras del portafolio, con su foto." />
-            <TarjetaAtajo to="/datos-empresa" icono={Contact} titulo="Teléfono, correo y redes" texto="Datos de contacto que aparecen en la web." />
-          </>
-        )}
       </div>
 
       <NuevaPagina abierto={nueva} onClose={() => setNueva(false)} existentes={paginas.map((p) => p.borrador.slug)} />

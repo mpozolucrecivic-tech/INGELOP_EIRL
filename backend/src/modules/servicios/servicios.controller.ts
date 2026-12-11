@@ -1,25 +1,26 @@
 import type { Request, Response } from 'express';
 import { storage } from '../../config/storage';
 import * as serviciosService from './servicios.service';
+import { sitioDe } from '../sitios/sitios.middleware';
 
-export async function listarActivos(_req: Request, res: Response) {
-  res.json(await serviciosService.listarActivos());
+export async function listarActivos(req: Request, res: Response) {
+  res.json(await serviciosService.listarActivos(sitioDe(req).id));
 }
 
-export async function listarTodos(_req: Request, res: Response) {
-  res.json(await serviciosService.listarTodos());
+export async function listarTodos(req: Request, res: Response) {
+  res.json(await serviciosService.listarTodos(sitioDe(req).id));
 }
 
 export async function crear(req: Request, res: Response) {
-  res.status(201).json(await serviciosService.crear(req.body));
+  res.status(201).json(await serviciosService.crear(sitioDe(req).id, req.body));
 }
 
 export async function actualizar(req: Request, res: Response) {
-  res.json(await serviciosService.actualizar(Number(req.params.id), req.body));
+  res.json(await serviciosService.actualizar(sitioDe(req).id, Number(req.params.id), req.body));
 }
 
 export async function desactivar(req: Request, res: Response) {
-  await serviciosService.desactivar(Number(req.params.id));
+  await serviciosService.desactivar(sitioDe(req).id, Number(req.params.id));
   res.status(204).end();
 }
 
@@ -32,9 +33,9 @@ export async function verFoto(req: Request, res: Response) {
 }
 
 export async function cambiarFoto(req: Request, res: Response) {
-  res.json(await serviciosService.cambiarFoto(Number(req.params.id), req.file));
+  res.json(await serviciosService.cambiarFoto(sitioDe(req).id, Number(req.params.id), req.file));
 }
 
 export async function quitarFoto(req: Request, res: Response) {
-  res.json(await serviciosService.quitarFoto(Number(req.params.id)));
+  res.json(await serviciosService.quitarFoto(sitioDe(req).id, Number(req.params.id)));
 }

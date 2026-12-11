@@ -1,0 +1,53 @@
+/* ======================================================================
+   Plantillas de portada clara: piezas compartidas por Audaz, Startup, Editorial y Cálido
+   (la cabecera sobre la portada va con letras oscuras)
+   ====================================================================== */
+.diseno-startup .cabecera--transparente:not(.cabecera--scroll) .marca__texto strong,
+.diseno-startup .cabecera--transparente:not(.cabecera--scroll) .menu ul a,
+.diseno-startup .cabecera--transparente:not(.cabecera--scroll) .menu__abrir { color: var(--pizarra-800); }
+.diseno-startup .cabecera--transparente:not(.cabecera--scroll) .marca__texto small { color: var(--pizarra-500); }
+.diseno-startup .cabecera--transparente:not(.cabecera--scroll) .menu ul a:hover { background: rgb(0 0 0 / 0.05); }
+.diseno-startup .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--pizarra-900); box-shadow: inset 0 -2px 0 var(--marca-500); }
+.diseno-startup .portada { color: var(--pizarra-800); }
+.diseno-startup .portada::before,
+.diseno-startup .portada::after,
+.diseno-startup .portada__bajar { display: none; }
+.diseno-startup .portada h1 { color: var(--pizarra-900); }
+.diseno-startup .portada__lead { color: var(--pizarra-600); }
+.diseno-startup .portada .resaltado { color: var(--marca-600); }
+.diseno-startup .portada .etiqueta { color: var(--marca-700); background: #fff; border-color: var(--marca-200); }
+.diseno-startup .portada .etiqueta::before { background: var(--marca-500); }
+.diseno-startup .portada .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-300); background: #fff; backdrop-filter: none; }
+.diseno-startup :is(.portada__chips li, .metrica) { color: var(--pizarra-800); background: #fff; border-color: var(--borde); backdrop-filter: none; }
+.diseno-startup :is(.portada__chips .icono, .metrica__icono, .metrica strong .unidad) { color: var(--marca-600); }
+.diseno-startup .metrica__icono { background: var(--marca-100); }
+.diseno-startup .metrica strong { color: var(--pizarra-900); }
+.diseno-startup .metrica div > span { color: var(--pizarra-500); }
+
+/* ======================================================================
+   «Startup»: fondos degradados suaves, tarjetas de vidrio y esquinas muy redondas
+   ====================================================================== */
+.diseno-startup { --radio: 24px; --sombra: 0 10px 40px rgb(var(--marca-900-rgb) / 0.08); --sombra-alta: 0 24px 60px rgb(var(--marca-900-rgb) / 0.14); }
+.diseno-startup .portada {
+  align-items: center; text-align: center;
+  background:
+    radial-gradient(40% 50% at 15% 20%, rgb(var(--marca-300-rgb) / 0.45), transparent 70%),
+    radial-gradient(45% 55% at 85% 30%, rgb(var(--marca-500-rgb) / 0.30), transparent 70%),
+    radial-gradient(60% 50% at 50% 100%, rgb(var(--marca-400-rgb) / 0.25), transparent 70%), #fbfcfe;
+}
+.diseno-startup .portada__foto { display: none; }
+.diseno-startup .portada__contenido { margin-inline: auto; max-width: 52rem; }
+.diseno-startup .portada__lead { margin-inline: auto; }
+.diseno-startup :is(.portada__acciones, .portada__chips) { justify-content: center; }
+.diseno-startup .metricas { margin-inline: auto; }
+.diseno-startup .portada h1 { font-size: clamp(2.4rem, 5.4vw, 4.4rem); }
+.diseno-startup .portada .resaltado { background: linear-gradient(90deg, var(--marca-600), var(--marca-400)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.diseno-startup :is(.portada__chips li, .metrica) { background: rgb(255 255 255 / 0.65); backdrop-filter: blur(10px); border-color: rgb(255 255 255 / 0.8); box-shadow: var(--sombra); }
+.diseno-startup .boton { border-radius: 999px; }
+.diseno-startup .boton--primario { background: linear-gradient(90deg, var(--marca-600), var(--marca-400)); border: 0; }
+.diseno-startup .tarjeta, .diseno-startup .paso, .diseno-startup .sector, .diseno-startup .dato { border-color: transparent; box-shadow: var(--sombra); }
+.diseno-startup .seccion--suave { background: linear-gradient(180deg, #fbfcfe, var(--marca-50)); }
+.diseno-startup .seccion--oscura, .diseno-startup .cta__caja { background: linear-gradient(135deg, var(--marca-800), var(--marca-600)); }
+.diseno-startup .cta__caja { border-radius: 32px; }
+.diseno-startup .etiqueta { border-radius: 999px; }
+.diseno-startup .franja::before { background: linear-gradient(120deg, rgb(var(--marca-900-rgb) / 0.85), rgb(var(--marca-500-rgb) / 0.75)); }

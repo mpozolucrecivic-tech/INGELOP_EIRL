@@ -1,0 +1,209 @@
+/* ==========================================================================
+   Tema «Corporativo Pro»: cabecera de dos niveles, portada dividida con formulario corto de
+   cotización, tarjetas de servicios con icono, franja de certificaciones y clientes, proyectos
+   en mosaico y pie con mapa. Hereda de base: las páginas que no trae (Nosotros, Servicios,
+   Contacto…) usan el HTML base con los ajustes del final de este archivo.
+   ========================================================================== */
+
+.diseno-corporativo-pro {
+  --radio: 8px;
+  --cp-superior: 36px;
+  --cp-oscuro: #0f1b2d;
+  --sombra: 0 1px 2px rgb(15 27 45 / 0.06), 0 8px 24px rgb(15 27 45 / 0.07);
+}
+.diseno-corporativo-pro .boton { border-radius: 6px; }
+.diseno-corporativo-pro .boton:hover { transform: none; }
+.diseno-corporativo-pro .etiqueta { border-radius: 4px; }
+.diseno-corporativo-pro .etiqueta::before { border-radius: 1px; animation: none; }
+
+/* ---------- Cabecera de dos niveles ---------- */
+.cp-cabecera { background: #fff; backdrop-filter: none; border-bottom: 1px solid var(--borde); }
+.cp-superior { background: var(--cp-oscuro); color: rgb(255 255 255 / 0.78); font-size: 0.82rem; }
+.cp-superior__fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--cp-superior); }
+.cp-superior ul { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; margin: 0; padding: 0; }
+.cp-superior li, .cp-superior a { display: inline-flex; align-items: center; gap: 6px; }
+.cp-superior a { color: #fff; text-decoration: none; }
+.cp-superior a:hover { color: var(--marca-300); }
+.cp-superior .icono { width: 14px; height: 14px; color: var(--marca-300); }
+.cp-cabecera .marca img { border-radius: 6px; }
+@media (min-width: 961px) {
+  .cp-cabecera .menu ul a[aria-current='page'] { color: var(--marca-700); box-shadow: inset 0 -3px 0 var(--marca-500); }
+}
+/* En el celular el menú se abre debajo de las dos barras; en pantallas chicas solo queda la barra principal */
+@media (max-width: 960px) {
+  .diseno-corporativo-pro .menu { inset: calc(var(--alto-cabecera) + var(--cp-superior) + 1px) 0 auto 0; }
+}
+@media (max-width: 700px) {
+  .cp-superior { display: none; }
+  .diseno-corporativo-pro .menu { inset: calc(var(--alto-cabecera) + 1px) 0 auto 0; }
+}
+
+/* ---------- Portada dividida: texto y cifras a la izquierda, foto con formulario a la derecha ---------- */
+.cp-portada { background: linear-gradient(180deg, var(--marca-50) 0%, #fff 100%); padding: 64px 0 72px; }
+.cp-portada__grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.cp-portada h1 { font-size: clamp(2.1rem, 4.2vw, 3.4rem); }
+.cp-portada h1 .resaltado { color: var(--marca-600); }
+.cp-portada__lead { font-size: 1.12rem; color: var(--pizarra-600); max-width: 36rem; }
+.cp-portada__acciones { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 34px; }
+.cp-cifras { list-style: none; margin: 0; padding: 22px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; border-top: 1px solid var(--borde); }
+.cp-cifras li { display: flex; flex-direction: column; gap: 4px; }
+.cp-cifras strong { font-size: 1.7rem; font-weight: 800; color: var(--marca-700); line-height: 1.1; }
+.cp-cifras span { font-size: 0.82rem; color: var(--pizarra-500); line-height: 1.35; }
+.cp-portada__lado { position: relative; padding: 36px 0 36px 48px; }
+.cp-portada__foto { position: absolute; inset: 0 0 0 0; border-radius: 14px; background-size: cover; background-position: center; box-shadow: var(--sombra-alta); }
+.cp-portada__foto::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(135deg, rgb(15 27 45 / 0.15), rgb(15 27 45 / 0.55)); }
+.cp-cotizar {
+  position: relative; max-width: 360px; margin: 0 -24px 0 -72px; padding: 28px; background: #fff; border-radius: 12px;
+  border-top: 4px solid var(--marca-500); box-shadow: 0 24px 60px rgb(15 27 45 / 0.22);
+}
+.cp-cotizar__titulo { font-size: 1.35rem; margin-bottom: 6px; }
+.cp-cotizar__texto { color: var(--pizarra-500); font-size: 0.93rem; }
+.cp-cotizar .campo { margin-bottom: 14px; }
+.cp-cotizar__boton { width: 100%; }
+.cp-cotizar__nota { display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; font-size: 0.82rem; color: var(--pizarra-500); }
+.cp-cotizar__nota .icono { color: var(--marca-600); width: 1.1em; height: 1.1em; margin-top: 2px; }
+@media (max-width: 960px) {
+  .cp-portada__grid { grid-template-columns: 1fr; gap: 40px; }
+  .cp-portada__lado { padding: 140px 20px 20px; }
+  .cp-cotizar { margin: 0 auto; max-width: 440px; }
+}
+@media (max-width: 560px) {
+  .cp-portada { padding: 40px 0 48px; }
+  .cp-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cp-portada__lado { padding: 120px 0 0; }
+  .cp-portada__foto { bottom: auto; height: 200px; }
+  .cp-cotizar { padding: 22px; }
+}
+
+/* Encabezado de sección en dos columnas: título a la izquierda, texto y enlace a la derecha */
+.cp-encabezado { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 48px; align-items: end; margin-bottom: 44px; }
+.cp-encabezado h2 { margin: 0; }
+.cp-encabezado p { color: var(--texto-suave); }
+@media (max-width: 860px) { .cp-encabezado { grid-template-columns: 1fr; gap: 16px; } }
+
+/* ---------- Servicios: tarjetas con icono ---------- */
+.cp-servicios { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.cp-servicio {
+  display: flex; flex-direction: column; padding: 28px; background: #fff; border: 1px solid var(--borde); border-radius: 10px;
+  box-shadow: var(--sombra); transition: border-color .2s, box-shadow .2s;
+}
+.cp-servicio:hover { border-color: var(--marca-300); box-shadow: 0 14px 34px rgb(15 27 45 / 0.1); }
+.cp-servicio__icono { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 10px; background: var(--marca-500); color: #fff; margin-bottom: 18px; }
+.cp-servicio__icono .icono { width: 26px; height: 26px; }
+.cp-servicio p { color: var(--texto-suave); flex: 1; }
+@media (max-width: 960px) { .cp-servicios { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .cp-servicios { grid-template-columns: 1fr; } }
+
+/* ---------- Franja de certificaciones y clientes ---------- */
+.cp-franja { background: var(--cp-oscuro); color: rgb(255 255 255 / 0.75); padding: 72px 0; }
+.cp-franja h2 { color: #fff; font-size: clamp(1.45rem, 2.4vw, 1.9rem); }
+.cp-franja h2 .resaltado { color: var(--marca-300); }
+.cp-franja__etiqueta { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--marca-300); margin-bottom: 10px; }
+.cp-franja__fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 48px; align-items: center; }
+.cp-franja__texto p:last-child { margin: 0; }
+.cp-sellos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.cp-sellos li { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 10px; background: rgb(255 255 255 / 0.04); font-size: 0.9rem; }
+.cp-sellos__sigla {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 58px; height: 58px; padding: 0 6px; border-radius: 50%;
+  border: 2px solid var(--marca-300); color: #fff; font-weight: 800; font-size: 0.82rem; letter-spacing: 0.04em;
+}
+.cp-categorias { list-style: none; margin: 36px 0 0; padding: 22px 0 0; border-top: 1px solid rgb(255 255 255 / 0.12); display: flex; flex-wrap: wrap; gap: 10px; }
+.cp-categorias li { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 6px; background: rgb(255 255 255 / 0.06); color: #fff; font-size: 0.86rem; }
+.cp-categorias .icono { color: var(--marca-300); width: 18px; height: 18px; }
+.cp-categorias span { font-weight: 800; color: var(--cp-oscuro); background: var(--marca-300); padding: 1px 7px; border-radius: 4px; font-size: 0.76rem; }
+.cp-clientes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin-top: 26px; }
+.cp-clientes p { margin: 0; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.78rem; }
+.cp-clientes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.cp-clientes li { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: rgb(255 255 255 / 0.85); }
+.cp-clientes .icono { color: var(--marca-300); }
+@media (max-width: 900px) { .cp-franja__fila { grid-template-columns: 1fr; gap: 28px; } }
+@media (max-width: 480px) { .cp-sellos { grid-template-columns: 1fr; } }
+
+/* ---------- Cómo trabajamos ---------- */
+.cp-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.cp-pasos li { position: relative; padding: 26px 24px; background: #fff; border: 1px solid var(--borde); border-radius: 10px; }
+.cp-pasos__num { display: block; font-size: 2.2rem; font-weight: 800; color: var(--marca-200); line-height: 1; margin-bottom: 14px; }
+.cp-pasos__fase { display: inline-block; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--marca-700); background: var(--marca-50); padding: 3px 8px; border-radius: 4px; margin-bottom: 10px; }
+.cp-pasos p { color: var(--texto-suave); margin: 0; font-size: 0.94rem; }
+@media (max-width: 960px) { .cp-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .cp-pasos { grid-template-columns: 1fr; } }
+
+/* ---------- Proyectos en mosaico ---------- */
+.cp-mosaico { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 220px; grid-auto-flow: dense; gap: 14px; }
+.cp-mosaico__pieza { position: relative; overflow: hidden; border-radius: 10px; background: var(--cp-oscuro); color: #fff; display: flex; align-items: flex-end; }
+.cp-mosaico__pieza:first-child { grid-column: span 2; grid-row: span 2; }
+.cp-mosaico__pieza img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
+.cp-mosaico__pieza:hover img { transform: scale(1.04); }
+.cp-mosaico__pieza::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgb(15 27 45 / 0.88) 100%); }
+.cp-mosaico__pieza--sin-foto { background: linear-gradient(135deg, var(--marca-700), var(--marca-500)); }
+.cp-mosaico__pieza--sin-foto::after { display: none; }
+.cp-mosaico__icono { position: absolute; top: 20px; left: 22px; color: rgb(255 255 255 / 0.9); }
+.cp-mosaico__icono .icono { width: 36px; height: 36px; }
+.cp-mosaico__texto { position: relative; z-index: 1; padding: 20px 22px; }
+.cp-mosaico__texto h3 { color: #fff; margin: 0 0 4px; }
+.cp-mosaico__pieza:first-child h3 { font-size: clamp(1.3rem, 2.4vw, 1.8rem); }
+.cp-mosaico__texto p { margin: 0; font-size: 0.88rem; color: rgb(255 255 255 / 0.8); display: flex; gap: 6px; align-items: center; }
+.cp-mosaico__meta { font-size: 0.72rem !important; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--marca-200) !important; margin-bottom: 6px !important; }
+@media (max-width: 760px) {
+  .cp-mosaico { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 180px; }
+}
+@media (max-width: 480px) {
+  .cp-mosaico { grid-template-columns: 1fr; grid-auto-rows: 170px; }
+  .cp-mosaico__pieza:first-child { grid-column: auto; grid-row: span 2; }
+}
+
+/* ---------- Llamado final ---------- */
+.cp-llamado {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px;
+  padding: 44px 48px; border-radius: 14px; background: linear-gradient(120deg, var(--marca-700), var(--marca-500)); color: #fff;
+}
+.cp-llamado h2 { color: #fff; margin-bottom: 0.3em; }
+.cp-llamado h2 .resaltado { color: var(--marca-100); }
+.cp-llamado p { margin: 0; color: rgb(255 255 255 / 0.85); max-width: 36rem; }
+.cp-llamado .etiqueta { color: #fff; background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.3); }
+.cp-llamado .etiqueta::before { background: #fff; }
+.cp-llamado .boton--primario { background: #fff; color: var(--marca-700); box-shadow: none; }
+.cp-llamado__acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+@media (max-width: 600px) { .cp-llamado { padding: 32px 24px; } }
+
+/* ---------- Pie con mapa ---------- */
+.cp-pie { background: var(--cp-oscuro); color: rgb(255 255 255 / 0.68); padding-top: 64px; font-size: 0.94rem; }
+.cp-pie__grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.5fr; gap: 36px; padding-bottom: 48px; }
+.cp-pie .marca--pie img { border-radius: 6px; }
+.cp-pie__empresa p { margin: 16px 0 0; max-width: 24rem; }
+.cp-pie__ruc { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; color: #fff; }
+.cp-pie__ruc .icono { color: var(--marca-300); }
+.cp-pie__titulo { color: #fff; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 16px; }
+.cp-pie__lista { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 10px; }
+.cp-pie__lista a { text-decoration: none; }
+.cp-pie__lista a:hover { color: #fff; }
+.cp-pie__lista--iconos li { display: flex; gap: 10px; align-items: flex-start; }
+.cp-pie__lista--iconos .icono { color: var(--marca-300); margin-top: 3px; width: 1.1em; height: 1.1em; }
+.cp-pie__enlace { color: var(--marca-300); }
+.cp-pie__mapa { display: flex; flex-direction: column; gap: 10px; }
+.cp-pie__grid--sin-mapa { grid-template-columns: 1.3fr 1fr 1fr; }
+.cp-pie__mapa-caja { min-height: 220px; border-radius: 10px; background: rgb(255 255 255 / 0.06); border: 1px dashed rgb(255 255 255 / 0.18); padding: 22px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; }
+.cp-pie__mapa-direccion { display: flex; gap: 10px; align-items: flex-start; margin: 0; color: #fff; font-weight: 600; }
+.cp-pie__mapa-direccion .icono { color: var(--marca-300); margin-top: 3px; width: 1.1em; height: 1.1em; flex-shrink: 0; }
+.cp-pie__mapa-nota { margin: 0; font-size: 0.8rem; }
+.cp-pie__mapa-nota a { color: rgb(255 255 255 / 0.8); }
+.cp-pie__mapa-caja--cargado { padding: 0; border: 0; display: block; }
+.cp-pie__mapa iframe { display: block; width: 100%; height: 220px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.06); filter: grayscale(0.3); }
+.cp-pie__mapa-enlace { display: inline-flex; align-items: center; gap: 6px; color: #fff; font-size: 0.86rem; font-weight: 600; text-decoration: none; }
+.cp-pie__mapa-enlace .icono { color: var(--marca-300); width: 1.1em; height: 1.1em; }
+.cp-pie__base { border-top: 1px solid rgb(255 255 255 / 0.1); padding: 20px 0; font-size: 0.85rem; }
+.cp-pie__base-fila { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.cp-pie__base a { color: rgb(255 255 255 / 0.8); }
+@media (max-width: 1060px) { .cp-pie__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .cp-pie__grid { grid-template-columns: 1fr; gap: 30px; } }
+
+/* ---------- Páginas que vienen del tema base (Nosotros, Servicios, Proyectos, Contacto) ---------- */
+/* La cabecera no va transparente: la portada ya no necesita dejar espacio arriba */
+.diseno-corporativo-pro .portada { padding-top: 80px; min-height: 0; }
+.diseno-corporativo-pro .portada::after { display: none; }
+.diseno-corporativo-pro .tarjeta, .diseno-corporativo-pro .paso, .diseno-corporativo-pro .sector,
+.diseno-corporativo-pro .contacto__form, .diseno-corporativo-pro .cta__caja, .diseno-corporativo-pro .cifras,
+.diseno-corporativo-pro .expediente, .diseno-corporativo-pro .profesional, .diseno-corporativo-pro .ficha { border-radius: 10px; }
+.diseno-corporativo-pro .tarjeta:hover, .diseno-corporativo-pro .paso:hover, .diseno-corporativo-pro .sector:hover { transform: none; }
+.diseno-corporativo-pro .cta__caja { background: var(--cp-oscuro); }
+@media (max-width: 700px) { .diseno-corporativo-pro .portada { padding-top: 56px; } }

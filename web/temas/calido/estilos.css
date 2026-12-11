@@ -1,0 +1,51 @@
+/* ======================================================================
+   Plantillas de portada clara: piezas compartidas por Audaz, Startup, Editorial y Cálido
+   (la cabecera sobre la portada va con letras oscuras)
+   ====================================================================== */
+.diseno-calido .cabecera--transparente:not(.cabecera--scroll) .marca__texto strong,
+.diseno-calido .cabecera--transparente:not(.cabecera--scroll) .menu ul a,
+.diseno-calido .cabecera--transparente:not(.cabecera--scroll) .menu__abrir { color: var(--pizarra-800); }
+.diseno-calido .cabecera--transparente:not(.cabecera--scroll) .marca__texto small { color: var(--pizarra-500); }
+.diseno-calido .cabecera--transparente:not(.cabecera--scroll) .menu ul a:hover { background: rgb(0 0 0 / 0.05); }
+.diseno-calido .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--pizarra-900); box-shadow: inset 0 -2px 0 var(--marca-500); }
+.diseno-calido .portada { color: var(--pizarra-800); }
+.diseno-calido .portada::before,
+.diseno-calido .portada::after,
+.diseno-calido .portada__bajar { display: none; }
+.diseno-calido .portada h1 { color: var(--pizarra-900); }
+.diseno-calido .portada__lead { color: var(--pizarra-600); }
+.diseno-calido .portada .resaltado { color: var(--marca-600); }
+.diseno-calido .portada .etiqueta { color: var(--marca-700); background: #fff; border-color: var(--marca-200); }
+.diseno-calido .portada .etiqueta::before { background: var(--marca-500); }
+.diseno-calido .portada .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-300); background: #fff; backdrop-filter: none; }
+.diseno-calido :is(.portada__chips li, .metrica) { color: var(--pizarra-800); background: #fff; border-color: var(--borde); backdrop-filter: none; }
+.diseno-calido :is(.portada__chips .icono, .metrica__icono, .metrica strong .unidad) { color: var(--marca-600); }
+.diseno-calido .metrica__icono { background: var(--marca-100); }
+.diseno-calido .metrica strong { color: var(--pizarra-900); }
+.diseno-calido .metrica div > span { color: var(--pizarra-500); }
+
+/* ======================================================================
+   «Cálido»: fondo crema, esquinas suaves y foto con forma de arco
+   ====================================================================== */
+.diseno-calido { --fondo: #f7f1e8; --radio: 22px; --sombra: 0 8px 28px rgb(84 56 24 / 0.08); --sombra-alta: 0 18px 44px rgb(84 56 24 / 0.14); }
+.diseno-calido .cabecera, .diseno-calido .cabecera--transparente.cabecera--scroll { background: rgb(247 241 232 / 0.95); }
+.diseno-calido .portada { background: var(--fondo); align-items: center; }
+.diseno-calido .portada__foto {
+  inset: auto; top: calc(var(--alto-cabecera) + 28px); right: max(16px, calc((100vw - var(--ancho)) / 2)); bottom: 36px; width: 38%;
+  border-radius: 400px 400px 24px 24px; transform: none; animation: none; box-shadow: var(--sombra-alta);
+}
+.diseno-calido .portada__contenido, .diseno-calido .metricas { max-width: 55%; }
+.diseno-calido .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.diseno-calido .portada .etiqueta, .diseno-calido .etiqueta { background: #fff; border-color: transparent; }
+.diseno-calido .boton { border-radius: 999px; }
+.diseno-calido .tarjeta, .diseno-calido .paso, .diseno-calido .sector, .diseno-calido .dato { border-color: transparent; box-shadow: var(--sombra); }
+.diseno-calido .seccion--suave, .diseno-calido .seccion--gris { background: #efe5d6; }
+.diseno-calido .seccion--oscura, .diseno-calido .cta__caja, .diseno-calido .cifras, .diseno-calido .siguientes { background: linear-gradient(135deg, #3a2a1c, #4a3423); }
+.diseno-calido .pie { background: #2a1f16; }
+
+/* En el celular, las portadas con foto al costado ponen la foto arriba */
+@media (max-width: 860px) {
+  .diseno-calido .portada { flex-direction: column; align-items: stretch; padding-top: calc(var(--alto-cabecera) + 16px); }
+  .diseno-calido .portada__foto { position: relative; inset: auto; width: auto; height: 260px; margin: 0 16px 28px; }
+  .diseno-calido :is(.portada__contenido, .metricas) { max-width: none; }
+}

@@ -1,0 +1,34 @@
+/* ======================================================================
+   Tema «Oscuro moderno»: toda la web en fondo oscuro
+   ====================================================================== */
+.diseno-oscuro {
+  --pizarra-50: #161c1a; --pizarra-100: #1d2422; --pizarra-200: #2a3330; --pizarra-300: #3a4542; --pizarra-400: #8b9692;
+  --pizarra-500: #a3ada9; --pizarra-600: #c2cac7; --pizarra-700: #d6dcda; --pizarra-800: #e6eae8; --pizarra-900: #f4f6f5;
+  --fondo: #0d1211; --borde: #26302d;
+  --marca-50: rgb(var(--marca-500-rgb) / 0.10); --marca-100: rgb(var(--marca-500-rgb) / 0.18); --marca-200: rgb(var(--marca-500-rgb) / 0.32);
+  --marca-700: var(--marca-300);
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.35);
+}
+.diseno-oscuro .tarjeta, .diseno-oscuro .paso, .diseno-oscuro .sector, .diseno-oscuro .dato, .diseno-oscuro .ficha, .diseno-oscuro .tabla-envoltura,
+.diseno-oscuro .expediente, .diseno-oscuro .profesional, .diseno-oscuro .contacto__form, .diseno-oscuro .boton--contorno, .diseno-oscuro .cta__lista li {
+  background: #141a18;
+}
+.diseno-oscuro .sector--destacado { background: linear-gradient(180deg, rgb(var(--marca-500-rgb) / 0.16), #141a18); }
+.diseno-oscuro .tabla th, .diseno-oscuro .profesional__sigla, .diseno-oscuro .sector__icono, .diseno-oscuro .expediente__total,
+.diseno-oscuro .tarjeta--destacada .boton, .diseno-oscuro .proyecto, .diseno-oscuro .saltar { background: #070a09; color: var(--marca-300); }
+.diseno-oscuro .tabla th { color: #fff; }
+.diseno-oscuro .especialidad__categoria, .diseno-oscuro .proyecto__meta { color: #070a09; }
+.diseno-oscuro .cabecera, .diseno-oscuro .cabecera--transparente.cabecera--scroll { background: rgb(13 18 17 / 0.94); }
+.diseno-oscuro .cabecera--transparente:not(.cabecera--scroll) { background: transparent; }
+.diseno-oscuro .menu ul a:hover { background: var(--pizarra-100); }
+@media (max-width: 960px) { .diseno-oscuro .menu { background: #0d1211; } }
+.diseno-oscuro .campo input:focus, .diseno-oscuro .campo select:focus, .diseno-oscuro .campo textarea:focus { background: #0d1211; }
+.diseno-oscuro .alerta--exito { background: rgb(22 101 52 / 0.25); border-color: rgb(22 101 52 / 0.6); color: #bbf7d0; }
+.diseno-oscuro .alerta--error { background: rgb(153 27 27 / 0.25); border-color: rgb(153 27 27 / 0.6); color: #fecaca; }
+.diseno-oscuro .marca img { background: #fff; border-radius: 10px; padding: 2px; }
+.diseno-oscuro .tarjeta--destacada { color: #fff; }
+
+/* Oscuro moderno: las etiquetas en píldora siempre legibles (su tono claro se vuelve transparente en este tema) */
+.diseno-oscuro .etiqueta,
+.diseno-oscuro .portada .etiqueta, .diseno-oscuro .encabezado .etiqueta, .diseno-oscuro .franja .etiqueta,
+.diseno-oscuro .cta .etiqueta, .diseno-oscuro .seccion__cabecera--claro .etiqueta { color: var(--marca-300); background: rgb(var(--marca-500-rgb) / 0.16); border-color: rgb(var(--marca-300-rgb) / 0.35); }

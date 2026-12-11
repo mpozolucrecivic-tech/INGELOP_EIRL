@@ -46,23 +46,41 @@ test('API CMS: permisos, aislamiento de borradores, publicación, conflictos, hi
     [2, { id: 2, nombre: 'Editor', rol: 'USUARIO', activo: true, puedeEditarWeb: true }],
     [3, { id: 3, nombre: 'Técnico', rol: 'USUARIO', activo: true, puedeEditarWeb: false }],
   ]);
+  // Dos webs: la principal (id 1) y otra (id 2), que se pausa al final de la prueba
+  const sitios = [
+    { id: 1, slug: 'ingelop', nombre: 'INGELOP', url: null, activo: true, creadoEn: new Date(), actualizadoEn: new Date() },
+    { id: 2, slug: 'obras', nombre: 'Obras', url: 'https://obras.example.pe', activo: true, creadoEn: new Date(), actualizadoEn: new Date() },
+  ];
+  // Documentos por web: la clave del mapa es "sitioId:clave"
   const documentos = new Map<string, any>();
   const revisiones: any[] = [];
   const clone = (x: any) => x === null || x === undefined ? x : structuredClone(x);
+  const llave = (sitioId: number, clave: string) => `${sitioId}:${clave}`;
+  const llaveDe = (where: any) => where.sitioId_clave ? llave(where.sitioId_clave.sitioId, where.sitioId_clave.clave) : llave(where.sitioId, where.clave);
+  const sitioActivo = (id: number) => sitios.find((x) => x.id === id)?.activo;
   const docDelegate = {
-    findMany: async ({ where, select }: any = {}) => [...documentos.values()].filter((d) => !where || d.publicado !== null).map((d) => select ? { clave: d.clave, publicado: clone(d.publicado) } : clone(d)),
-    findUnique: async ({ where }: any) => clone(documentos.get(where.clave) ?? null),
-    findUniqueOrThrow: async ({ where }: any) => clone(documentos.get(where.clave)),
-    create: async ({ data }: any) => { const d = { ...clone(data), publicado: null, publicadoEn: null, actualizadoEn: new Date() }; documentos.set(d.clave, d); return clone(d); },
+    findMany: async ({ where, select }: any = {}) => [...documentos.values()]
+      .filter((d) => (where?.sitioId === undefined || d.sitioId === where.sitioId) && (!where?.publicado || d.publicado !== null) && (!where?.sitio || sitioActivo(d.sitioId)))
+      .map((d) => select ? { clave: d.clave, publicado: clone(d.publicado) } : clone(d)),
+    findUnique: async ({ where }: any) => clone(documentos.get(llaveDe(where)) ?? null),
+    findUniqueOrThrow: async ({ where }: any) => clone(documentos.get(llaveDe(where))),
+    create: async ({ data }: any) => { const d = { ...clone(data), publicado: null, publicadoEn: null, actualizadoEn: new Date() }; documentos.set(llave(d.sitioId, d.clave), d); return clone(d); },
     updateMany: async ({ where, data }: any) => {
-      const d = documentos.get(where.clave);
+      const d = documentos.get(llaveDe(where));
       if (!d || d.version !== where.version) return { count: 0 };
       const patch = { ...data };
       // Prisma DbNull es un valor especial que structuredClone no conserva.
       if (patch.publicado && typeof patch.publicado === 'object' && !('tipo' in patch.publicado)) patch.publicado = null;
-      documentos.set(where.clave, { ...d, ...clone(patch) }); return { count: 1 };
+      documentos.set(llaveDe(where), { ...d, ...clone(patch) }); return { count: 1 };
     },
   };
+  Object.assign(prisma.sitio, {
+    findMany: async ({ include }: any = {}) => clone(sitios).map((x: any) => include
+      ? { ...x, _count: { servicios: 0, proyectos: 0, documentos: [...documentos.values()].filter((d) => d.sitioId === x.id && d.publicado !== null).length } }
+      : x),
+    findUnique: async ({ where }: any) => clone(sitios.find((x) => x.id === where.id) ?? null),
+    update: async ({ where, data }: any) => { const x = sitios.find((y) => y.id === where.id)!; Object.assign(x, data); return clone(x); },
+  });
   Object.assign(prisma.documentoCms, docDelegate);
   Object.assign(prisma.usuario, {
     findUnique: async ({ where }: any) => clone(usuarios.get(where.id) ?? null),
@@ -70,10 +88,11 @@ test('API CMS: permisos, aislamiento de borradores, publicación, conflictos, hi
   });
   Object.assign(prisma.revisionCms, {
     create: async ({ data }: any) => { const r = { id: revisiones.length + 1, ...clone(data), fecha: new Date() }; revisiones.push(r); return r; },
-    findMany: async ({ where }: any) => revisiones.filter((r) => r.documentoClave === where.documentoClave).slice().reverse(),
-    findFirst: async ({ where }: any) => revisiones.find((r) => r.id === where.id && r.documentoClave === where.documentoClave) ?? null,
+    findMany: async ({ where }: any) => revisiones.filter((r) => r.sitioId === where.sitioId && r.documentoClave === where.documentoClave).slice().reverse(),
+    findFirst: async ({ where }: any) => revisiones.find((r) => r.id === where.id && r.sitioId === where.sitioId && r.documentoClave === where.documentoClave) ?? null,
   });
   Object.assign(prisma.datoSitio, { findMany: async () => [] });
+  Object.assign(prisma.mensajeContacto, { groupBy: async () => [] });
   Object.assign(prisma.proyectoWeb, { findMany: async () => [] });
   Object.assign(prisma.servicio, { findMany: async () => [] });
   Object.assign(prisma.medioCms, { findMany: async () => [], count: async () => 0 });
@@ -93,8 +112,12 @@ test('API CMS: permisos, aislamiento de borradores, publicación, conflictos, hi
   const address = server.address() as { port: number };
   const base = `http://127.0.0.1:${address.port}/api/v1`;
   const tokens = [1, 2, 3].map((id) => jwt.sign({ id, rol: usuarios.get(id).rol }, env.JWT_SECRET, { expiresIn: '1h' }));
-  const call = async (path: string, method = 'GET', body?: unknown, token?: string) => {
-    const r = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const call = async (path: string, method = 'GET', body?: unknown, token?: string, sitio?: number | string) => {
+    const r = await fetch(base + path, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(sitio !== undefined ? { 'X-Sitio': String(sitio) } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
     return { status: r.status, body: await r.json(), headers: r.headers };
   };
   try {
@@ -125,6 +148,54 @@ test('API CMS: permisos, aislamiento de borradores, publicación, conflictos, hi
     assert.equal((await call('/web')).body.cms['pagina.prueba'], undefined);
     const invalid = await call(path, 'PUT', { version: 5, contenido: { ...contenido, slug: 'otra' } }, tokens[1]);
     assert.equal(invalid.status, 400);
+
+    // ---------- Varias webs: cada una tiene sus propios documentos ----------
+    // La misma clave en la web 2 es otro documento (empieza en versión 0) y no toca la principal
+    const enObras = { ...contenido, titulo: 'Solo en Obras' };
+    assert.equal((await call(path, 'PUT', { version: 0, contenido: enObras }, tokens[1], 2)).status, 200);
+    assert.equal((await call(`${path}/publicar`, 'POST', { version: 1 }, tokens[0], 2)).status, 200);
+    assert.equal((await call('/web?sitio=obras')).body.cms['pagina.prueba'].titulo, 'Solo en Obras');
+    assert.equal((await call('/web')).body.cms['pagina.prueba'], undefined, 'la principal no ve lo publicado en otra web');
+    assert.equal((await call('/web?sitio=ingelop')).body.cms['pagina.prueba'], undefined);
+    assert.equal((await call(`${path}/historial`, 'GET', undefined, tokens[1], 2)).body.length, 2, 'historial separado por web');
+    assert.equal((await call(`${path}/historial`, 'GET', undefined, tokens[1])).body.length, 5);
+    // Restaurar una revisión de otra web no está permitido
+    assert.equal((await call(`${path}/restaurar`, 'POST', { version: 2, revisionId: 1 }, tokens[1], 2)).status, 404);
+    // Lista del editor: la web nueva arranca con su propio nombre en el diseño
+    const docsObras = (await call('/cms/documentos', 'GET', undefined, tokens[1], 2)).body;
+    assert.equal(docsObras.find((d: any) => d.clave === 'configuracion').borrador.nombre, 'Obras');
+    assert.equal((await call('/cms/documentos', 'GET', undefined, tokens[1])).body.find((d: any) => d.clave === 'configuracion').borrador.nombre, 'INGELOP');
+    // Vista previa: abre en la dirección de la web y muestra su contenido
+    const previewObras = await call(`${path}/vista-previa`, 'POST', { version: 2 }, tokens[1], 2);
+    assert.ok(previewObras.body.url.startsWith('https://obras.example.pe/'), previewObras.body.url);
+    const tokenObras = new URL(previewObras.body.url).searchParams.get('vista_previa')!;
+    assert.equal((await call(`/cms/vista-previa/${tokenObras}`)).body.cms['pagina.prueba'].titulo, 'Solo en Obras');
+    const vivo = await call(`${path}/vista-en-vivo`, 'POST', { contenido: { ...enObras, titulo: 'En vivo' } }, tokens[1], 2);
+    const tokenVivo = new URL(vivo.body.url).searchParams.get('vista_previa')!;
+    const pv = (await call(`/cms/vista-previa/${tokenVivo}`)).body;
+    assert.equal(pv.cms['pagina.prueba'].titulo, 'En vivo');
+    assert.equal(pv.sitioUrl, 'https://obras.example.pe');
+    // Web inexistente o con un valor no válido
+    assert.equal((await call('/cms/documentos', 'GET', undefined, tokens[1], 99)).status, 404);
+    assert.equal((await call('/cms/documentos', 'GET', undefined, tokens[1], '1 OR 1=1')).status, 404);
+    assert.equal((await call('/web?sitio=no-existe')).status, 404);
+    // Mis webs: el editor ve la lista; crear o pausar es solo de la jefatura; la principal no se pausa
+    assert.equal((await call('/sitios', 'GET', undefined, tokens[2])).status, 403);
+    const lista = await call('/sitios', 'GET', undefined, tokens[1]);
+    assert.equal(lista.status, 200);
+    assert.deepEqual(lista.body.map((x: any) => [x.slug, x.principal]), [['ingelop', true], ['obras', false]]);
+    assert.equal(lista.body[0].urlPublica, env.CMS_WEB_URL.replace(/\/$/, ''), 'la principal sin dirección propia usa CMS_WEB_URL');
+    assert.equal(lista.body[1].resumen.publicados, 1);
+    assert.equal((await call('/sitios', 'POST', { slug: 'otra', nombre: 'Otra' }, tokens[1])).status, 403);
+    assert.equal((await call('/sitios', 'POST', { slug: 'No Válido', nombre: 'Otra' }, tokens[0])).status, 422);
+    assert.equal((await call('/sitios', 'POST', { slug: 'otra', nombre: 'Otra', url: 'http://otra.example.pe' }, tokens[0])).status, 422, 'solo https');
+    assert.equal((await call('/sitios/1', 'PUT', { activo: false }, tokens[0])).status, 400);
+    assert.equal((await call('/sitios/2', 'PUT', { activo: false }, tokens[1])).status, 403);
+    assert.equal((await call('/sitios/2', 'PUT', { activo: false }, tokens[0])).status, 200);
+    // Pausada: su web pública deja de recibir contenido, pero se sigue editando en la intranet
+    assert.equal((await call('/web?sitio=obras')).status, 404);
+    assert.equal((await call('/cms/documentos', 'GET', undefined, tokens[1], 2)).status, 200);
+    assert.equal((await call('/web')).status, 200);
     usuarios.get(2).puedeEditarWeb = false;
     assert.equal((await call('/cms/documentos', 'GET', undefined, tokens[1])).status, 403);
     usuarios.get(1).rol = 'USUARIO';

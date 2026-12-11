@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { open } from 'node:fs/promises';
-import { Prisma } from '../../generated/prisma/client';
+import { Prisma, type Sitio } from '../../generated/prisma/client';
 import { prisma } from '../../config/prisma';
 import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
@@ -9,12 +9,20 @@ import { storage, toStorageKey } from '../../config/storage';
 import { contenidoSchema, PAGINAS_PLANTILLA, type ContenidoCms } from './cms.schema';
 import { predeterminados } from './cms.defaults';
 import { esImagenPermitida } from './cms.images';
+import { esPrincipal, porId, principal, urlVistaPrevia as baseVistaPrevia } from '../sitios/sitios.service';
 
-export async function listar() {
-  const guardados = await prisma.documentoCms.findMany({ orderBy: { clave: 'asc' } });
+/** Documentos iniciales de una web nueva: los mismos de INGELOP, pero con su propio nombre */
+async function predeterminadosDe(sitio: Sitio): Promise<Record<string, ContenidoCms>> {
+  if (await esPrincipal(sitio)) return predeterminados;
+  const config = predeterminados.configuracion;
+  return { ...predeterminados, configuracion: config.tipo === 'configuracion' ? { ...config, nombre: sitio.nombre, subtitulo: '', descripcion: '' } : config };
+}
+
+export async function listar(sitio: Sitio) {
+  const guardados = await prisma.documentoCms.findMany({ where: { sitioId: sitio.id }, orderBy: { clave: 'asc' } });
   const claves = new Set(guardados.map((d) => d.clave));
-  return [...guardados, ...Object.entries(predeterminados).filter(([c]) => !claves.has(c)).map(([clave, borrador]) =>
-    ({ clave, borrador, publicado: null, version: 0, publicadoEn: null, actualizadoEn: null }))];
+  return [...guardados, ...Object.entries(await predeterminadosDe(sitio)).filter(([c]) => !claves.has(c)).map(([clave, borrador]) =>
+    ({ sitioId: sitio.id, clave, borrador, publicado: null, version: 0, publicadoEn: null, actualizadoEn: null }))];
 }
 
 /** Clave del documento al que pertenece un contenido */
@@ -39,16 +47,17 @@ async function validarContenido(clave: string, contenido: ContenidoCms) {
 }
 
 /** Control optimista: dos editores no pueden sobrescribir sus cambios silenciosamente. */
-export async function cambiar(clave: string, version: number, autorId: number, accion: 'GUARDAR' | 'PUBLICAR' | 'RETIRAR' | 'RESTAURAR', contenido?: ContenidoCms, revisionId?: number) {
+export async function cambiar(sitioId: number, clave: string, version: number, autorId: number, accion: 'GUARDAR' | 'PUBLICAR' | 'RETIRAR' | 'RESTAURAR', contenido?: ContenidoCms, revisionId?: number) {
+  const id = { sitioId_clave: { sitioId, clave } };
   try {
     return await prisma.$transaction(async (tx) => {
       const autor = await tx.usuario.findUniqueOrThrow({ where: { id: autorId }, select: { nombre: true } });
-      const actual = await tx.documentoCms.findUnique({ where: { clave } });
+      const actual = await tx.documentoCms.findUnique({ where: id });
       if ((actual?.version ?? 0) !== version) throw AppError.conflict('Otra persona cambió este documento. Recarga antes de guardar.');
       if (!actual && accion !== 'GUARDAR') throw AppError.notFound('Guarda primero el borrador');
       let siguiente = contenido ?? (actual?.borrador as ContenidoCms);
       if (accion === 'RESTAURAR') {
-        const revision = await tx.revisionCms.findFirst({ where: { id: revisionId, documentoClave: clave } });
+        const revision = await tx.revisionCms.findFirst({ where: { id: revisionId, sitioId, documentoClave: clave } });
         if (!revision) throw AppError.notFound('Revisión no encontrada');
         siguiente = contenidoSchema.parse(revision.contenido);
       }
@@ -61,11 +70,11 @@ export async function cambiar(clave: string, version: number, autorId: number, a
         ...(accion === 'RETIRAR' ? { publicado: Prisma.DbNull, publicadoEn: null } : {}),
       };
       if (actual) {
-        const r = await tx.documentoCms.updateMany({ where: { clave, version }, data: datos });
+        const r = await tx.documentoCms.updateMany({ where: { sitioId, clave, version }, data: datos });
         if (!r.count) throw AppError.conflict('Otra persona cambió este documento. Recarga antes de guardar.');
-      } else await tx.documentoCms.create({ data: { clave, ...datos } });
-      await tx.revisionCms.create({ data: { documentoClave: clave, contenido: json, accion, autorId, autorNombre: autor.nombre } });
-      return tx.documentoCms.findUniqueOrThrow({ where: { clave } });
+      } else await tx.documentoCms.create({ data: { sitioId, clave, ...datos } });
+      await tx.revisionCms.create({ data: { sitioId, documentoClave: clave, contenido: json, accion, autorId, autorNombre: autor.nombre } });
+      return tx.documentoCms.findUniqueOrThrow({ where: id });
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')
@@ -74,41 +83,49 @@ export async function cambiar(clave: string, version: number, autorId: number, a
   }
 }
 
-export function historial(clave: string) {
-  return prisma.revisionCms.findMany({ where: { documentoClave: clave }, orderBy: { id: 'desc' }, take: 100 });
+export function historial(sitioId: number, clave: string) {
+  return prisma.revisionCms.findMany({ where: { sitioId, documentoClave: clave }, orderBy: { id: 'desc' }, take: 100 });
 }
 
 /**
- * Documentos publicados y válidos. Uno que no cumpla el esquema (p. ej. guardado con una versión
+ * Documentos publicados y válidos de una web. Uno que no cumpla el esquema (p. ej. guardado con una versión
  * anterior) se omite y se registra: nunca debe dejar sin contenido al resto de la web.
  */
-export async function publicados(): Promise<Record<string, ContenidoCms>> {
-  const documentos = await prisma.documentoCms.findMany({ where: { publicado: { not: Prisma.DbNull } }, select: { clave: true, publicado: true } });
+export async function publicados(sitioId: number): Promise<Record<string, ContenidoCms>> {
+  const documentos = await prisma.documentoCms.findMany({ where: { sitioId, publicado: { not: Prisma.DbNull } }, select: { clave: true, publicado: true } });
   const validos: Record<string, ContenidoCms> = {};
   for (const d of documentos) {
     const r = contenidoSchema.safeParse(d.publicado);
     if (r.success) validos[d.clave] = r.data;
-    else console.error(`[CMS] Documento publicado inválido omitido: ${d.clave}`);
+    else console.error(`[CMS] Documento publicado inválido omitido: web ${sitioId}, ${d.clave}`);
   }
   return validos;
 }
 
-export async function mediosPublicados() {
-  const docs = Object.values(await publicados());
+/** Publicados de TODAS las webs activas: la biblioteca de fotos es compartida */
+async function publicadosDeTodas(): Promise<ContenidoCms[]> {
+  const documentos = await prisma.documentoCms.findMany({ where: { publicado: { not: Prisma.DbNull }, sitio: { activo: true } }, select: { publicado: true } });
+  return documentos.flatMap((d) => { const r = contenidoSchema.safeParse(d.publicado); return r.success ? [r.data] : []; });
+}
+
+export async function mediosPublicados(sitioId: number) {
+  const docs = Object.values(await publicados(sitioId));
   const ids = docs.flatMap((d) => idsMedios(d, true));
   return (await prisma.medioCms.findMany({ where: { id: { in: ids } } })).map(medioPublico);
 }
 
-export async function crearVistaPrevia(clave: string, version: number, autorId: number) {
-  const doc = await prisma.documentoCms.findUnique({ where: { clave } });
+export async function crearVistaPrevia(sitio: Sitio, clave: string, version: number, autorId: number) {
+  const doc = await prisma.documentoCms.findUnique({ where: { sitioId_clave: { sitioId: sitio.id, clave } } });
   if (!doc || doc.version !== version) throw AppError.conflict('Guarda el borrador antes de abrir la vista previa');
-  const token = jwt.sign({ purpose: 'cms-preview', clave, version, autorId }, env.JWT_SECRET, { expiresIn: '10m' });
-  return { url: urlVistaPrevia(contenidoSchema.parse(doc.borrador), token), minutos: 10 };
+  const token = jwt.sign({ purpose: 'cms-preview', sitioId: sitio.id, clave, version, autorId }, env.JWT_SECRET, { expiresIn: '10m' });
+  return { url: urlVistaPrevia(await baseVistaPrevia(sitio), contenidoSchema.parse(doc.borrador), token), minutos: 10 };
 }
 
-/** Página de la web donde se revisa un contenido: el diseño, los colores y el menú, sobre la página de inicio real */
-function urlVistaPrevia(contenido: ContenidoCms, token: string) {
-  const base = env.CMS_WEB_URL.replace(/\/$/, '');
+/**
+ * Página de la web donde se revisa un contenido: el diseño, los colores y el menú, sobre la página de inicio real.
+ * El token lleva la web: aunque se abra en la dirección de otra, se ve el contenido de la suya.
+ */
+function urlVistaPrevia(base: string, contenido: ContenidoCms, token: string) {
   if (contenido.tipo === 'configuracion') return `${base}/index.php?vista_previa=${token}`;
   // Las páginas originales se ven en su propia plantilla (index.php, nosotros.php…)
   if (contenido.tipo === 'plantilla') return `${base}/${contenido.slug === 'inicio' ? 'index' : contenido.slug}.php?vista_previa=${token}`;
@@ -121,17 +138,17 @@ function urlVistaPrevia(contenido: ContenidoCms, token: string) {
 // haría falta un almacén compartido; el despliegue actual usa una sola.
 const VIVO_MS = 10 * 60_000;
 const MAX_VIVO = 500;
-const enVivo = new Map<string, { clave: string; contenido: ContenidoCms; autorId: number; expira: number }>();
+const enVivo = new Map<string, { sitioId: number; clave: string; contenido: ContenidoCms; autorId: number; expira: number }>();
 
-export function crearVistaEnVivo(clave: string, contenido: ContenidoCms, autorId: number) {
+export async function crearVistaEnVivo(sitio: Sitio, clave: string, contenido: ContenidoCms, autorId: number) {
   if (clave !== claveDe(contenido)) throw AppError.badRequest('El contenido no corresponde a este documento');
   const ahora = Date.now();
   for (const [id, v] of enVivo) if (v.expira < ahora) enVivo.delete(id);
   while (enVivo.size >= MAX_VIVO) enVivo.delete(enVivo.keys().next().value!);
   const id = randomUUID();
-  enVivo.set(id, { clave, contenido, autorId, expira: ahora + VIVO_MS });
+  enVivo.set(id, { sitioId: sitio.id, clave, contenido, autorId, expira: ahora + VIVO_MS });
   const token = jwt.sign({ purpose: 'cms-preview-live', id, autorId }, env.JWT_SECRET, { expiresIn: '10m' });
-  return { url: urlVistaPrevia(contenido, token) };
+  return { url: urlVistaPrevia(await baseVistaPrevia(sitio), contenido, token) };
 }
 
 export async function leerVistaPrevia(token: string) {
@@ -140,6 +157,8 @@ export async function leerVistaPrevia(token: string) {
     const p = jwt.verify(token, env.JWT_SECRET);
     if (typeof p === 'string' || typeof p.autorId !== 'number') throw new Error();
     if (p.purpose === 'cms-preview-live' ? typeof p.id !== 'string' : p.purpose !== 'cms-preview' || typeof p.clave !== 'string') throw new Error();
+    // Los enlaces creados antes de que hubiera varias webs no llevan sitioId: son de la principal
+    if (p.sitioId !== undefined && typeof p.sitioId !== 'number') throw new Error();
     payload = p;
   } catch { throw AppError.unauthorized('La vista previa expiró o no es válida'); }
   const autor = await prisma.usuario.findUnique({ where: { id: payload.autorId } });
@@ -147,11 +166,19 @@ export async function leerVistaPrevia(token: string) {
   if (payload.purpose === 'cms-preview-live') {
     const vivo = enVivo.get(payload.id as string);
     if (!vivo || vivo.expira < Date.now() || vivo.autorId !== payload.autorId) throw AppError.unauthorized('La vista previa expiró o no es válida');
-    return { clave: vivo.clave, contenido: vivo.contenido };
+    return { sitio: await sitioDeVistaPrevia(vivo.sitioId), clave: vivo.clave, contenido: vivo.contenido };
   }
-  const doc = await prisma.documentoCms.findUnique({ where: { clave: payload.clave } });
+  const sitio = await sitioDeVistaPrevia(payload.sitioId as number | undefined);
+  const doc = await prisma.documentoCms.findUnique({ where: { sitioId_clave: { sitioId: sitio.id, clave: payload.clave } } });
   if (!doc || doc.version !== payload.version) throw AppError.conflict('El borrador cambió. Genera otra vista previa');
-  return { clave: doc.clave, contenido: doc.borrador };
+  return { sitio, clave: doc.clave, contenido: doc.borrador };
+}
+
+/** Web de una vista previa (pausada también: se puede revisar antes de activarla) */
+async function sitioDeVistaPrevia(sitioId: number | undefined) {
+  const sitio = sitioId === undefined ? await principal() : await porId(sitioId);
+  if (!sitio) throw AppError.unauthorized('La vista previa expiró o no es válida');
+  return sitio;
 }
 
 /** true si la imagen está en el borrador de una vista previa válida (sin import dinámico) */
@@ -183,7 +210,7 @@ export async function archivoMedio(id: number, preview = false) {
   const medio = await prisma.medioCms.findUnique({ where: { id } });
   if (!medio || !(await storage.exists(medio.archivo))) throw AppError.notFound('Imagen no encontrada');
   if (!preview) {
-    const docs = Object.values(await publicados());
+    const docs = await publicadosDeTodas();
     const usado = docs.some((d) => idsMedios(d, true).includes(id));
     if (!usado) throw AppError.notFound('Imagen no publicada');
   }

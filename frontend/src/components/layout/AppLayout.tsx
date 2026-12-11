@@ -1,31 +1,41 @@
 import { Suspense, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import {
   Briefcase,
   Building2,
   CircleHelp,
+  Contact,
+  ExternalLink,
   FileText,
+  FolderKanban,
   FolderOpen,
+  Images,
   Inbox,
   KeyRound,
   Landmark,
   Globe,
+  Globe2,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Menu,
+  Palette,
   ShieldCheck,
   Wallet,
+  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useMensajesSinLeer } from '@/api/admin';
+import { useCambiarSitio, useSitioActual } from '@/api/sitios';
 import { useTiempoReal } from '@/api/tiempoReal';
 import { InstalarApp } from './InstalarApp';
 import { Campana } from './Campana';
 import { useAuth } from '@/context/AuthContext';
 import { Spinner } from '@/components/ui/Display';
 import { ROL } from '@/lib/format';
+import { WEB_URL } from '@/lib/cms';
 
 type Acceso = 'todos' | 'admin' | 'editor' | 'usuario';
 
@@ -38,7 +48,10 @@ interface NavItem {
   contador?: 'mensajes';
 }
 
-const navGrupos: { titulo?: string; items: NavItem[] }[] = [
+type NavGrupo = { titulo?: string; items: NavItem[] };
+type Panel = 'gestion' | 'web';
+
+const navGestion: NavGrupo[] = [
   { items: [{ to: '/', label: 'Inicio', icon: LayoutDashboard, acceso: 'todos', end: true }] },
   {
     titulo: 'Trabajo',
@@ -58,16 +71,114 @@ const navGrupos: { titulo?: string; items: NavItem[] }[] = [
       { to: '/auditoria', label: 'Auditoría', icon: ShieldCheck, acceso: 'admin' },
     ],
   },
-  {
-    titulo: 'Página web',
-    items: [
-      // Páginas, fotos, logo, servicios, portafolio y datos de contacto se abren desde «Mi página web»
-      { to: '/cms', label: 'Mi página web', icon: Globe, acceso: 'editor' },
-      { to: '/mensajes', label: 'Mensajes', icon: Inbox, acceso: 'admin', contador: 'mensajes' },
-    ],
-  },
   { items: [{ to: '/ayuda', label: 'Ayuda', icon: CircleHelp, acceso: 'todos' }] },
 ];
+
+const navWeb: NavGrupo[] = [
+  { items: [{ to: '/webs', label: 'Mis webs', icon: Globe2, acceso: 'admin' }] },
+  {
+    titulo: 'Contenido',
+    items: [
+      { to: '/cms', label: 'Páginas', icon: FileText, acceso: 'editor', end: true },
+      { to: '/cms/plantillas', label: 'Plantillas', icon: LayoutTemplate, acceso: 'editor' },
+      { to: '/cms/configuracion', label: 'Diseño, colores y menú', icon: Palette, acceso: 'editor' },
+      { to: '/biblioteca', label: 'Fotos', icon: Images, acceso: 'editor' },
+    ],
+  },
+  {
+    titulo: 'Datos de la web',
+    items: [
+      { to: '/servicios', label: 'Servicios', icon: Wrench, acceso: 'admin' },
+      { to: '/proyectos-realizados', label: 'Proyectos realizados', icon: FolderKanban, acceso: 'admin' },
+      { to: '/datos-empresa', label: 'Teléfono, correo y redes', icon: Contact, acceso: 'admin' },
+    ],
+  },
+  {
+    titulo: 'Clientes',
+    items: [{ to: '/mensajes', label: 'Mensajes', icon: Inbox, acceso: 'admin', contador: 'mensajes' }],
+  },
+];
+
+// Pantallas que pertenecen al panel de la página web (y sus subrutas)
+const RUTAS_WEB = ['/webs', '/cms', '/biblioteca', '/servicios', '/proyectos-realizados', '/datos-empresa', '/mensajes'];
+const esRutaWeb = (pathname: string) => RUTAS_WEB.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+
+/** Elige entre «Gestión» y «Página web». Solo lo ve quien puede editar la web. */
+function SelectorPanel({ panel, onNavigate }: { panel: Panel; onNavigate?: () => void }) {
+  const navigate = useNavigate();
+  const opciones: { valor: Panel; label: string; icon: LucideIcon; to: string }[] = [
+    { valor: 'gestion', label: 'Gestión', icon: Building2, to: '/' },
+    { valor: 'web', label: 'Página web', icon: Globe, to: '/cms' },
+  ];
+  return (
+    <div className="mx-1 mb-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-900 p-1" role="group" aria-label="Elegir panel">
+      {opciones.map(({ valor, label, icon: Icon, to }) => (
+        <button
+          key={valor}
+          type="button"
+          aria-pressed={panel === valor}
+          onClick={() => { navigate(to); onNavigate?.(); }}
+          className={clsx(
+            'flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+            panel === valor ? 'bg-brand-500 text-slate-950' : 'text-slate-300 hover:bg-slate-800 hover:text-white',
+          )}
+        >
+          <Icon className="size-4 shrink-0" />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Elige qué web se edita. Solo aparece cuando hay más de una en «Mis webs». */
+function SelectorWeb() {
+  const { sitio, sitios, hayVarias } = useSitioActual();
+  const cambiar = useCambiarSitio();
+  if (!hayVarias || !sitio) return null;
+  return (
+    <div className="mx-1 -mt-2 mb-5">
+      <label htmlFor="selector-web" className="block px-2 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+        Web que editas
+      </label>
+      <select
+        id="selector-web"
+        value={sitio.id}
+        onChange={(e) => {
+          const elegida = sitios.find((s) => s.id === Number(e.target.value));
+          if (elegida) cambiar(elegida.principal ? null : elegida.id);
+        }}
+        className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+      >
+        {sitios.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.nombre}
+            {s.activo ? '' : ' (pausada)'}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** «Ver mi web»: la dirección de la web que se edita (una web nueva sin dirección todavía no tiene dónde verse) */
+function VerMiWeb({ onNavigate }: { onNavigate?: () => void }) {
+  const { sitio } = useSitioActual();
+  const url = sitio ? sitio.urlPublica : WEB_URL;
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={onNavigate}
+      className="group flex items-center gap-3 rounded-md border-l-2 border-transparent px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-900 hover:text-white"
+    >
+      <ExternalLink className="size-[18px] shrink-0 text-slate-400 transition-colors group-hover:text-brand-400" />
+      <span className="flex-1">Ver mi web</span>
+    </a>
+  );
+}
 
 function Logo() {
   return (
@@ -84,15 +195,19 @@ function Logo() {
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { usuario, esAdmin, puedeEditarWeb, logout } = useAuth();
   const { data: sinLeer = 0 } = useMensajesSinLeer(esAdmin);
+  const { pathname } = useLocation();
+  const panel: Panel = puedeEditarWeb && esRutaWeb(pathname) ? 'web' : 'gestion';
   const visible = (acceso: Acceso) =>
     acceso === 'todos' || (acceso === 'admin' && esAdmin) || (acceso === 'editor' && puedeEditarWeb) || (acceso === 'usuario' && !esAdmin);
-  const grupos = navGrupos.map((grupo) => ({ ...grupo, items: grupo.items.filter((item) => visible(item.acceso)) })).filter((grupo) => grupo.items.length);
+  const grupos = (panel === 'web' ? navWeb : navGestion).map((grupo) => ({ ...grupo, items: grupo.items.filter((item) => visible(item.acceso)) })).filter((grupo) => grupo.items.length);
 
   return (
     <div className="flex h-full flex-col border-r border-slate-800 bg-slate-950 px-3 py-4">
-      <div className="px-2 pb-6 pt-1">
+      <div className={clsx('px-2 pt-1', puedeEditarWeb ? 'pb-4' : 'pb-6')}>
         <Logo />
       </div>
+      {puedeEditarWeb && <SelectorPanel panel={panel} onNavigate={onNavigate} />}
+      {panel === 'web' && <SelectorWeb />}
       <nav className="flex-1 space-y-5 overflow-y-auto pb-4" aria-label="Navegación principal">
         {grupos.map((grupo, index) => (
           <div key={grupo.titulo ?? index} className="space-y-1">
@@ -123,6 +238,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             ))}
           </div>
         ))}
+        {panel === 'web' && <VerMiWeb onNavigate={onNavigate} />}
       </nav>
       <InstalarApp />
       <div className="border-t border-slate-800 pt-4">
@@ -164,19 +280,19 @@ function nombreSeccion(pathname: string) {
   if (pathname === '/') return 'Inicio';
   if (pathname === '/mi-cuenta') return 'Mi cuenta';
   if (pathname.startsWith('/proyectos/')) return 'Detalle del proyecto';
-  // Pantallas de la web que se abren desde «Mi página web»
-  const web: Record<string, string> = { '/biblioteca': 'Mi página web · Fotos', '/servicios': 'Mi página web · Servicios', '/proyectos-realizados': 'Mi página web · Proyectos realizados', '/datos-empresa': 'Mi página web · Contacto y redes', '/cms/plantillas': 'Mi página web · Plantillas' };
-  if (web[pathname]) return web[pathname];
-  if (pathname.startsWith('/cms/')) return 'Mi página web';
-  const item = navGrupos
+  // La ruta del menú que coincide con más precisión (la más larga): /cms/plantillas antes que /cms
+  const item = [...navGestion, ...navWeb]
     .flatMap((grupo) => grupo.items)
-    .find((nav) => nav.to !== '/' && (pathname === nav.to || pathname.startsWith(`${nav.to}/`)));
+    .filter((nav) => nav.to !== '/' && (pathname === nav.to || pathname.startsWith(`${nav.to}/`)))
+    .sort((a, b) => b.to.length - a.to.length)[0];
   return item?.label ?? 'Intranet';
 }
 
 export function AppLayout() {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const location = useLocation();
+  const { puedeEditarWeb } = useAuth();
+  const panelWeb = puedeEditarWeb && esRutaWeb(location.pathname);
   // Lo que cambian los demás y los avisos nuevos se ven al instante, sin recargar
   useTiempoReal(true);
 
@@ -215,7 +331,9 @@ export function AppLayout() {
           </button>
           <img src="/logo.svg?v=2" alt="" className="size-7 lg:hidden" />
           <span className="text-sm font-semibold text-slate-700">{nombreSeccion(location.pathname)}</span>
-          <span className="ml-auto hidden text-xs font-medium uppercase tracking-wide text-slate-400 sm:block">Gestión documental y de proyectos</span>
+          <span className="ml-auto hidden text-xs font-medium uppercase tracking-wide text-slate-400 sm:block">
+            {panelWeb ? 'Panel de la página web' : 'Gestión de proyectos y documentos'}
+          </span>
           <div className="ml-auto sm:ml-2">
             <Campana />
           </div>

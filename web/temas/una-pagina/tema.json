@@ -1,0 +1,10 @@
+{
+  "nombre": "Una página",
+  "descripcion": "Todo el contenido en una sola página con secciones ancladas, menú fijo que marca la sección que estás viendo y botón flotante de WhatsApp.",
+  "hereda": "base",
+  "paleta": "petroleo",
+  "rubro": "construcción",
+  "estilo": "Constructora",
+  "orden": 5,
+  "variantes": { "texto": "centrado", "servicios": "cuadricula", "portafolio": "carrusel" }
+}

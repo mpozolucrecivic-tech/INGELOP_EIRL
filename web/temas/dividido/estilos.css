@@ -1,0 +1,47 @@
+/* ======================================================================
+   Tema «Dividido»: portada con el texto a la izquierda y la foto a la derecha
+   ====================================================================== */
+.diseno-dividido .portada { background: var(--marca-50); color: var(--pizarra-800); align-items: center; }
+.diseno-dividido .portada::before, .diseno-dividido .portada::after { display: none; }
+.diseno-dividido .portada__foto {
+  inset: auto; top: calc(var(--alto-cabecera) + 32px); bottom: 40px; right: max(16px, calc((100vw - var(--ancho)) / 2));
+  width: 42%; border-radius: calc(var(--radio) * 1.5); transform: none; animation: none; box-shadow: var(--sombra-alta);
+}
+.diseno-dividido .portada__contenido, .diseno-dividido .metricas { max-width: 52%; }
+.diseno-dividido .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.diseno-dividido .portada h1 { color: var(--pizarra-900); }
+.diseno-dividido .portada__lead { color: var(--pizarra-600); }
+.diseno-dividido .portada .etiqueta { color: var(--marca-700); background: #fff; border-color: var(--marca-200); }
+.diseno-dividido .portada .etiqueta::before { background: var(--marca-500); }
+.diseno-dividido .portada .resaltado { color: var(--marca-600); }
+.diseno-dividido .portada .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-300); background: #fff; }
+.diseno-dividido .portada__chips li, .diseno-dividido .metrica { color: var(--pizarra-800); background: #fff; border-color: var(--marca-200); box-shadow: var(--sombra); }
+.diseno-dividido .portada__chips .icono, .diseno-dividido .metrica__icono { color: var(--marca-600); }
+.diseno-dividido .metrica__icono { background: var(--marca-100); }
+.diseno-dividido .metrica strong { color: var(--pizarra-900); }
+.diseno-dividido .metrica strong .unidad { color: var(--marca-600); }
+.diseno-dividido .metrica div > span { color: var(--pizarra-500); }
+.diseno-dividido .portada__bajar { display: none; }
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .marca__texto strong,
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu ul a,
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu__abrir { color: var(--pizarra-800); }
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .marca__texto small { color: var(--pizarra-500); }
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu ul a:hover { background: var(--pizarra-100); }
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--marca-600); box-shadow: inset 0 -2px 0 var(--marca-500); }
+/* La franja con foto también se divide: foto a un lado, texto al otro */
+.diseno-dividido .franja { text-align: left; color: var(--pizarra-800); background: #fff; }
+.diseno-dividido .franja::before { display: none; }
+.diseno-dividido .franja__foto { inset: 40px auto 40px max(16px, calc((100vw - var(--ancho)) / 2)); width: 40%; border-radius: var(--radio); transform: none; }
+.diseno-dividido .franja .contenedor { padding-left: 46%; }
+.diseno-dividido .franja h2 { color: var(--pizarra-900); margin-inline: 0; }
+.diseno-dividido .franja p { color: var(--texto-suave); margin-inline: 0; }
+.diseno-dividido .franja .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-300); background: #fff; }
+.diseno-dividido .franja .etiqueta { color: var(--marca-700); background: var(--marca-50); border-color: var(--marca-200); }
+.diseno-dividido .tarjetas--3 { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+@media (max-width: 860px) {
+  .diseno-dividido .portada__foto, .diseno-dividido .franja__foto { position: relative; inset: auto; width: 100%; height: 240px; margin-bottom: 28px; }
+  .diseno-dividido .portada { padding-top: calc(var(--alto-cabecera) + 16px); flex-direction: column; align-items: stretch; }
+  .diseno-dividido .portada__foto { width: auto; margin: 0 16px 28px; }
+  .diseno-dividido .portada__contenido, .diseno-dividido .metricas { max-width: none; }
+  .diseno-dividido .franja .contenedor { padding-left: 0; }
+}

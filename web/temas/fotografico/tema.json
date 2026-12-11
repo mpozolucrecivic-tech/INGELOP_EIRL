@@ -1,0 +1,9 @@
+{
+  "nombre": "Constructora",
+  "descripcion": "Portadas con foto grande a todo lo ancho. Es el tema actual.",
+  "hereda": "base",
+  "paleta": "verde",
+  "rubro": "construcción",
+  "estilo": "Fotográfico",
+  "orden": 1
+}

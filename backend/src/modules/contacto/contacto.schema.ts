@@ -43,6 +43,8 @@ export const listarMensajesQuery = z.object({
     .transform((v) => v === 'true')
     .optional(),
   q: z.string().trim().min(1).optional(),
+  // Solo los mensajes de una web (sin él, los de todas)
+  sitioId: z.coerce.number().int().positive().optional(),
 });
 
 export const marcarLeidoSchema = z.object({

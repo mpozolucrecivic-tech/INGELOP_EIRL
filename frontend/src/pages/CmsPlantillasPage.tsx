@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CheckCircle2, Maximize2 } from 'lucide-react';
-import { useDocumentosCms, type DisenoWeb, type PaletaWeb } from '@/api/cms';
+import { useDocumentosCms, useTemasWeb, type DisenoWeb, type PaletaWeb } from '@/api/cms';
 import { MuestraTema } from '@/components/cms/MuestraTema';
 import { VolverWeb } from '@/components/cms/VolverWeb';
 import { Button } from '@/components/ui/Button';
 import { Badge, Card, PageHeader } from '@/components/ui/Display';
 import { Modal } from '@/components/ui/Modal';
-import { DISENOS, PALETAS } from '@/lib/cms';
+import { PALETAS } from '@/lib/cms';
 
 const PAGINAS_MUESTRA = [
   { pagina: 'index.php', nombre: 'Inicio' },
@@ -20,17 +20,18 @@ const PAGINAS_MUESTRA = [
 export default function CmsPlantillasPage() {
   const navigate = useNavigate();
   const docs = useDocumentosCms();
+  const { temas, isLoading: cargandoTemas } = useTemasWeb();
   const config = docs.data?.find((d) => d.clave === 'configuracion');
   const enUso = (config?.publicado?.tipo === 'configuracion' ? config.publicado.diseno : undefined) ?? 'fotografico';
-  const estilos = ['Todas', ...new Set(DISENOS.map((d) => d.estilo))];
+  const estilos = ['Todas', ...new Set(temas.map((d) => d.estilo))];
   const [estilo, setEstilo] = useState('Todas');
   const [paleta, setPaleta] = useState<PaletaWeb | 'sugerida'>('sugerida');
   const [grande, setGrande] = useState<DisenoWeb | null>(null);
   const [paginaGrande, setPaginaGrande] = useState('index.php');
 
-  const paletaDe = (tema: DisenoWeb) => (paleta === 'sugerida' ? DISENOS.find((d) => d.valor === tema)!.paleta : paleta);
+  const paletaDe = (tema: DisenoWeb) => (paleta === 'sugerida' ? (temas.find((d) => d.valor === tema)?.paleta ?? 'verde') : paleta);
   const usar = (tema: DisenoWeb) => navigate('/cms/configuracion', { state: { aplicarTema: tema, aplicarPaleta: paletaDe(tema) } });
-  const elegida = DISENOS.find((d) => d.valor === grande);
+  const elegida = temas.find((d) => d.valor === grande);
 
   return (
     <>
@@ -61,11 +62,14 @@ export default function CmsPlantillasPage() {
         </div>
       </Card>
 
+      {cargandoTemas && <p className="mb-4 text-sm text-slate-500">Cargando las plantillas instaladas en la web…</p>}
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        {DISENOS.filter((d) => estilo === 'Todas' || d.estilo === estilo).map((d) => (
+        {temas.filter((d) => estilo === 'Todas' || d.estilo === estilo).map((d) => (
           <Card key={d.valor} className="group overflow-hidden">
             <button type="button" onClick={() => { setPaginaGrande('index.php'); setGrande(d.valor); }} className="relative block w-full text-left" title="Ver en grande">
-              <MuestraTema tema={d.valor} paleta={paletaDe(d.valor)} alto={230} />
+              {d.captura && paleta === 'sugerida'
+                ? <img src={d.captura} alt={`Captura de la plantilla ${d.nombre}`} loading="lazy" className="block h-[230px] w-full object-cover object-top" />
+                : <MuestraTema tema={d.valor} paleta={paletaDe(d.valor)} alto={230} />}
               <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-sm font-semibold text-white opacity-0 transition group-hover:bg-slate-900/40 group-hover:opacity-100">
                 <Maximize2 className="mr-2 size-4" /> Ver en grande
               </span>

@@ -98,6 +98,7 @@ function proyectos_realizados(): array
     foreach ($lista as $p) {
         if (!is_array($p) || empty($p['titulo'])) continue;
         $proyectos[] = [
+            'id'        => (int) ($p['id'] ?? 0),
             'titulo'    => (string) $p['titulo'],
             'cliente'   => (string) ($p['cliente'] ?? ''),
             'ubicacion' => (string) ($p['ubicacion'] ?? ''),
@@ -178,6 +179,61 @@ function foto_servicio(array $s): string
     if (!empty($s['foto'])) return $s['foto'];
     $local = 'assets/img/fotos/servicio-' . $s['slug'] . '.webp';
     return is_file(__DIR__ . '/../' . $local) ? $local : '';
+}
+
+/** Tipos de obra por especialidad: se muestran mientras no haya proyectos realizados publicados */
+function tipos_de_obra(): array
+{
+    return [
+        ['icono' => 'edificio', 'titulo' => 'Edificaciones', 'ejemplos' => ['Instituciones educativas', 'Establecimientos de salud', 'Locales municipales y comunales', 'Viviendas y edificios multifamiliares']],
+        ['icono' => 'agua',     'titulo' => 'Saneamiento',   'ejemplos' => ['Agua potable', 'Alcantarillado sanitario', 'Plantas de tratamiento', 'Drenaje pluvial']],
+        ['icono' => 'via',      'titulo' => 'Vías',          'ejemplos' => ['Pistas y veredas', 'Pavimentos', 'Caminos vecinales', 'Señalización']],
+        ['icono' => 'rayo',     'titulo' => 'Electromecánicas', 'ejemplos' => ['Redes de distribución', 'Alumbrado público', 'Subsistemas de utilización']],
+        ['icono' => 'represa',  'titulo' => 'Riego',         'ejemplos' => ['Canales', 'Bocatomas', 'Reservorios', 'Defensas ribereñas']],
+    ];
+}
+
+/**
+ * Tipo de obra de un proyecto (Edificaciones, Saneamiento, Vías, Electromecánicas o Riego), deducido de las
+ * palabras de su título y su servicio. Los proyectos de la intranet no traen este dato: si no se reconoce, ''.
+ */
+function tipo_de_obra_de(array $p): string
+{
+    $claves = [
+        'Edificaciones'    => ['educativ', 'colegio', 'escuela', 'salud', 'hospital', 'posta', 'local', 'edific', 'vivienda', 'multifamiliar', 'mercado', 'estadio', 'losa', 'coliseo', 'iglesia', 'comunal', 'municipal'],
+        'Saneamiento'      => ['agua', 'alcantarill', 'desag', 'saneamiento', 'tratamiento', 'drenaje', 'pluvial', 'ptar'],
+        'Vías'             => ['pista', 'vereda', 'pavimen', 'camino', 'vial', 'carretera', 'trocha', 'puente', 'señaliz', 'calle', 'avenida'],
+        'Electromecánicas' => ['eléctric', 'electric', 'alumbrado', 'redes de distribución', 'subsistema', 'energ', 'electromec'],
+        'Riego'            => ['riego', 'canal', 'bocatoma', 'reservorio', 'ribereñ', 'represa', 'irrigaci', 'drenes'],
+    ];
+    $texto = mb_strtolower($p['titulo'] . ' ' . ($p['servicio'] ?? ''));
+    foreach ($claves as $tipo => $palabras) {
+        foreach ($palabras as $palabra) if (str_contains($texto, $palabra)) return $tipo;
+    }
+    return '';
+}
+
+/**
+ * Archivos para descargar (brochure, certificados…): los que se suben por FTP a la carpeta descargas/.
+ * El nombre del archivo se muestra como título ("brochure-ingelop.pdf" → "Brochure ingelop"). Vacío si no hay.
+ */
+function descargas_web(): array
+{
+    $lista = [];
+    foreach (glob(dirname(__DIR__) . '/descargas/*') ?: [] as $ruta) {
+        $nombre = basename($ruta);
+        $ext = strtolower(pathinfo($nombre, PATHINFO_EXTENSION));
+        if (!is_file($ruta) || !in_array($ext, ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'png'], true)) continue;
+        $titulo = trim((string) preg_replace('/[-_ ]+/', ' ', pathinfo($nombre, PATHINFO_FILENAME)));
+        $lista[] = [
+            'titulo'  => mb_strtoupper(mb_substr($titulo, 0, 1)) . mb_substr($titulo, 1),
+            'url'     => 'descargas/' . rawurlencode($nombre),
+            'formato' => strtoupper($ext),
+            'peso'    => max(1, (int) round(filesize($ruta) / 1024)) . ' KB',
+        ];
+    }
+    usort($lista, fn ($a, $b) => strcasecmp($a['titulo'], $b['titulo']));
+    return $lista;
 }
 
 /** Eslogan con las dos últimas palabras resaltadas en verde */

@@ -3,6 +3,8 @@
 // se envía por PHP como siempre (correo + storage/mensajes.csv). Sin JavaScript, funciona solo con PHP.
 (function () {
   var API = document.body.getAttribute('data-api');
+  // Web de «Mis webs» desde la que se envía (variable SITIO del PHP); sin ella, la principal
+  var SITIO = document.body.getAttribute('data-sitio');
   var form = document.querySelector('form[data-contacto-api]');
   if (!API || !form || !window.fetch) return;
 
@@ -85,7 +87,7 @@
     var control = window.AbortController ? new AbortController() : null;
     var limite = setTimeout(function () { if (control) control.abort(); }, 8000);
 
-    fetch(API + '/contacto', {
+    fetch(API + '/contacto' + (SITIO ? '?sitio=' + encodeURIComponent(SITIO) : ''), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(datos),

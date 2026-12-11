@@ -1,4 +1,4 @@
-import type { BloqueCms, DisenoWeb, DocumentoCms, PaginaCms, PaletaWeb, PlantillaCms } from '@/api/cms';
+import type { BloqueCms, DisenoWeb, DocumentoCms, PaginaCms, PaletaWeb, PlantillaCms, TemaWeb } from '@/api/cms';
 
 /** Dirección pública de la web PHP */
 export const WEB_URL = (import.meta.env.VITE_WEB_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8080';
@@ -52,6 +52,26 @@ export const TIPOS_BLOQUE: Record<BloqueCms['tipo'], { nombre: string; descripci
   contacto: { nombre: 'Formulario de contacto', descripcion: 'Para que los clientes escriban. Solo va en la página Contacto.' },
 };
 
+/** Cómo se puede ver cada tipo de bloque (web/temas/base/partes/<tipo>-<variante>.php). El contacto no tiene variantes. */
+export const VARIANTES_BLOQUE: Partial<Record<BloqueCms['tipo'], { valor: string; nombre: string }[]>> = {
+  texto: [
+    { valor: 'foto-derecha', nombre: 'Foto a la derecha' },
+    { valor: 'foto-izquierda', nombre: 'Foto a la izquierda' },
+    { valor: 'foto-fondo', nombre: 'Foto de fondo' },
+    { valor: 'centrado', nombre: 'Centrado' },
+  ],
+  servicios: [
+    { valor: 'cuadricula', nombre: 'Cuadrícula' },
+    { valor: 'lista', nombre: 'Lista numerada' },
+    { valor: 'carrusel', nombre: 'Carrusel' },
+  ],
+  portafolio: [
+    { valor: 'mosaico', nombre: 'Mosaico' },
+    { valor: 'carrusel', nombre: 'Carrusel' },
+    { valor: 'lista', nombre: 'Lista' },
+  ],
+};
+
 export const bloqueNuevo = (tipo: BloqueCms['tipo']): BloqueCms => ({
   id: crypto.randomUUID(), tipo, visible: true, titulo: '', texto: '', medioId: null, botonTexto: '', botonUrl: '',
 });
@@ -70,9 +90,14 @@ export const ACCIONES_HISTORIAL: Record<string, string> = {
   RESTAURAR: 'Recuperó una versión anterior',
 };
 
-/** Diseños de la web (clases diseno-* de web/assets/css/temas.css) */
-export const DISENOS: { valor: DisenoWeb; nombre: string; descripcion: string; paleta: PaletaWeb; estilo: string }[] = [
+/** Lista de respaldo de los temas de la web, por si web/temas.php no responde (la fuente de verdad son los tema.json) */
+export const DISENOS: TemaWeb[] = [
   { valor: 'fotografico', nombre: 'Constructora', descripcion: 'Portadas con foto grande a todo lo ancho. Es el tema actual.', paleta: 'verde', estilo: 'Fotográfico' },
+  { valor: 'obra', nombre: 'Obra', descripcion: 'Barra con teléfono y WhatsApp, portada a pantalla completa con cifras grandes, servicios numerados, proyectos en carrusel y pie oscuro.', paleta: 'grafito', estilo: 'Constructora' },
+  { valor: 'corporativo-pro', nombre: 'Corporativo Pro', descripcion: 'Cabecera de dos niveles, portada con formulario de cotización, certificaciones, proyectos en mosaico y mapa al pie.', paleta: 'azul', estilo: 'Constructora' },
+  { valor: 'portafolio', nombre: 'Portafolio', descripcion: 'Las obras son lo principal: portada con mosaico de proyectos, filtro por tipo de obra y ficha de cada proyecto con galería de fotos.', paleta: 'grafito', estilo: 'Constructora' },
+  { valor: 'una-pagina', nombre: 'Una página', descripcion: 'Todo el contenido en una sola página con secciones ancladas, menú fijo que marca la sección que estás viendo y botón flotante de WhatsApp.', paleta: 'petroleo', estilo: 'Constructora' },
+  { valor: 'institucional', nombre: 'Institucional', descripcion: 'Sobrio, para clientes del sector público: franja con RUC y registros, ficha de la empresa, experiencia en obras públicas y zona de descargas (brochure, certificados).', paleta: 'azul', estilo: 'Formal' },
   { valor: 'audaz', nombre: 'Audaz', descripcion: 'Bordes negros gruesos, sombras duras y bloques de color. Llamativo y moderno.', paleta: 'verde', estilo: 'Moderno' },
   { valor: 'startup', nombre: 'Startup', descripcion: 'Fondos degradados suaves, todo centrado y botones redondos. Fresco y tecnológico.', paleta: 'azul', estilo: 'Moderno' },
   { valor: 'dividido', nombre: 'Dividido', descripcion: 'Texto a un lado y la foto al otro, sobre fondo claro.', paleta: 'petroleo', estilo: 'Claro' },

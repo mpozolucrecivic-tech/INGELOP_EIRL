@@ -1,0 +1,9 @@
+{
+  "nombre": "Base",
+  "descripcion": "Estructura HTML de todas las páginas. Los demás temas la heredan y reemplazan solo lo que necesitan.",
+  "hereda": null,
+  "paleta": "verde",
+  "rubro": "construcción",
+  "estilo": "Base",
+  "orden": 0
+}

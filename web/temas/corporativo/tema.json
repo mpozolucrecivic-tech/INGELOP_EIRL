@@ -1,0 +1,9 @@
+{
+  "nombre": "Corporativo clásico",
+  "descripcion": "Barra con teléfono y correo, menú sólido, títulos clásicos y esquinas rectas.",
+  "hereda": "base",
+  "paleta": "azul",
+  "rubro": "construcción",
+  "estilo": "Formal",
+  "orden": 14
+}

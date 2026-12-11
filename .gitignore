@@ -23,3 +23,7 @@ deploy/respaldo.env
 
 # Cliente de Prisma generado (npx prisma generate)
 backend/src/generated/
+
+# Capturas para el informe de prácticas y su herramienta (Playwright): no se versionan
+capturas/
+tools/capturas/

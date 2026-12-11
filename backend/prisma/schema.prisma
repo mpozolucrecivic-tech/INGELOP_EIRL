@@ -603,12 +603,31 @@ model Entregable {
 
 // ---------- Web pública ----------
 
+// Cada web que se maneja desde la intranet («Mis webs»). Todo el contenido de la web pertenece a una.
+// La web PHP sabe cuál es con la variable SITIO (= slug); sin ella usa la principal (la de menor id).
+model Sitio {
+  id            Int               @id @default(autoincrement())
+  slug          String            @unique // valor de SITIO en la web PHP; no cambia después de crearla
+  nombre        String
+  url           String? // dirección pública (https://obras.ingelop.pe); la principal usa CMS_WEB_URL si está vacía
+  activo        Boolean           @default(true) // pausada: la API no entrega su contenido
+  creadoEn      DateTime          @default(now())
+  actualizadoEn DateTime          @updatedAt
+  servicios     Servicio[]
+  mensajes      MensajeContacto[]
+  datos         DatoSitio[]
+  proyectos     ProyectoWeb[]
+  documentos    DocumentoCms[]
+}
+
 // Servicios que muestra la web informativa (se gestionan desde la intranet)
 model Servicio {
   id            Int      @id @default(autoincrement())
+  sitioId       Int
+  sitio         Sitio    @relation(fields: [sitioId], references: [id], onDelete: Restrict)
   nombre        String
   descripcion   String
-  slug          String?  @unique // ancla en la web (servicios.php#slug) y valor del <select> de contacto
+  slug          String? // único dentro de su web; ancla en la web (servicios.php#slug) y valor del <select> de contacto
   icono         String? // nombre del icono SVG de la web (web/includes/iconos.php)
   items         String[] @default([]) // puntos que incluye el servicio
   foto          String? // key del archivo en UPLOAD_DIR (servicios/...)
@@ -617,7 +636,8 @@ model Servicio {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  @@index([activo, orden])
+  @@unique([sitioId, slug])
+  @@index([sitioId, activo, orden])
 }
 
 enum TipoMensaje {
@@ -635,6 +655,8 @@ enum EstadoMensaje {
 // Mensajes del formulario de contacto de la web
 model MensajeContacto {
   id           Int           @id @default(autoincrement())
+  sitioId      Int // web desde la que llegó (una sola bandeja para todas)
+  sitio        Sitio         @relation(fields: [sitioId], references: [id], onDelete: Restrict)
   nombre       String
   correo       String
   telefono     String?
@@ -656,15 +678,21 @@ model MensajeContacto {
 // Datos de contacto de la web, editables desde la intranet.
 // Las claves son fijas (ver src/modules/sitio/sitio.schema.ts); solo se publican las que tienen publicado = true.
 model DatoSitio {
-  clave         String   @id
+  sitioId       Int
+  sitio         Sitio    @relation(fields: [sitioId], references: [id], onDelete: Restrict)
+  clave         String
   valor         String   @default("")
   publicado     Boolean  @default(false)
   actualizadoEn DateTime @updatedAt
+
+  @@id([sitioId, clave])
 }
 
 // Proyectos realizados que muestra la web (portafolio público, distinto de los proyectos de la intranet)
 model ProyectoWeb {
   id            Int      @id @default(autoincrement())
+  sitioId       Int
+  sitio         Sitio    @relation(fields: [sitioId], references: [id], onDelete: Restrict)
   titulo        String
   cliente       String?
   ubicacion     String?
@@ -676,33 +704,39 @@ model ProyectoWeb {
   creadoEn      DateTime @default(now())
   actualizadoEn DateTime @updatedAt
 
-  @@index([activo, orden])
+  @@index([sitioId, activo, orden])
 }
 
 // Documentos editoriales: el borrador nunca se entrega en la API pública.
 model DocumentoCms {
-  clave         String        @id
+  sitioId       Int
+  sitio         Sitio         @relation(fields: [sitioId], references: [id], onDelete: Restrict)
+  clave         String
   borrador      Json
   publicado     Json?
   version       Int           @default(1)
   publicadoEn   DateTime?
   actualizadoEn DateTime      @updatedAt
   revisiones    RevisionCms[]
+
+  @@id([sitioId, clave])
 }
 
 model RevisionCms {
   id             Int          @id @default(autoincrement())
+  sitioId        Int
   documentoClave String
-  documento      DocumentoCms @relation(fields: [documentoClave], references: [clave], onDelete: Cascade)
+  documento      DocumentoCms @relation(fields: [sitioId, documentoClave], references: [sitioId, clave], onDelete: Cascade)
   contenido      Json
   accion         String
   autorId        Int
   autorNombre    String
   fecha          DateTime     @default(now())
 
-  @@index([documentoClave, fecha])
+  @@index([sitioId, documentoClave, fecha])
 }
 
+// Biblioteca de fotos compartida por todas las webs
 model MedioCms {
   id               Int      @id @default(autoincrement())
   archivo          String   @unique

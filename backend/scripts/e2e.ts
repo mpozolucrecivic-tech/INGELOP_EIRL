@@ -18,8 +18,8 @@ const fallos: string[] = [];
 
 type Resp = { status: number; body: any; headers: Headers };
 
-async function call(method: string, path: string, opts: { token?: string; json?: unknown; form?: FormData } = {}): Promise<Resp> {
-  const headers: Record<string, string> = {};
+async function call(method: string, path: string, opts: { token?: string; json?: unknown; form?: FormData; headers?: Record<string, string> } = {}): Promise<Resp> {
+  const headers: Record<string, string> = { ...opts.headers };
   if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
   let body: BodyInit | undefined;
   if (opts.json !== undefined) {
@@ -585,6 +585,118 @@ async function main() {
   expectStatus('DELETE /portafolio/:id/foto', await call('DELETE', `/portafolio/${PW}/foto`, { token: A }), 200);
   expectStatus('DELETE /portafolio/:id (ocultar)', await call('DELETE', `/portafolio/${PW}`, { token: A }), 204);
   check('proyecto oculto no sale en /web', !(await call('GET', '/web')).body.proyectos.some((p: any) => p.id === PW));
+
+  seccion('Mis webs (varias webs)');
+  expectStatus('GET /sitios sin token', await call('GET', '/sitios'), 401);
+  expectStatus('USUARIO GET /sitios', await call('GET', '/sitios', { token: U }), 403);
+  expectStatus('USUARIO POST /sitios', await call('POST', '/sitios', { token: U, json: { slug: `u-${sufijo}`, nombre: 'Web usuario' } }), 403);
+
+  const sitios0 = await call('GET', '/sitios', { token: A });
+  expectStatus('GET /sitios (admin)', sitios0, 200);
+  const principales = Array.isArray(sitios0.body) ? sitios0.body.filter((s: any) => s.principal) : [];
+  check('GET /sitios tiene exactamente una web principal', principales.length === 1, sitios0.body);
+  const principalId = principales[0]?.id as number;
+
+  expectStatus('POST /sitios inválido', await call('POST', '/sitios', { token: A, json: { slug: 'No Valido', nombre: 'Web inválida', url: 'ftp://x' } }), 422);
+  const slugSitio = `e2e-${sufijo}`;
+  const sitioNuevo = await call('POST', '/sitios', {
+    token: A,
+    json: { slug: slugSitio, nombre: `Web E2E ${sufijo}`, url: `https://e2e-${sufijo}.example.pe` },
+  });
+  expectStatus('POST /sitios', sitioNuevo, 201);
+  const S2 = sitioNuevo.body.id as number;
+  const hS2 = { 'X-Sitio': String(S2) };
+  expectStatus('POST /sitios slug duplicado', await call('POST', '/sitios', { token: A, json: { slug: slugSitio, nombre: 'Web duplicada' } }), 409);
+
+  expectStatus('PUT /sitios/:principalId pausar la principal', await call('PUT', `/sitios/${principalId}`, { token: A, json: { activo: false } }), 400);
+  expectStatus('PUT /sitios/999999 inexistente', await call('PUT', '/sitios/999999', { token: A, json: { nombre: 'Nadie' } }), 404);
+  expectStatus('PUT /sitios/:id vacío', await call('PUT', `/sitios/${S2}`, { token: A, json: {} }), 422);
+  const sitioEdit = await call('PUT', `/sitios/${S2}`, { token: A, json: { nombre: 'Web E2E editada' } });
+  expectStatus('PUT /sitios/:id renombrar', sitioEdit, 200);
+  check('nombre de la web actualizado', sitioEdit.body?.nombre === 'Web E2E editada', sitioEdit.body);
+
+  // Aislamiento de servicios
+  const slugServWeb = `e2e-web-${sufijo}`;
+  const servS2 = await call('POST', '/servicios', {
+    token: A,
+    headers: hS2,
+    json: { nombre: 'Servicio web E2E', descripcion: 'Servicio aislado en segunda web E2E', slug: slugServWeb },
+  });
+  expectStatus('POST /servicios en segunda web (X-Sitio)', servS2, 201);
+  const SV2 = servS2.body.id as number;
+  const todosS2 = await call('GET', '/servicios/todos', { token: A, headers: hS2 });
+  check('GET /servicios/todos con X-Sitio incluye el servicio de S2', todosS2.status === 200 && todosS2.body.some((s: any) => s.id === SV2), todosS2.body);
+  const todosPrin = await call('GET', '/servicios/todos', { token: A });
+  check('GET /servicios/todos sin cabecera (principal) NO incluye el servicio de S2', todosPrin.status === 200 && !todosPrin.body.some((s: any) => s.id === SV2), todosPrin.body);
+  const pubS2 = await call('GET', `/servicios?sitio=${slugSitio}`);
+  check('GET /servicios?sitio=<slug S2> público incluye el servicio de S2', pubS2.status === 200 && pubS2.body.some((s: any) => s.id === SV2), pubS2.body);
+  const pubPrin = await call('GET', '/servicios');
+  check('GET /servicios público (principal) NO incluye el servicio de S2', pubPrin.status === 200 && !pubPrin.body.some((s: any) => s.id === SV2), pubPrin.body);
+  const servMismoSlug = await call('POST', '/servicios', {
+    token: A,
+    json: { nombre: 'Servicio principal mismo slug', descripcion: 'Mismo slug permitido en otra web', slug: slugServWeb },
+  });
+  expectStatus('POST /servicios en principal con el mismo slug de S2', servMismoSlug, 201);
+  expectStatus('DELETE /servicios/:id limpieza servicio principal', await call('DELETE', `/servicios/${servMismoSlug.body.id}`, { token: A }), 204);
+
+  // Aislamiento de portafolio
+  const pwS2 = await call('POST', '/portafolio', {
+    token: A,
+    headers: hS2,
+    json: { titulo: `Proyecto web E2E ${sufijo}`, anio: 2025 },
+  });
+  expectStatus('POST /portafolio en segunda web (X-Sitio)', pwS2, 201);
+  const PW2 = pwS2.body.id as number;
+  const portPrin = await call('GET', '/portafolio', { token: A });
+  check('GET /portafolio sin cabecera NO incluye el proyecto de S2', portPrin.status === 200 && !portPrin.body.some((p: any) => p.id === PW2), portPrin.body);
+  const portS2 = await call('GET', '/portafolio', { token: A, headers: hS2 });
+  check('GET /portafolio con X-Sitio S2 SÍ incluye el proyecto de S2', portS2.status === 200 && portS2.body.some((p: any) => p.id === PW2), portS2.body);
+
+  // Datos de contacto y cabecera X-Sitio inexistente
+  const datosS2 = await call('GET', '/sitio', { token: A, headers: hS2 });
+  check('GET /sitio con X-Sitio S2: datos propios, vacíos y ocultos (no hereda los de la principal)', datosS2.status === 200 && Array.isArray(datosS2.body) && datosS2.body.length > 0 && datosS2.body.every((d: any) => d.valor === '' && d.publicado === false), datosS2.body);
+  expectStatus('GET /servicios/todos con X-Sitio inexistente', await call('GET', '/servicios/todos', { token: A, headers: { 'X-Sitio': '999999' } }), 404);
+
+  // Web pública por slug
+  expectStatus('GET /web?sitio=<slug S2>', await call('GET', `/web?sitio=${slugSitio}`), 200);
+  expectStatus('GET /web?sitio=no-existe-xyz', await call('GET', '/web?sitio=no-existe-xyz'), 404);
+
+  // Contacto filtrado por web (respetando el límite anti-spam: máximo 2 POST /contacto en esta sección)
+  const marcaS2 = `E2E-WEB-${sufijo}`;
+  expectStatus(
+    'POST /contacto?sitio=<slug S2> (público)',
+    await call('POST', `/contacto?sitio=${slugSitio}`, {
+      json: { nombre: 'Visitante E2E', correo: 'visitante@ejemplo.com', tipo: 'CONSULTA_TECNICA', mensaje: `Consulta de prueba ${marcaS2}` },
+    }),
+    201,
+  );
+  const msgsS2 = await call('GET', `/contacto?q=${marcaS2}&sitioId=${S2}`, { token: A });
+  check('GET /contacto?sitioId=S2 trae el mensaje con sitio.id === S2', msgsS2.status === 200 && msgsS2.body.length === 1 && msgsS2.body[0]?.sitio?.id === S2, msgsS2.body);
+  const msgsPrin = await call('GET', `/contacto?q=${marcaS2}&sitioId=${principalId}`, { token: A });
+  check('GET /contacto?sitioId=principal NO trae el mensaje de S2', msgsPrin.status === 200 && msgsPrin.body.length === 0, msgsPrin.body);
+  const msgS2Id = msgsS2.body[0]?.id as number;
+  expectStatus('DELETE /contacto/:id mensaje de S2', await call('DELETE', `/contacto/${msgS2Id}`, { token: A }), 204);
+
+  // Resumen de S2 en GET /sitios
+  const sitiosConDatos = await call('GET', '/sitios', { token: A });
+  const resumenS2 = sitiosConDatos.body?.find((s: any) => s.id === S2)?.resumen;
+  check('GET /sitios resumen de S2 tiene servicios >= 1 y proyectos >= 1', sitiosConDatos.status === 200 && resumenS2?.servicios >= 1 && resumenS2?.proyectos >= 1, resumenS2);
+
+  // Limpieza: desactivar servicio y ocultar proyecto de S2, y pausar la web.
+  // No existe borrado de webs: la web de prueba queda pausada a propósito para no dejarla visible al público.
+  expectStatus('DELETE /servicios/:id de S2 (ocultar)', await call('DELETE', `/servicios/${SV2}`, { token: A, headers: hS2 }), 204);
+  expectStatus('DELETE /portafolio/:id de S2 (ocultar)', await call('DELETE', `/portafolio/${PW2}`, { token: A, headers: hS2 }), 204);
+  const pausada = await call('PUT', `/sitios/${S2}`, { token: A, json: { activo: false } });
+  expectStatus('PUT /sitios/:id pausar web S2', pausada, 200);
+  expectStatus('GET /web?sitio=<slug S2> con web pausada', await call('GET', `/web?sitio=${slugSitio}`), 404);
+  expectStatus(
+    'POST /contacto?sitio=<slug S2> con web pausada',
+    await call('POST', `/contacto?sitio=${slugSitio}`, {
+      json: { nombre: 'Visitante E2E', correo: 'visitante@ejemplo.com', tipo: 'CONSULTA_TECNICA', mensaje: `Mensaje a web pausada ${marcaS2}` },
+    }),
+    404,
+  );
+  expectStatus('GET /servicios/todos con X-Sitio de web pausada (sigue editable en intranet)', await call('GET', '/servicios/todos', { token: A, headers: hS2 }), 200);
 
   seccion('Etapas');
   expectStatus('USUARIO no inicia etapas', await call('POST', `/proyectos/${P}/etapas`, { token: U, json: { tipo: 'EXPEDIENTE_TECNICO' } }), 403);
