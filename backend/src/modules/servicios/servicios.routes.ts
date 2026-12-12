@@ -18,8 +18,9 @@ serviciosPublicRoutes.get('/servicios/:id/foto', validate({ params: idParamSchem
 const router = Router();
 const admin = requireRole(Rol.ADMIN);
 
-// Todas trabajan sobre la web elegida en la intranet (cabecera X-Sitio)
-router.use('/servicios', sitioIntranet);
+// Todas trabajan sobre la web elegida en la intranet (cabecera X-Sitio).
+// El rol se comprueba antes: un USUARIO recibe 403 aunque la web de X-Sitio no exista.
+router.use('/servicios', admin, sitioIntranet);
 
 router.get('/servicios/todos', admin, controller.listarTodos);
 router.post('/servicios', admin, validate({ body: crearServicioSchema }), controller.crear);

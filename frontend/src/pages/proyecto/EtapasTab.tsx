@@ -3,7 +3,6 @@ import clsx from 'clsx';
 import { CheckCircle2, Circle, Download, FileText, MessageSquareWarning, Plus, Send, Trash2, Upload, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  descargarDocumento,
   useAccionEtapa,
   useDocumentosProyecto,
   useEliminarDocumento,
@@ -13,7 +12,7 @@ import {
   useIniciarEtapa,
   useSubirDocumento,
 } from '@/api/documentos';
-import { mensajeError } from '@/api/client';
+import { useDescarga } from '@/api/descarga';
 import { useUsuarios } from '@/api/admin';
 import { useProyecto } from '@/api/proyectos';
 import { TextoAyuda } from '@/components/Common';
@@ -72,10 +71,10 @@ export default function EtapasTab({ proyectoId }: { proyectoId: number }) {
                   <Circle className={clsx('mt-0.5 size-5 shrink-0', e ? 'text-brand-500' : 'text-slate-300')} />
                 )}
                 <div>
-                  <p className={clsx('text-sm font-medium', e ? 'text-slate-900' : 'text-slate-400')}>
+                  <p className={clsx('text-sm font-medium', e ? 'text-slate-900' : 'text-slate-500')}>
                     {i + 1}. {TIPO_ETAPA[t]}
                   </p>
-                  {e ? <Badge color={ESTADO_ETAPA[e.estado].color}>{ESTADO_ETAPA[e.estado].label}</Badge> : <span className="text-xs text-slate-400">No iniciada</span>}
+                  {e ? <Badge color={ESTADO_ETAPA[e.estado].color}>{ESTADO_ETAPA[e.estado].label}</Badge> : <span className="text-xs text-slate-500">No iniciada</span>}
                 </div>
               </li>
             );
@@ -178,6 +177,7 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
   const eliminarEtapa = useEliminarEtapa(proyectoId);
   const eliminarDoc = useEliminarDocumento();
   const { confirm, dialog } = useConfirm();
+  const { descargar, descargando } = useDescarga();
   const [observar, setObservar] = useState(false);
   const [subir, setSubir] = useState(false);
   const [cambiarEquipo, setCambiarEquipo] = useState(false);
@@ -289,7 +289,7 @@ function EtapaCard({ etapa, proyectoId, esUltima, documentos }: { etapa: Etapa; 
                     {d.descripcion && ` · ${d.descripcion}`}
                   </p>
                 </div>
-                <IconButton label="Descargar" onClick={() => descargarDocumento(d).catch((e) => toast.error(mensajeError(e)))}>
+                <IconButton label="Descargar" loading={descargando(d.descargaUrl)} onClick={() => descargar({ url: d.descargaUrl, modo: 'descargar', nombre: d.nombreArchivo })}>
                   <Download className="size-4" />
                 </IconButton>
                 {esAdmin && (
@@ -456,7 +456,7 @@ function SubirDocumentoModal({ open, onClose, proyectoId, etapa }: { open: boole
         <Input label="Descripción" value={descripcion} maxLength={500} onChange={(e) => setDescripcion(e.target.value)} hint="Opcional" />
         <div>
           <p className="mb-1.5 text-sm font-medium text-slate-700">
-            Archivo <span className="font-normal text-slate-400">(PDF, Word, Excel, imagen, DWG, DXF o ZIP · máx. {MAX_MB} MB)</span>
+            Archivo <span className="font-normal text-slate-500">(PDF, Word, Excel, imagen, DWG, DXF o ZIP · máx. {MAX_MB} MB)</span>
           </p>
           <input ref={ref} type="file" accept={FORMATOS_DOCUMENTO} onChange={elegir} className="hidden" />
           <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-3">

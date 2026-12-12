@@ -4,6 +4,8 @@
  *   $pagina      = 'inicio' | 'nosotros' | 'servicios' | 'proyectos' | 'contacto'
  *   $titulo      = título del documento (opcional)
  *   $descripcion = meta description (opcional)
+ *   $canonico    = dirección propia si no es la de $pagina, ej. 'servicio.php?slug=diseno' (opcional)
+ *   $jsonLdPagina = datos estructurados propios de la página, además de los de la empresa (opcional)
  *   $portada     = true si la página empieza con una portada con foto (la cabecera va transparente encima)
  *
  * Aquí se prepara todo lo que necesita la cabecera; el HTML lo pone el tema activo (temas/<tema>/cabecera.php).
@@ -47,7 +49,7 @@ $cmsBloques = ($cmsPagina['tipo'] ?? '') === 'pagina' ? $cmsPagina : null;
 $cabeceraTransparente = !empty($portada) && $cmsBloques === null;
 $cmsLogo = !empty($cmsMarca['logoId']) ? cms_medio_url((int) $cmsMarca['logoId']) : 'assets/img/logo.svg?v=2';
 $cmsSitioUrl = (string) (contenido_web()['sitioUrl'] ?? '');
-$cmsCanonical = $cmsSitioUrl !== '' ? rtrim($cmsSitioUrl, '/') . '/' . cms_url($pagina) : '';
+$cmsCanonical = $cmsSitioUrl !== '' ? rtrim($cmsSitioUrl, '/') . '/' . ($canonico ?? cms_url($pagina)) : '';
 // Datos estructurados para buscadores (Google: empresa local)
 $jsonLd = [
     '@context'  => 'https://schema.org',

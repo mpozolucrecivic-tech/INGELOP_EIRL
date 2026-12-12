@@ -23,7 +23,7 @@ $proyectos = proyectos_realizados();
         <h1><?= txt('portada.titulo', 'Ingeniería y arquitectura para obras que *transforman Lambayeque*', 'Título grande') ?></h1>
         <p class="up-portada__lead"><?= txt('portada.texto', 'Elaboramos estudios de preinversión, expedientes técnicos y proyectos de arquitectura e ingeniería, y supervisamos su ejecución para entidades públicas, empresas y familias del norte del Perú.', 'Texto', true) ?></p>
         <div class="up-acciones">
-            <a class="boton boton--primario" href="#contacto"><?= txt('portada.boton1', 'Solicitar una cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
+            <a class="boton boton--primario" href="#contacto"><?= txt('portada.boton1', 'Solicitar cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
             <a class="boton boton--vidrio" href="#servicios"><?= txt('portada.boton2', 'Ver servicios', 'Segundo botón') ?></a>
         </div>
     </div>
@@ -49,9 +49,9 @@ $proyectos = proyectos_realizados();
             <?php foreach (array_values(array_slice(SERVICIOS, 0, 6)) as $i => $s): ?>
                 <article class="up-servicio">
                     <span class="up-servicio__icono"><?= icono($s['icono']) ?></span>
-                    <h3><?= e($s['titulo']) ?></h3>
+                    <h3><a class="servicio-enlace" href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></h3>
                     <p><?= e($s['resumen']) ?></p>
-                    <a class="enlace" href="contacto.php?servicio=<?= e($s['slug']) ?>">Cotizar <?= icono('flecha') ?></a>
+                    <a class="enlace" href="contacto.php?servicio=<?= e($s['slug']) ?>">Solicitar cotización <?= icono('flecha') ?></a>
                 </article>
             <?php endforeach; ?>
         </div>

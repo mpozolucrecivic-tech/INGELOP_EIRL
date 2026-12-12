@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AlertTriangle, ArrowRight, Calculator, Camera, CheckCircle2, ClipboardList, FileStack, FileText, Layers, Wallet } from 'lucide-react';
-import { useDashboardProyecto } from '@/api/proyectos';
+import { useDashboardProyecto, useRentabilidad } from '@/api/proyectos';
 import { useEtapas } from '@/api/documentos';
 import { ErrorState, Spinner } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
-import { formatFecha, formatFechaHora, formatSoles, TIPO_ETAPA, TIPO_EVIDENCIA } from '@/lib/format';
+import { formatFecha, formatFechaHora, formatPorcentaje, formatSoles, TIPO_ETAPA, TIPO_EVIDENCIA } from '@/lib/format';
 
 type Pendiente = { texto: string; detalle?: string; to: string; icono: ReactNode; tono: 'rojo' | 'ambar' | 'azul' | 'verde' };
 
@@ -49,6 +49,7 @@ function Numero({ icono, tono, titulo, valor, detalle, extra, alerta }: {
 export default function ResumenTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin } = useAuth();
   const { data, isLoading, error, refetch } = useDashboardProyecto(proyectoId);
+  const { data: renta } = useRentabilidad(proyectoId, esAdmin);
   const { data: etapas = [] } = useEtapas(proyectoId);
 
   if (isLoading) return <Spinner />;
@@ -73,6 +74,12 @@ export default function ResumenTab({ proyectoId }: { proyectoId: number }) {
     else if (etapa.estado === 'EN_REVISION') pendientes.push({ texto: esAdmin ? `Revisar la etapa de ${nombre.toLowerCase()}` : `${nombre}: espera la revisión de la jefatura`, detalle: cargo, to: `${base}/expediente/etapas`, icono: <Layers className="size-5" />, tono: 'azul' });
     else pendientes.push({ texto: etapa.estado === 'OBSERVADO' ? `Corregir la etapa de ${nombre.toLowerCase()} (observada)` : `${nombre} en elaboración`, detalle: cargo, to: `${base}/expediente/etapas`, icono: <Layers className="size-5" />, tono: etapa.estado === 'OBSERVADO' ? 'ambar' : 'azul' });
   }
+  if (renta?.nivel === 'EXCEDIDO' || renta?.nivel === 'AVISO')
+    pendientes.push({
+      texto: renta.nivel === 'EXCEDIDO' ? `Se gastó ${formatSoles(renta.desviacion ?? 0)} más de lo previsto` : `Se gastó el ${formatPorcentaje(renta.porcentajeCosto ?? 0)} del costo previsto`,
+      detalle: 'Revisa los gastos del proyecto.',
+      to: `${base}/recursos/gastos`, icono: <Wallet className="size-5" />, tono: renta.nivel === 'EXCEDIDO' ? 'rojo' : 'ambar',
+    });
   if (planos.porEstado.OBSERVADO > 0) pendientes.push({ texto: `Corregir ${plural(planos.porEstado.OBSERVADO, 'plano observado', 'planos observados')}`, to: `${base}/expediente/planos`, icono: <FileStack className="size-5" />, tono: 'ambar' });
   if (planos.porEstado.EN_REVISION > 0) pendientes.push({
     texto: esAdmin ? `Revisar ${plural(planos.porEstado.EN_REVISION, 'plano que espera', 'planos que esperan')} aprobación` : `${plural(planos.porEstado.EN_REVISION, 'plano espera', 'planos esperan')} la revisión de la jefatura`,
@@ -110,7 +117,7 @@ export default function ResumenTab({ proyectoId }: { proyectoId: number }) {
           <Numero
             icono={<Wallet className="size-6" />} tono="verde" titulo="Margen"
             valor={formatSoles(finanzas.saldo).replace(/\.00$/, '')}
-            detalle={`Contrato ${formatSoles(finanzas.montoContrato).replace(/\.00$/, '')} · gastado ${formatSoles(finanzas.totalGastado).replace(/\.00$/, '')}`}
+            detalle={renta?.porcentajeCosto != null ? `${formatPorcentaje(renta.porcentajeCosto)} del costo previsto gastado` : `Contrato ${formatSoles(finanzas.montoContrato).replace(/\.00$/, '')} · gastado ${formatSoles(finanzas.totalGastado).replace(/\.00$/, '')}`}
             alerta={finanzas.saldo < 0}
           />
         )}
@@ -171,7 +178,7 @@ export default function ResumenTab({ proyectoId }: { proyectoId: number }) {
             <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pb-8 pt-4 text-center">
               <span className="flex size-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><Camera className="size-7" /></span>
               <p className="text-sm text-slate-500">Aquí verás las fotos de visitas, actas e informes del proyecto.</p>
-              <Link to={`${base}/expediente/fotos`} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">
+              <Link to={`${base}/expediente/fotos`} className="inline-flex h-11 items-center rounded-md bg-brand-600 px-4 text-sm font-semibold text-white hover:bg-brand-700 sm:h-10">
                 Subir el primero
               </Link>
             </div>

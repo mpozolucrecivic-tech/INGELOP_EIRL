@@ -5,7 +5,7 @@ import { requireProjectAccess } from '../../middlewares/projectAccess';
 import { validate } from '../../middlewares/validate';
 import { idParamSchema } from '../../utils/schemas';
 import * as controller from './entregables.controller';
-import { actualizarEntregableSchema, crearEntregableSchema } from './entregables.schema';
+import { actualizarEntregableSchema, crearEntregableSchema, estadoEntidadSchema } from './entregables.schema';
 
 const router = Router();
 const admin = requireRole(Rol.ADMIN);
@@ -21,6 +21,7 @@ router.post(
 );
 router.post('/proyectos/:id/entregables/plantilla', admin, validate({ params: idParamSchema }), requireProjectAccess(), controller.aplicarPlantilla);
 router.patch('/entregables/:id', admin, validate({ params: idParamSchema, body: actualizarEntregableSchema }), controller.actualizar);
+router.post('/entregables/:id/entidad', admin, validate({ params: idParamSchema, body: estadoEntidadSchema }), controller.registrarEntidad);
 router.delete('/entregables/:id', admin, validate({ params: idParamSchema }), controller.eliminar);
 
 export default router;

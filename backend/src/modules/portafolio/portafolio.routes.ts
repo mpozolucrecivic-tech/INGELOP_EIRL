@@ -19,8 +19,9 @@ portafolioPublicRoutes.get('/portafolio/:id/foto', validate({ params: idParamSch
 const router = Router();
 const admin = requireRole(Rol.ADMIN);
 
-// Todas trabajan sobre la web elegida en la intranet (cabecera X-Sitio)
-router.use('/portafolio', sitioIntranet);
+// Todas trabajan sobre la web elegida en la intranet (cabecera X-Sitio).
+// El rol se comprueba antes: un USUARIO recibe 403 aunque la web de X-Sitio no exista.
+router.use('/portafolio', admin, sitioIntranet);
 
 router.get('/portafolio', admin, controller.listarTodos);
 router.post('/portafolio', admin, validate({ body: crearProyectoWebSchema }), controller.crear);

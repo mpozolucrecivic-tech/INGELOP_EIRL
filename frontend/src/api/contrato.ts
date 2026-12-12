@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { useApiMutation } from './mutation';
 import type {
   AmpliacionPlazo,
   Correspondencia,
   EstadoObservacion,
+  FactorPenalidad,
   ObservacionEntidad,
+  Penalidad,
   PlazoProyecto,
   ResumenObservaciones,
   TipoCorrespondencia,
@@ -13,7 +15,16 @@ import type {
 
 // Todo cuelga de ['contrato', proyectoId] (observaciones, correspondencia y plazo se relacionan entre sí)
 const clave = (proyectoId: number, ...resto: unknown[]) => ['contrato', proyectoId, ...resto];
-const invalidar = (proyectoId: number) => [clave(proyectoId), ['proyectos', proyectoId]];
+const invalidar = (proyectoId: number) => [clave(proyectoId), ['proyectos', proyectoId], ['vencimientos']];
+
+/** Penalidad por mora estimada con los parámetros del negocio; los campos vacíos salen del contrato */
+export const usePenalidad = (proyectoId: number, datos: { monto?: string; plazoDias?: string; diasAtraso?: string; factor?: FactorPenalidad | '' }) =>
+  useQuery({
+    queryKey: clave(proyectoId, 'penalidad', datos),
+    placeholderData: keepPreviousData,
+    retry: false,
+    queryFn: async ({ signal }) => (await api.get<Penalidad>(`/proyectos/${proyectoId}/penalidad`, { params: datos, signal })).data,
+  });
 
 // ---------- Observaciones ----------
 
@@ -23,6 +34,7 @@ export interface ObservacionInput {
   fechaLimite: string | null;
   descripcion: string;
   etapaId: number | null;
+  entregableId: number | null;
   responsableId: number | null;
   estado: EstadoObservacion;
   respuesta: string | null;
@@ -74,6 +86,8 @@ export interface CorrespondenciaInput {
 export const useCorrespondencia = (proyectoId: number, filtros: { tipo?: TipoCorrespondencia; q?: string } = {}) =>
   useQuery({
     queryKey: clave(proyectoId, 'correspondencia', filtros),
+    // Al cambiar el filtro se sigue viendo la lista anterior, solo si es del mismo proyecto
+    placeholderData: (anterior, consulta) => (consulta?.queryKey[1] === proyectoId ? anterior : undefined),
     queryFn: async () => (await api.get<Correspondencia[]>(`/proyectos/${proyectoId}/correspondencia`, { params: filtros })).data,
   });
 

@@ -87,7 +87,7 @@ export default function ServiciosPage() {
             </thead>
             <tbody>
               {servicios.map((s, i) => (
-                <tr key={s.id} className={s.activo ? 'hover:bg-slate-50' : 'text-slate-400'}>
+                <tr key={s.id} className={s.activo ? 'hover:bg-slate-50' : 'text-slate-500'}>
                   <td className={`${td} text-center`}>
                     <div className="flex items-center justify-center gap-0.5">
                       <IconButton label="Subir" onClick={() => mover(i, -1)} disabled={i === 0 || moviendo}>
@@ -270,7 +270,7 @@ function ServicioModal({ state, onClose }: { state: { servicio?: Servicio } | nu
 
         <div className="col-span-2">
           <p className="mb-1.5 text-sm font-medium text-slate-700">
-            Foto <span className="font-normal text-slate-400">(opcional · JPG, PNG o WEBP · máx. {MAX_FOTO_MB} MB)</span>
+            Foto <span className="font-normal text-slate-500">(opcional · JPG, PNG o WEBP · máx. {MAX_FOTO_MB} MB)</span>
           </p>
           <input ref={inputRef} type="file" accept={FORMATOS_FOTO} onChange={onFile} className="hidden" />
           <div className="flex items-center gap-3 rounded-lg border border-slate-200 p-2">

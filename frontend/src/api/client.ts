@@ -69,7 +69,7 @@ export function mensajeError(error: unknown, porDefecto = 'Ocurrió un error ine
 /** Errores de validación de la API por campo del cuerpo ({ actual: 'La contraseña actual no es correcta' }) */
 export function erroresDeCampo(error: unknown): Record<string, string> {
   if (!axios.isAxiosError<ApiErrorBody>(error)) return {};
-  return Object.fromEntries((error.response?.data?.errors ?? []).filter((e) => e.campo.startsWith('body.')).map((e) => [e.campo.slice(5), e.mensaje]));
+  return Object.fromEntries((error.response?.data?.errors ?? []).flatMap((e) => (/^(body|query)\./.test(e.campo) ? [[e.campo.replace(/^(body|query)\./, ''), e.mensaje]] : [])));
 }
 
 /** Descarga un archivo protegido y devuelve un blob URL (para <img> o descargas) */

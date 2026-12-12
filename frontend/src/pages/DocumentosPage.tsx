@@ -1,32 +1,57 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { Link } from 'react-router';
 import { Download, FileText, Search, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { descargarDocumento, useEliminarDocumento, useListadoDocumentos, type FiltrosDocumentos } from '@/api/documentos';
+import { useDescarga } from '@/api/descarga';
+import { useEliminarDocumento, useListadoDocumentos, type FiltrosDocumentos } from '@/api/documentos';
 import { useUsuarios } from '@/api/admin';
 import { useProyectos } from '@/api/proyectos';
-import { mensajeError } from '@/api/client';
 import { TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
 import { Input, Select } from '@/components/ui/Field';
 import { useConfirm } from '@/components/ui/Modal';
+import { enLista, useFiltrosUrl } from '@/lib/filtrosUrl';
 import { CATEGORIA_DOCUMENTO, ESTADO_ETAPA, formatBytes, formatFechaHora, ORDEN_ETAPAS, TIPO_ETAPA } from '@/lib/format';
-import type { CategoriaDocumento, TipoEtapa } from '@/types/api';
+import type { CategoriaDocumento } from '@/types/api';
 
 const POR_PAGINA = 25;
+const CATEGORIAS = Object.keys(CATEGORIA_DOCUMENTO) as CategoriaDocumento[];
+const FILTROS = ['q', 'proyectoId', 'etapa', 'categoria', 'usuarioId', 'desde', 'hasta', 'pagina'] as const;
 
 /** "todos": vista de la jefatura con todos los documentos. "mios": historial de lo que subió cada persona. */
 export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
-  const [filtros, setFiltros] = useState<FiltrosDocumentos>({ pagina: 1, porPagina: POR_PAGINA });
+  const todos = modo === 'todos';
+  const [url, cambiarUrl] = useFiltrosUrl(FILTROS);
+  const [q, setQ] = useState(url.q);
+  const busqueda = useDeferredValue(q.trim());
+
+  const proyectoId = Number(url.proyectoId) || undefined;
+  const etapa = enLista(url.etapa, ORDEN_ETAPAS);
+  const categoria = enLista(url.categoria, CATEGORIAS);
+  const usuarioId = todos ? Number(url.usuarioId) || undefined : undefined;
+  const pagina = Math.max(1, Math.floor(Number(url.pagina)) || 1);
+
+  const filtros: FiltrosDocumentos = {
+    ...(busqueda && { q: busqueda }),
+    ...(proyectoId && { proyectoId }),
+    ...(etapa && { etapa }),
+    ...(categoria && { categoria }),
+    ...(usuarioId && { usuarioId }),
+    ...(url.desde && { desde: url.desde }),
+    ...(url.hasta && { hasta: url.hasta }),
+    pagina,
+    porPagina: POR_PAGINA,
+  };
+
   const { data, isLoading, error, refetch, isFetching } = useListadoDocumentos(modo, filtros);
   const { data: proyectos } = useProyectos();
-  const { data: usuarios } = useUsuarios({}, modo === 'todos');
+  const { data: usuarios } = useUsuarios({}, todos);
   const eliminar = useEliminarDocumento();
   const { confirm, dialog } = useConfirm();
-  const filtrar = (cambio: Partial<FiltrosDocumentos>) => setFiltros((f) => ({ ...f, ...cambio, pagina: 1 }));
+  const { descargar, descargando } = useDescarga();
+  const filtrar = (cambio: Partial<Record<(typeof FILTROS)[number], string>>) => cambiarUrl({ ...cambio, pagina: '' });
+  const irAPagina = (n: number) => cambiarUrl({ pagina: n > 1 ? String(n) : '' });
   const paginas = data ? Math.max(1, Math.ceil(data.total / data.porPagina)) : 1;
-  const todos = modo === 'todos';
 
   return (
     <>
@@ -50,13 +75,13 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
             <Input
               label="Buscar"
               placeholder="Archivo, descripción o proyecto"
-              value={filtros.q ?? ''}
-              onChange={(e) => filtrar({ q: e.target.value || undefined })}
+              value={q}
+              onChange={(e) => { setQ(e.target.value); filtrar({ q: e.target.value.trim() }); }}
               className="pl-9"
             />
             <Search className="pointer-events-none absolute bottom-3 left-3 size-4 text-slate-400" />
           </div>
-          <Select label="Proyecto" value={filtros.proyectoId ?? ''} onChange={(e) => filtrar({ proyectoId: e.target.value ? Number(e.target.value) : undefined })}>
+          <Select label="Proyecto" value={proyectoId ?? ''} onChange={(e) => filtrar({ proyectoId: e.target.value })}>
             <option value="">Todos</option>
             {proyectos?.map((p) => (
               <option key={p.id} value={p.id}>
@@ -64,7 +89,7 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
               </option>
             ))}
           </Select>
-          <Select label="Etapa" value={filtros.etapa ?? ''} onChange={(e) => filtrar({ etapa: (e.target.value || undefined) as TipoEtapa | undefined })}>
+          <Select label="Etapa" value={etapa} onChange={(e) => filtrar({ etapa: e.target.value })}>
             <option value="">Todas</option>
             {ORDEN_ETAPAS.map((t) => (
               <option key={t} value={t}>
@@ -72,16 +97,16 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
               </option>
             ))}
           </Select>
-          <Select label="Categoría" value={filtros.categoria ?? ''} onChange={(e) => filtrar({ categoria: (e.target.value || undefined) as CategoriaDocumento | undefined })}>
+          <Select label="Categoría" value={categoria} onChange={(e) => filtrar({ categoria: e.target.value })}>
             <option value="">Todas</option>
-            {(Object.keys(CATEGORIA_DOCUMENTO) as CategoriaDocumento[]).map((c) => (
+            {CATEGORIAS.map((c) => (
               <option key={c} value={c}>
                 {CATEGORIA_DOCUMENTO[c]}
               </option>
             ))}
           </Select>
           {todos && (
-            <Select label="Subido por" value={filtros.usuarioId ?? ''} onChange={(e) => filtrar({ usuarioId: e.target.value ? Number(e.target.value) : undefined })}>
+            <Select label="Subido por" value={usuarioId ?? ''} onChange={(e) => filtrar({ usuarioId: e.target.value })}>
               <option value="">Todos</option>
               {usuarios?.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -90,8 +115,8 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
               ))}
             </Select>
           )}
-          <Input label="Desde" type="date" value={filtros.desde ?? ''} onChange={(e) => filtrar({ desde: e.target.value || undefined })} />
-          <Input label="Hasta" type="date" value={filtros.hasta ?? ''} onChange={(e) => filtrar({ hasta: e.target.value || undefined })} />
+          <Input label="Desde" type="date" value={url.desde} onChange={(e) => filtrar({ desde: e.target.value })} />
+          <Input label="Hasta" type="date" value={url.hasta} onChange={(e) => filtrar({ hasta: e.target.value })} />
         </div>
 
         {isLoading ? (
@@ -138,7 +163,7 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
                     <td className={`${td} whitespace-nowrap text-xs`}>{formatFechaHora(d.fecha)}</td>
                     <td className={td}>
                       <div className="flex justify-end">
-                        <IconButton label="Descargar" onClick={() => descargarDocumento(d).catch((e) => toast.error(mensajeError(e)))}>
+                        <IconButton label="Descargar" loading={descargando(d.descargaUrl)} onClick={() => descargar({ url: d.descargaUrl, modo: 'descargar', nombre: d.nombreArchivo })}>
                           <Download className="size-4" />
                         </IconButton>
                         {todos && (
@@ -162,10 +187,10 @@ export default function DocumentosPage({ modo }: { modo: 'todos' | 'mios' }) {
                 {isFetching && ' · actualizando…'}
               </span>
               <div className="flex gap-2">
-                <Button size="sm" variant="secondary" disabled={data.pagina <= 1} onClick={() => setFiltros((f) => ({ ...f, pagina: (f.pagina ?? 1) - 1 }))}>
+                <Button size="sm" variant="secondary" disabled={data.pagina <= 1} onClick={() => irAPagina(pagina - 1)}>
                   Anterior
                 </Button>
-                <Button size="sm" variant="secondary" disabled={data.pagina >= paginas} onClick={() => setFiltros((f) => ({ ...f, pagina: (f.pagina ?? 1) + 1 }))}>
+                <Button size="sm" variant="secondary" disabled={data.pagina >= paginas} onClick={() => irAPagina(pagina + 1)}>
                   Siguiente
                 </Button>
               </div>

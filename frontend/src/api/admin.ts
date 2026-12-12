@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 import { useApiMutation } from './mutation';
-import type { Cliente, DatoSitio, EstadoMensaje, MensajeContacto, ProyectoWeb, Rol, Servicio, TipoCliente, TipoMensaje, Usuario } from '@/types/api';
+import type { Cliente, DatoSitio, EstadoMensaje, MensajeContacto, ProyectoWeb, Rol, RubroObra, Servicio, TipoCliente, TipoMensaje, Usuario } from '@/types/api';
 
 // ---------- Usuarios ----------
 
@@ -17,6 +17,7 @@ export interface UsuarioInput {
 export const useUsuarios = (filtros: { rol?: Rol; activo?: boolean } = {}, enabled = true) =>
   useQuery({
     queryKey: ['usuarios', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<Usuario[]>('/usuarios', { params: filtros })).data,
     enabled,
   });
@@ -60,6 +61,7 @@ export interface ClienteInput {
 export const useClientes = (filtros: { q?: string; activo?: boolean } = {}, enabled = true) =>
   useQuery({
     queryKey: ['clientes', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<Cliente[]>('/clientes', { params: filtros })).data,
     enabled,
   });
@@ -226,6 +228,8 @@ export interface ProyectoWebInput {
   ubicacion?: string | null;
   anio?: number | null;
   servicio?: string | null;
+  rubro?: RubroObra | null;
+  experienciaId?: number | null;
   orden?: number;
   activo?: boolean;
 }

@@ -20,7 +20,7 @@ $conFoto = array_values(array_filter($proyectos, fn ($p) => $p['imagen'] !== '')
             <p class="pf-portada__lead"><?= txt('portada.texto', 'Elaboramos estudios de preinversión, expedientes técnicos y proyectos de arquitectura e ingeniería, y supervisamos su ejecución para entidades públicas, empresas y familias del norte del Perú.', 'Texto', true) ?></p>
             <div class="pf-acciones">
                 <a class="boton boton--primario" href="proyectos.php"><?= txt('portada.obras', 'Ver todas las obras', 'Botón de las obras') ?> <?= icono('flecha') ?></a>
-                <a class="boton boton--contorno" href="contacto.php"><?= txt('portada.boton1', 'Solicitar una cotización', 'Botón principal') ?></a>
+                <a class="boton boton--contorno" href="contacto.php"><?= txt('portada.boton1', 'Solicitar cotización', 'Botón principal') ?></a>
             </div>
             <ul class="pf-datos">
                 <li><strong><?= anios_experiencia() ?>+</strong><span><?= txt('portada.cifra3', 'años de actividad', 'Cifra 3 (texto)') ?></span></li>
@@ -98,7 +98,7 @@ $conFoto = array_values(array_filter($proyectos, fn ($p) => $p['imagen'] !== '')
                 <li>
                     <span class="pf-servicios__num"><?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?></span>
                     <div>
-                        <h3><a href="servicios.php#<?= e($s['slug']) ?>"><?= e($s['titulo']) ?></a></h3>
+                        <h3><a class="servicio-enlace" href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></h3>
                         <p><?= e($s['resumen']) ?></p>
                     </div>
                 </li>
@@ -164,7 +164,7 @@ $conFoto = array_values(array_filter($proyectos, fn ($p) => $p['imagen'] !== '')
             <p><?= txt('llamado.texto', 'Cuéntanos qué necesitas y te enviamos una propuesta técnica y económica.', 'Texto', true) ?></p>
         </div>
         <div class="pf-acciones">
-            <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Escríbenos', 'Botón') ?> <?= icono('flecha') ?></a>
+            <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Solicitar cotización', 'Botón') ?> <?= icono('flecha') ?></a>
             <?php if (hay_whatsapp()): ?><a class="boton boton--whatsapp" href="<?= e(whatsapp()) ?>" target="_blank" rel="noopener"><?= icono('whatsapp') ?> WhatsApp</a><?php endif; ?>
         </div>
     </div>

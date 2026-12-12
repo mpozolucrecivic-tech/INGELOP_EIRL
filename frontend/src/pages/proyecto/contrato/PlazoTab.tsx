@@ -2,17 +2,22 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CalendarClock, Calculator, CheckCircle2, Plus, Trash2 } from 'lucide-react';
-import { useCrearAmpliacion, useEliminarAmpliacion, usePlazo, useResolverAmpliacion } from '@/api/contrato';
-import { useProyecto } from '@/api/proyectos';
+import { CalendarClock, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { erroresDeCampo } from '@/api/client';
+import { useCrearAmpliacion, useEliminarAmpliacion, usePenalidad, usePlazo, useResolverAmpliacion } from '@/api/contrato';
+import { useParametro } from '@/api/parametros';
 import { TextoAyuda } from '@/components/Common';
+import { PorConfirmar } from '@/components/PorConfirmar';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Badge, Card, CardHeader, EmptyState, ErrorState, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
+import { Badge, Card, CardHeader, EmptyState, ErrorState, StatCard, Table, td, th } from '@/components/ui/Display';
+import { EstadoPlazo } from '@/components/ui/EstadoPlazo';
+import { SkeletonBloque, SkeletonCifras } from '@/components/ui/Skeleton';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
 import { ESTADO_AMPLIACION, formatFecha, formatNumero, formatSoles, hoyInput } from '@/lib/format';
-import type { AmpliacionPlazo } from '@/types/api';
+import { useEnPausa } from '@/lib/useEnPausa';
+import type { AmpliacionPlazo, FactorPenalidad } from '@/types/api';
 
 export default function PlazoTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin } = useAuth();
@@ -22,7 +27,15 @@ export default function PlazoTab({ proyectoId }: { proyectoId: number }) {
   const [solicitando, setSolicitando] = useState(false);
   const [resolviendo, setResolviendo] = useState<AmpliacionPlazo | null>(null);
 
-  if (isLoading) return <Spinner />;
+  const aviso = useParametro('aviso_plazo_proyecto_dias')?.valor ?? 0;
+
+  if (isLoading)
+    return (
+      <div className="space-y-6">
+        <SkeletonCifras cantidad={3} />
+        <SkeletonBloque />
+      </div>
+    );
   if (error || !data) return <ErrorState error={error} onRetry={refetch} />;
   const p = data.plazo;
 
@@ -42,7 +55,7 @@ export default function PlazoTab({ proyectoId }: { proyectoId: number }) {
         <StatCard
           label={p.diasRestantes < 0 ? 'Días de atraso' : 'Días restantes'}
           value={formatNumero(Math.abs(p.diasRestantes))}
-          tone={p.diasRestantes < 0 ? 'danger' : p.diasRestantes <= 15 ? 'warning' : 'default'}
+          tone={p.diasRestantes < 0 ? 'danger' : p.diasRestantes <= aviso ? 'warning' : 'default'}
           hint={p.diasRestantes < 0 ? 'Pasó la fecha de término vigente' : 'Hasta la fecha de término vigente'}
         />
       </div>
@@ -126,7 +139,7 @@ export default function PlazoTab({ proyectoId }: { proyectoId: number }) {
         )}
       </Card>
 
-      {esAdmin && <CalculadoraPenalidad proyectoId={proyectoId} plazoDias={p.plazoVigenteDias} diasAtraso={Math.max(0, -p.diasRestantes)} />}
+      {esAdmin && <CalculadoraPenalidad proyectoId={proyectoId} />}
 
       {esAdmin && (
         <>
@@ -139,66 +152,55 @@ export default function PlazoTab({ proyectoId }: { proyectoId: number }) {
   );
 }
 
-/**
- * Penalidad por mora (Reglamento de la Ley 32069, D.S. 009-2025-EF, art. 120):
- * diaria = 0.10 × monto / (F × plazo en días), con tope del 10 % del monto vigente.
- * F se deja editable: 0.40 para plazos de hasta 60 días y 0.25 para plazos mayores en consultorías;
- * conviene confirmarlo con las bases del contrato.
- */
-function CalculadoraPenalidad({ proyectoId, plazoDias, diasAtraso }: { proyectoId: number; plazoDias: number; diasAtraso: number }) {
-  const { data: proyecto } = useProyecto(proyectoId);
-  const [monto, setMonto] = useState('');
-  const [plazo, setPlazo] = useState(String(plazoDias));
-  const [atraso, setAtraso] = useState(String(diasAtraso));
-  const [factor, setFactor] = useState('');
-
-  useEffect(() => {
-    if (proyecto) setMonto((m) => m || String(proyecto.montoContrato));
-  }, [proyecto]);
-  const plazoN = Number(plazo) || 0;
-  const factorSugerido = plazoN > 60 ? 0.25 : 0.4;
-  const F = Number(factor) || factorSugerido;
-  const montoN = Number(monto) || 0;
-  const diaria = plazoN > 0 && F > 0 ? (0.1 * montoN) / (F * plazoN) : 0;
-  const tope = montoN * 0.1;
-  const calculada = diaria * (Number(atraso) || 0);
-  const total = Math.min(calculada, tope);
+/** Estimación de la penalidad por mora: la calcula la API con los parámetros del negocio (Ajustes) y los datos del contrato */
+function CalculadoraPenalidad({ proyectoId }: { proyectoId: number }) {
+  // Vacío = el valor del contrato, que la API devuelve y se muestra como sugerencia
+  const [datos, setDatos] = useState<{ monto: string; plazoDias: string; diasAtraso: string; factor: FactorPenalidad | '' }>({ monto: '', plazoDias: '', diasAtraso: '', factor: '' });
+  const { data: p, error } = usePenalidad(proyectoId, useEnPausa(datos));
+  const cambiar = (campo: keyof typeof datos) => (e: { target: { value: string } }) => setDatos((d) => ({ ...d, [campo]: e.target.value }));
+  const errores = erroresDeCampo(error);
 
   return (
     <Card>
-      <CardHeader title="Calculadora de penalidad por mora" subtitle="Para estimar cuánto podría descontar la entidad por cada día de atraso." />
+      <CardHeader
+        title="Penalidad por mora"
+        subtitle="Cuánto podría descontar la entidad por los días de atraso."
+        action={<PorConfirmar claves={['penalidad_factor', 'penalidad_f_corto', 'penalidad_f_largo', 'penalidad_f_obras', 'penalidad_umbral_dias', 'penalidad_tope_pct']} />}
+      />
       <div className="grid grid-cols-1 gap-6 p-5 lg:grid-cols-2">
         <div className="grid grid-cols-2 gap-4">
-          <Input label="Monto del contrato o ítem (S/)" type="number" min={0} step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} wrapperClassName="col-span-2" />
-          <Input label="Plazo (días)" type="number" min={1} value={plazo} onChange={(e) => setPlazo(e.target.value)} />
-          <Input label="Días de atraso" type="number" min={0} value={atraso} onChange={(e) => setAtraso(e.target.value)} />
-          <Select label="Factor F" value={factor} onChange={(e) => setFactor(e.target.value)} wrapperClassName="col-span-2" hint="Confírmalo con las bases y el contrato">
-            <option value="">Automático según el plazo ({factorSugerido.toFixed(2)})</option>
-            <option value="0.4">0.40 · plazos de hasta 60 días</option>
-            <option value="0.25">0.25 · plazos mayores a 60 días (consultorías, bienes y servicios)</option>
-            <option value="0.15">0.15 · plazos mayores a 60 días (obras)</option>
-          </Select>
+          <Input label="Monto del contrato o ítem (S/)" type="number" min={0} step="0.01" className="cifra" placeholder={p ? String(p.monto) : ''} value={datos.monto} onChange={cambiar('monto')} error={errores.monto} wrapperClassName="col-span-2" hint="Vacío: el monto del contrato" />
+          <Input label="Plazo (días)" type="number" min={1} className="cifra" placeholder={p ? String(p.plazoDias) : ''} value={datos.plazoDias} onChange={cambiar('plazoDias')} error={errores.plazoDias} />
+          <Input label="Días de atraso" type="number" min={0} className="cifra" placeholder={p ? String(p.diasAtraso) : ''} value={datos.diasAtraso} onChange={cambiar('diasAtraso')} error={errores.diasAtraso} />
+          {p && (
+            <Select label="Factor F" value={datos.factor} onChange={cambiar('factor')} wrapperClassName="col-span-2" hint="Confírmalo con las bases y el contrato">
+              <option value="">Automático según el plazo ({p.factores[p.automatico].toFixed(2)})</option>
+              <option value="corto">{p.factores.corto.toFixed(2)} · plazos de hasta {p.umbralDias} días</option>
+              <option value="largo">{p.factores.largo.toFixed(2)} · plazos mayores a {p.umbralDias} días (consultorías, bienes y servicios)</option>
+              <option value="obras">{p.factores.obras.toFixed(2)} · plazos mayores a {p.umbralDias} días (obras)</option>
+            </Select>
+          )}
         </div>
-        <div className="space-y-3 rounded-lg bg-slate-50 p-4 text-sm">
-          <p className="flex items-center gap-2 font-semibold text-slate-900">
-            <Calculator className="size-4" />
-            Resultado
-          </p>
-          <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-slate-700">
-            <dt>Penalidad diaria</dt>
-            <dd className="text-right tabular-nums">{formatSoles(diaria)}</dd>
-            <dt>Por {formatNumero(Number(atraso) || 0)} días</dt>
-            <dd className="text-right tabular-nums">{formatSoles(calculada)}</dd>
-            <dt>Tope (10 % del monto)</dt>
-            <dd className="text-right tabular-nums">{formatSoles(tope)}</dd>
-            <dt className="border-t border-slate-200 pt-2 font-semibold text-slate-900">Penalidad aplicable</dt>
-            <dd className={`border-t border-slate-200 pt-2 text-right font-semibold tabular-nums ${total > 0 ? 'text-red-600' : 'text-slate-900'}`}>{formatSoles(total)}</dd>
-          </dl>
-          {calculada > tope && <p className="text-xs text-amber-700">Se alcanzó el tope: la entidad puede resolver el contrato por acumular la penalidad máxima.</p>}
-          <p className="text-xs text-slate-500">
-            Fórmula: 0.10 × monto ÷ (F × plazo). Referencia: art. 120 del Reglamento de la Ley 32069 (D.S. 009-2025-EF). Es una estimación; el monto final lo determina la entidad.
-          </p>
-        </div>
+        {p ? (
+          <div className="space-y-3 rounded-lg bg-slate-50 p-4 text-sm" aria-live="polite">
+            <dl className="grid grid-cols-[1fr_auto] gap-y-2 text-slate-700">
+              <dt>Penalidad diaria</dt>
+              <dd className="cifra text-right">{formatSoles(p.diaria)}</dd>
+              <dt>Por {formatNumero(p.diasAtraso)} {p.diasAtraso === 1 ? 'día' : 'días'}</dt>
+              <dd className="cifra text-right">{formatSoles(p.calculada)}</dd>
+              <dt>Tope ({formatNumero(p.topePct)} % del monto)</dt>
+              <dd className="cifra text-right">{formatSoles(p.tope)}</dd>
+              <dt className="border-t border-slate-200 pt-2 font-semibold text-slate-900">Penalidad aplicable</dt>
+              <dd className={`cifra border-t border-slate-200 pt-2 text-right font-semibold ${p.total > 0 ? 'text-vencido' : 'text-slate-900'}`}>{formatSoles(p.total)}</dd>
+            </dl>
+            {p.superaTope && <EstadoPlazo nivel="porvencer">Se alcanzó el tope de penalidad</EstadoPlazo>}
+            <p className="text-xs text-slate-600">
+              Fórmula: {formatNumero(p.factor)} × monto ÷ (F × plazo). Por confirmar con la normativa vigente (Ley 32069 y su reglamento). Es una estimación: el monto final lo determina la entidad.
+            </p>
+          </div>
+        ) : (
+          <SkeletonBloque lineas={4} />
+        )}
       </div>
     </Card>
   );

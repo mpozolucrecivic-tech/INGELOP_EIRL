@@ -5,12 +5,15 @@ import { claveMes, porcentaje, round2, toNumber } from '../../utils/helpers';
 import { listarPorProyecto as listarEntregables } from '../entregables/entregables.service';
 import { CATEGORIAS_EMPRESA, CATEGORIAS_PROYECTO } from '../gastos/gastos.schema';
 import { resumen as resumenGastos } from '../gastos/gastos.service';
+import { hoyEnLima } from '../notificaciones/notificaciones.service';
+import { parametro } from '../parametros/parametros.service';
 import { listarPorProyecto as listarPresupuestos } from '../presupuestos/presupuestos.service';
+import { evaluar, umbralesCosto } from './rentabilidad.service';
 import { avancePromedio, conteoPorEstado } from '../sprints/sprints.service';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
-function indicadoresTiempo(inicio: Date, fin: Date, hoy = new Date()) {
+function indicadoresTiempo(inicio: Date, fin: Date, hoy = hoyEnLima()) {
   const diasTotales = Math.max(1, Math.round((fin.getTime() - inicio.getTime()) / DIA_MS));
   const diasTranscurridos = Math.min(diasTotales, Math.max(0, Math.round((hoy.getTime() - inicio.getTime()) / DIA_MS)));
   return {
@@ -32,7 +35,7 @@ export async function dashboardProyecto(proyectoId: number) {
   });
   if (!proyecto) throw AppError.notFound('Proyecto no encontrado');
 
-  const hoy = new Date();
+  const hoy = hoyEnLima();
   const [actividades, sprints, planos, entregables, presupuestos, finanzas, evidenciasPorTipo, ultimasEvidencias] =
     await Promise.all([
       prisma.actividad.findMany({ where: { sprint: { proyectoId } }, select: { estado: true, avance: true } }),
@@ -122,7 +125,7 @@ export async function dashboardProyecto(proyectoId: number) {
 
 /** KPIs globales de la empresa (solo ADMIN) */
 export async function dashboardGeneral(meses: number) {
-  const hoy = new Date();
+  const hoy = hoyEnLima();
   const hoyFecha = new Date(hoy.toISOString().slice(0, 10));
   const inicioVentana = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - (meses - 1), 1));
   const inicioMes = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth(), 1));
@@ -151,6 +154,7 @@ export async function dashboardGeneral(meses: number) {
         rubro: true,
         estado: true,
         montoContrato: true,
+        costoPrevisto: true,
         fechaInicio: true,
         fechaFin: true,
       },
@@ -216,16 +220,30 @@ export async function dashboardGeneral(meses: number) {
   const contar = (filas: { proyectoId: number; estado: EstadoRevision; _count: { _all: number } }[], proyectoId: number, estado?: EstadoRevision) =>
     filas.filter((f) => f.proyectoId === proyectoId && (!estado || f.estado === estado)).reduce((s, f) => s + f._count._all, 0);
 
-  // Cobranzas: lo cobrado, lo facturado sin cobrar y las garantías que vencen en 15 días
-  const [cobrado, porCobrar, fianzasPorVencer] = await Promise.all([
-    prisma.cobro.aggregate({ where: { estado: EstadoCobro.COBRADO }, _sum: { monto: true } }),
-    prisma.cobro.aggregate({ where: { estado: EstadoCobro.FACTURADO }, _sum: { monto: true } }),
-    prisma.cartaFianza.count({ where: { estado: EstadoGarantia.VIGENTE, fechaVencimiento: { lte: new Date(Date.now() + 15 * 86_400_000) } } }),
+  // Cobranzas: lo cobrado, lo facturado sin cobrar y las garantías por vencer (días del parámetro)
+  const [avisoFianzaDias, umbrales] = await Promise.all([parametro('aviso_fianza_dias'), umbralesCosto()]);
+  const [cobrado, porCobrar, fianzasPorVencer, cobrosVentana] = await Promise.all([
+    prisma.cobro.aggregate({ where: { estado: EstadoCobro.COBRADO }, _sum: { monto: true, amortizacion: true } }),
+    prisma.cobro.aggregate({ where: { estado: EstadoCobro.FACTURADO }, _sum: { monto: true, amortizacion: true } }),
+    prisma.cartaFianza.count({ where: { estado: EstadoGarantia.VIGENTE, fechaVencimiento: { lte: new Date(hoy.getTime() + avisoFianzaDias * DIA_MS) } } }),
+    prisma.cobro.findMany({ where: { estado: EstadoCobro.COBRADO, fechaCobro: { gte: inicioVentana } }, select: { fechaCobro: true, monto: true, amortizacion: true } }),
   ]);
+
+  const cobradoPorMes = new Map([...porMes.keys()].map((m) => [m, 0]));
+  for (const c of cobrosVentana) {
+    const mes = claveMes(c.fechaCobro!);
+    if (cobradoPorMes.has(mes)) cobradoPorMes.set(mes, cobradoPorMes.get(mes)! + toNumber(c.monto) - toNumber(c.amortizacion));
+  }
 
   return {
     proyectos: { total: proyectos.length, porEstado, porTipoServicio, porRubro },
-    cobranzas: { cobrado: toNumber(cobrado._sum.monto), porCobrar: toNumber(porCobrar._sum.monto), fianzasPorVencer },
+    cobranzas: {
+      cobrado: round2(toNumber(cobrado._sum.monto) - toNumber(cobrado._sum.amortizacion)),
+      porCobrar: round2(toNumber(porCobrar._sum.monto) - toNumber(porCobrar._sum.amortizacion)),
+      fianzasPorVencer,
+      avisoFianzaDias,
+      porMes: [...cobradoPorMes.entries()].map(([mes, monto]) => ({ mes, monto: round2(monto) })),
+    },
     finanzas: {
       montoContratado: montoTotal,
       gastoTotal,
@@ -245,6 +263,7 @@ export async function dashboardGeneral(meses: number) {
       })),
       porMes: [...porMes.entries()].map(([mes, m]) => ({ mes, obras: round2(m.obras), empresa: round2(m.empresa) })),
     },
+    umbralesCosto: umbrales,
     planosPorRevisar,
     entregablesVencidos,
     clientesActivos,
@@ -255,7 +274,7 @@ export async function dashboardGeneral(meses: number) {
       const totalEntregables = contar(entregables, p.id);
       return {
         ...p,
-        gastado,
+        ...evaluar(monto, p.costoPrevisto === null ? null : toNumber(p.costoPrevisto), gastado, umbrales),
         porcentajeEjecutado: porcentaje(gastado, monto),
         sobrepresupuesto: gastado > monto,
         avance: avancePromedio(actividades.filter((a) => a.sprint.proyectoId === p.id)),

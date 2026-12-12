@@ -145,9 +145,9 @@ function cms_enlace_seguro(string $url): bool
 /** HTML de un bloque, dibujado por el tema activo (partes/<tipo>[-<variante>].php) */
 function cms_bloque_html(array $b): string
 {
-    global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $error, $mapa;
+    global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $tiposCliente, $maxPhpMb, $adjuntoPerdido, $error, $mapa;
     ob_start();
-    $tipo = in_array($b['tipo'] ?? '', ['texto', 'servicios', 'portafolio', 'contacto'], true) ? $b['tipo'] : 'texto';
+    $tipo = in_array($b['tipo'] ?? '', ['texto', 'servicios', 'portafolio', 'credibilidad', 'contacto'], true) ? $b['tipo'] : 'texto';
     // Sin variante (ni del bloque ni del tema) se dibuja como siempre: partes/<tipo>.php
     $variante = tema_variante($tipo, $b['variante'] ?? null);
     require tema_archivo('partes/' . $tipo . ($variante !== null ? '-' . $variante : '') . '.php');
@@ -156,7 +156,7 @@ function cms_bloque_html(array $b): string
 
 /**
  * Dibuja una página hecha con bloques. Cada tipo de bloque lo dibuja el tema activo con
- * temas/<tema>/partes/<tipo>.php (texto, servicios, portafolio, contacto), que recibe $b.
+ * temas/<tema>/partes/<tipo>.php (texto, servicios, portafolio, credibilidad, contacto), que recibe $b.
  */
 function cms_renderizar(array $doc): void
 {

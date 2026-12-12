@@ -46,7 +46,7 @@ export default function MediosPage() {
         <p className="text-slate-500">Aún no hay fotos. Sube la primera aquí arriba.</p>
       ) : (
         <>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Tus fotos ({medios.data.length})</h2>
+          <h2 className="mb-3 text-sm font-semibold text-slate-600">Tus fotos ({medios.data.length})</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {medios.data.map((m) => <FotoCard key={m.id} medio={m} />)}
           </div>

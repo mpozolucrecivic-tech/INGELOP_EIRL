@@ -87,8 +87,8 @@ function TarjetaBloque({
         <button type="button" onClick={onAbrir} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{numero}</span>
           <span className="min-w-0">
-            <span className="block text-xs font-medium uppercase tracking-wide text-slate-500">{tipo.nombre}</span>
-            <span className="block truncate font-semibold text-slate-900">{bloque.titulo || <i className="font-normal text-slate-400">Sin título</i>}</span>
+            <span className="block text-xs font-medium text-slate-600">{tipo.nombre}</span>
+            <span className="block truncate font-semibold text-slate-900">{bloque.titulo || <i className="font-normal text-slate-500">Sin título</i>}</span>
           </span>
           {!bloque.visible && <Badge>Oculto</Badge>}
           <ChevronDown className={`ml-auto size-5 shrink-0 text-slate-400 transition-transform ${abierto ? 'rotate-180' : ''}`} />
@@ -583,14 +583,18 @@ function EditorConfiguracion({ contenido, onChange, paginas }: { contenido: Conf
           <h3 className="font-semibold text-slate-900">Colores</h3>
           <p className="text-sm text-slate-500">Paletas probadas para que los textos siempre se lean bien.</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {/* Colores arriba y nombre debajo: en tarjetas angostas el nombre al costado se salía del borde */}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2">
           {PALETAS.map((p) => (
-            <button key={p.valor} type="button" onClick={() => onChange({ ...contenido, paleta: p.valor })}
-              className={`flex items-center gap-2 rounded-lg border-2 px-3 py-2 text-left text-sm transition ${paleta === p.valor ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400'}`}>
-              <span className="flex shrink-0 -space-x-1.5">
-                {p.colores.map((c) => <span key={c} className="size-5 rounded-full ring-2 ring-white" style={{ background: c }} />)}
+            <button key={p.valor} type="button" aria-pressed={paleta === p.valor} onClick={() => onChange({ ...contenido, paleta: p.valor })}
+              className={`flex min-w-0 flex-col items-start gap-2 rounded-lg border-2 px-3 py-2.5 text-left text-sm transition ${paleta === p.valor ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400'}`}>
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="flex shrink-0 -space-x-1.5">
+                  {p.colores.map((c) => <span key={c} className="size-5 rounded-full ring-2 ring-white" style={{ background: c }} />)}
+                </span>
+                {paleta === p.valor && <CheckCircle2 className="size-4 shrink-0 text-brand-600" aria-hidden />}
               </span>
-              <span className="font-medium text-slate-800">{p.nombre}</span>
+              <span className="min-w-0 font-medium leading-snug text-slate-800 [overflow-wrap:anywhere]">{p.nombre}</span>
             </button>
           ))}
         </div>

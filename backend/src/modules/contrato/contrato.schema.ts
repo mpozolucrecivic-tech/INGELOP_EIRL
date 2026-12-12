@@ -20,6 +20,7 @@ const observacionCampos = {
   fechaLimite: fechaOpcional,
   descripcion: texto(5, 5000, 'Describe la observación'),
   etapaId: idOpcional,
+  entregableId: idOpcional,
   responsableId: idOpcional,
   estado: z.nativeEnum(EstadoObservacion),
   respuesta: textoOpcional(5000),
@@ -91,6 +92,17 @@ export const resolverAmpliacionSchema = z
   })
   .refine((d) => d.estado === 'DENEGADA' || d.diasAprobados !== undefined, { message: 'Indica los días aprobados', path: ['diasAprobados'] });
 
+// ---------- Penalidad por mora (los valores que faltan salen del contrato y de los parámetros) ----------
+
+const importe = z.coerce.number({ invalid_type_error: 'Ingresa un monto' }).positive('Debe ser mayor a 0').max(1e10, 'Monto demasiado grande');
+export const penalidadQuery = z.object({
+  monto: z.preprocess(emptyToUndefined, importe.optional()),
+  plazoDias: z.preprocess(emptyToUndefined, dias.optional()),
+  diasAtraso: z.preprocess(emptyToUndefined, z.coerce.number().int('Solo días enteros').min(0).max(3650).optional()),
+  factor: z.preprocess(emptyToUndefined, z.enum(['corto', 'largo', 'obras'], { errorMap: () => ({ message: 'Factor: corto, largo u obras' }) }).optional()),
+});
+
+export type PenalidadQuery = z.infer<typeof penalidadQuery>;
 export type CrearObservacionInput = z.infer<typeof crearObservacionSchema>;
 export type ActualizarObservacionInput = z.infer<typeof actualizarObservacionSchema>;
 export type ListarObservacionesQuery = z.infer<typeof listarObservacionesQuery>;

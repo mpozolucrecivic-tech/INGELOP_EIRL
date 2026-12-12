@@ -9,8 +9,8 @@ const tooltipStyle = {
   fontSize: 13,
 };
 
-/** Barras de gasto mensual */
-export function GastoMensualChart({ data }: { data: { mes: string; monto: number }[] }) {
+/** Barras de una sola serie mensual (gasto, o lo que diga `serie`) */
+export function GastoMensualChart({ data, serie = 'Gasto' }: { data: { mes: string; monto: number }[]; serie?: string }) {
   return (
     <ResponsiveContainer width="100%" height={260}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -21,7 +21,7 @@ export function GastoMensualChart({ data }: { data: { mes: string; monto: number
           cursor={{ fill: '#f1f5f9' }}
           contentStyle={tooltipStyle}
           labelFormatter={(l) => formatMes(String(l))}
-          formatter={(v) => [formatSoles(Number(v)), 'Gasto']}
+          formatter={(v) => [formatSoles(Number(v)), serie]}
         />
         <Bar dataKey="monto" fill="#559f27" radius={[4, 4, 0, 0]} maxBarSize={40} />
       </BarChart>

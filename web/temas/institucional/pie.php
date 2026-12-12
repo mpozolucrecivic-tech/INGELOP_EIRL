@@ -20,7 +20,7 @@ $hayDescargas = descargas_web() !== [];
         <div>
             <h2 class="in-pie__titulo">Servicios</h2>
             <ul class="in-pie__lista">
-                <?php foreach (SERVICIOS as $s): ?><li><a href="servicios.php#<?= e($s['slug']) ?>"><?= e($s['titulo']) ?></a></li><?php endforeach; ?>
+                <?php foreach (SERVICIOS as $s): ?><li><a href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></li><?php endforeach; ?>
             </ul>
         </div>
         <div>

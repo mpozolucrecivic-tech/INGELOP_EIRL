@@ -17,7 +17,7 @@ $proyectos = proyectos_realizados();
         <h1><?= txt('portada.titulo', 'Ingeniería y arquitectura para obras que *transforman Lambayeque*', 'Título grande') ?></h1>
         <p class="ob-portada__texto"><?= txt('portada.texto', 'Elaboramos estudios de preinversión, expedientes técnicos y proyectos de arquitectura e ingeniería, y supervisamos su ejecución para entidades públicas, empresas y familias del norte del Perú.', 'Texto', true) ?></p>
         <div class="ob-portada__acciones">
-            <a class="boton boton--primario" href="contacto.php"><?= txt('portada.boton1', 'Solicitar una cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
+            <a class="boton boton--primario" href="contacto.php"><?= txt('portada.boton1', 'Solicitar cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
             <a class="boton boton--vidrio" href="servicios.php"><?= txt('portada.boton2', 'Ver servicios', 'Segundo botón') ?></a>
         </div>
     </div>
@@ -54,10 +54,10 @@ $proyectos = proyectos_realizados();
                 <li class="ob-lista__item">
                     <span class="ob-lista__num"><?= str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) ?></span>
                     <div class="ob-lista__cuerpo">
-                        <h3><?= e($s['titulo']) ?></h3>
+                        <h3><a class="servicio-enlace" href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></h3>
                         <p><?= e($s['resumen']) ?></p>
                     </div>
-                    <a class="ob-lista__ir" href="servicios.php#<?= e($s['slug']) ?>" aria-label="Más información: <?= e($s['titulo']) ?>"><?= icono('flecha') ?></a>
+                    <a class="ob-lista__ir" href="<?= e(servicio_url($s)) ?>" aria-label="Más información: <?= e($s['titulo']) ?>"><?= icono('flecha') ?></a>
                 </li>
             <?php endforeach; ?>
         </ol>
@@ -150,7 +150,7 @@ $proyectos = proyectos_realizados();
             <p><?= txt('llamado.texto', 'Cuéntanos qué necesitas y te enviamos una propuesta técnica y económica.', 'Texto', true) ?></p>
         </div>
         <div class="ob-llamado__acciones">
-            <a class="boton ob-boton-oscuro" href="contacto.php"><?= txt('llamado.boton', 'Escríbenos', 'Botón') ?> <?= icono('flecha') ?></a>
+            <a class="boton ob-boton-oscuro" href="contacto.php"><?= txt('llamado.boton', 'Solicitar cotización', 'Botón') ?> <?= icono('flecha') ?></a>
             <?php if (hay_whatsapp()): ?><a class="boton boton--whatsapp" href="<?= e(whatsapp()) ?>" target="_blank" rel="noopener"><?= icono('whatsapp') ?> WhatsApp</a><?php endif; ?>
         </div>
     </div>

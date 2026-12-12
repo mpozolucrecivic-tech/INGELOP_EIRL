@@ -6,7 +6,13 @@ import type { Response } from 'express';
  * pantalla vuelve a pedir lo suyo con sus propios permisos. Vive en memoria: con varias instancias de
  * la API haría falta un canal compartido (p. ej. Redis); el despliegue actual usa una sola.
  */
-type Evento = { tipo: 'cambio' | 'notificacion'; recurso?: string };
+type Evento = {
+  tipo: 'cambio' | 'notificacion';
+  recurso?: string;
+  /** Lo que cambió de verdad: en /proyectos/3/cobros es «cobros» (recurso sigue siendo «proyectos») */
+  entidad?: string;
+  proyectoId?: number;
+};
 
 const conexiones = new Map<number, Set<Response>>();
 

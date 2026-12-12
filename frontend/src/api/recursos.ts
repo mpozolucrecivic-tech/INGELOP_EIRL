@@ -83,6 +83,8 @@ export interface GastoInput {
 export const useGastos = (proyectoId: number, filtros: RangoFechas & { categoria?: CategoriaGasto }, enabled = true) =>
   useQuery({
     queryKey: [...rk.gastos(proyectoId), 'lista', filtros],
+    // Al cambiar el filtro se sigue viendo la lista anterior, solo si es del mismo proyecto
+    placeholderData: (anterior, consulta) => (consulta?.queryKey[1] === proyectoId ? anterior : undefined),
     queryFn: async () => (await api.get<Gasto[]>(`/proyectos/${proyectoId}/gastos`, { params: filtros })).data,
     enabled,
   });
@@ -122,6 +124,8 @@ export const useEliminarGasto = (proyectoId: number | null) =>
 export const useEvidencias = (proyectoId: number, filtros: { tipo?: TipoEvidencia } = {}) =>
   useQuery({
     queryKey: [...rk.evidencias(proyectoId), filtros],
+    // Al cambiar el filtro se sigue viendo la lista anterior, solo si es del mismo proyecto
+    placeholderData: (anterior, consulta) => (consulta?.queryKey[1] === proyectoId ? anterior : undefined),
     queryFn: async () => (await api.get<Evidencia[]>(`/proyectos/${proyectoId}/evidencias`, { params: filtros })).data,
   });
 

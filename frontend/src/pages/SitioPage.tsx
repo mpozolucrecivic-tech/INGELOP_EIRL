@@ -90,7 +90,7 @@ export default function SitioPage() {
                     wrapperClassName="flex-1"
                   />
                   <div className="flex items-center gap-3 sm:w-56 sm:pt-7">
-                    <label className={`inline-flex items-center gap-2 text-sm ${vacio ? 'text-slate-400' : 'text-slate-700'}`} title={vacio ? 'Escribe el dato para poder publicarlo' : undefined}>
+                    <label className={`inline-flex items-center gap-2 text-sm ${vacio ? 'text-slate-500' : 'text-slate-700'}`} title={vacio ? 'Escribe el dato para poder publicarlo' : undefined}>
                       <input
                         type="checkbox"
                         className="size-4 accent-brand-600"

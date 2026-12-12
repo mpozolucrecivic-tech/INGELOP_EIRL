@@ -14,7 +14,7 @@ require RAIZ_WEB . '/includes/header.php';
             <h1><?= txt('portada.titulo', 'Ingeniería y arquitectura para obras que *transforman Lambayeque*', 'Título grande') ?></h1>
             <p class="portada__lead"><?= txt('portada.texto', 'Elaboramos estudios de preinversión, expedientes técnicos y proyectos de arquitectura e ingeniería, y supervisamos su ejecución para entidades públicas, empresas y familias del norte del Perú.', 'Texto', true) ?></p>
             <div class="portada__acciones">
-                <a class="boton boton--primario" href="contacto.php"><?= txt('portada.boton1', 'Solicitar una cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
+                <a class="boton boton--primario" href="contacto.php"><?= txt('portada.boton1', 'Solicitar cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
                 <a class="boton boton--vidrio" href="servicios.php"><?= txt('portada.boton2', 'Ver servicios', 'Segundo botón') ?></a>
             </div>
         </div>
@@ -65,9 +65,9 @@ require RAIZ_WEB . '/includes/header.php';
                     <?php endif; ?>
                     <div class="tarjeta-foto__cuerpo">
                         <?php if ($foto !== ''): ?><span class="tarjeta-foto__icono"><?= icono($s['icono']) ?></span><?php else: ?><span class="tarjeta__icono"><?= icono($s['icono']) ?></span><?php endif; ?>
-                        <h3><?= e($s['titulo']) ?></h3>
+                        <h3><a class="servicio-enlace" href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></h3>
                         <p><?= e($s['resumen']) ?></p>
-                        <a class="enlace" href="servicios.php#<?= e($s['slug']) ?>" style="margin-top:auto">Más información <?= icono('flecha') ?></a>
+                        <a class="enlace" href="<?= e(servicio_url($s)) ?>" style="margin-top:auto">Más información <?= icono('flecha') ?></a>
                     </div>
                 </article>
             <?php endforeach; ?>
@@ -159,7 +159,7 @@ require RAIZ_WEB . '/includes/header.php';
             <p><?= txt('llamado.texto', 'Cuéntanos qué necesitas y te enviamos una propuesta técnica y económica.', 'Texto', true) ?></p>
         </div>
         <div class="cta__acciones">
-            <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Escríbenos', 'Botón') ?> <?= icono('flecha') ?></a>
+            <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Solicitar cotización', 'Botón') ?> <?= icono('flecha') ?></a>
             <?php if (hay_whatsapp()): ?><a class="boton boton--whatsapp" href="<?= e(whatsapp()) ?>" target="_blank" rel="noopener"><?= icono('whatsapp') ?> WhatsApp</a><?php endif; ?>
         </div>
     </div>

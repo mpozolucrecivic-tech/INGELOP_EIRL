@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { Button, IconButton } from './Button';
+import { useCapaModal } from './useCapaModal';
 
 interface ModalProps {
   open: boolean;
@@ -12,93 +13,90 @@ interface ModalProps {
   children: ReactNode;
   footer?: ReactNode;
   size?: 'sm' | 'md' | 'lg';
+  /**
+   * Hay cambios sin guardar (p. ej. formState.isDirty): cerrar con Escape, la X, el fondo o
+   * <CancelarModal /> pide confirmación antes de descartarlos.
+   */
+  cambiosSinGuardar?: boolean;
 }
 
 const widths = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-3xl' };
 
-export function Modal({ open, onClose, title, description, children, footer, size = 'md' }: ModalProps) {
+/** Cierre del modal que lo contiene, ya con el aviso de cambios sin guardar */
+const CierreModal = createContext<(() => void) | null>(null);
+
+export function Modal({ open, onClose, title, description, children, footer, size = 'md', cambiosSinGuardar = false }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  // onClose suele ser una función nueva en cada render: se guarda en una ref para que el efecto
-  // de apertura NO se repita al escribir (si no, el foco saltaba al primer campo con cada letra)
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const { confirm, dialog } = useConfirm();
 
-  useEffect(() => {
-    if (!open) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onCloseRef.current();
-        return;
-      }
-      if (e.key !== 'Tab' || !panelRef.current) return;
-      const focusable = Array.from(
-        panelRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'),
-      ).filter((element) => !element.hasAttribute('hidden'));
-      if (!focusable.length) {
-        e.preventDefault();
-        panelRef.current.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    // Enfoca el primer campo del modal, solo al abrirlo
-    requestAnimationFrame(() => {
-      panelRef.current?.querySelector<HTMLElement>('input, select, textarea, button:not([aria-label="Cerrar"])')?.focus();
+  const pedirCierre = () => {
+    if (!cambiosSinGuardar) return onClose();
+    confirm({
+      title: 'Descartar cambios',
+      message: 'Hay cambios sin guardar en este formulario. Si lo cierras, se perderán.',
+      confirmText: 'Descartar cambios',
+      onConfirm: onClose,
     });
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = overflow;
-      if (previousFocus && document.contains(previousFocus)) previousFocus.focus();
-    };
-  }, [open]);
+  };
+
+  // Si el modal se cierra (o deja de haber cambios) con el aviso abierto, el aviso no debe reaparecer después
+  useEffect(() => {
+    if (!open || !cambiosSinGuardar) confirm(null);
+  }, [open, cambiosSinGuardar, confirm]);
+
+  // Enfoca el primer campo del modal, solo al abrirlo
+  useCapaModal(open, panelRef, pedirCierre, 'input, select, textarea, button:not([aria-label="Cerrar"])');
 
   if (!open) return null;
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        className={clsx(
-          'relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl',
-          widths[size],
-        )}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
-          <div>
-            <h2 id={titleId} className="text-base font-semibold text-slate-900">
-              {title}
-            </h2>
-            {description && <p id={descriptionId} className="mt-0.5 text-sm text-slate-500">{description}</p>}
+  return (
+    <CierreModal value={pedirCierre}>
+      {createPortal(
+        <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
+          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={pedirCierre} aria-hidden />
+          <div
+            ref={panelRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            className={clsx(
+              'relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl',
+              widths[size],
+            )}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
+              <div>
+                <h2 id={titleId} className="text-base font-semibold text-slate-900">
+                  {title}
+                </h2>
+                {description && <p id={descriptionId} className="mt-0.5 text-sm text-slate-500">{description}</p>}
+              </div>
+              <IconButton label="Cerrar" onClick={pedirCierre}>
+                <X className="size-4" />
+              </IconButton>
+            </div>
+            <div className="overflow-y-auto px-5 py-4">{children}</div>
+            {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
           </div>
-          <IconButton label="Cerrar" onClick={onClose}>
-            <X className="size-4" />
-          </IconButton>
-        </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{footer}</div>}
-      </div>
-    </div>,
-    document.body,
+        </div>,
+        document.body,
+      )}
+      {cambiosSinGuardar && dialog}
+    </CierreModal>
+  );
+}
+
+/** «Cancelar» del pie de un Modal: lo cierra pasando por el aviso de cambios sin guardar */
+export function CancelarModal({ disabled }: { disabled?: boolean }) {
+  const cerrar = use(CierreModal);
+  return (
+    <Button variant="secondary" onClick={() => cerrar?.()} disabled={disabled}>
+      Cancelar
+    </Button>
   );
 }
 

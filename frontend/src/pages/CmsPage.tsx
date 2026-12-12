@@ -194,13 +194,13 @@ export default function CmsPage() {
         </div>
       </Link>
 
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Páginas</h2>
+      <h2 className="mb-3 text-sm font-semibold text-slate-600">Páginas</h2>
       <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {paginas.map((d) => <TarjetaPagina key={d.clave} doc={d} />)}
         <button
           type="button"
           onClick={() => setNueva(true)}
-          className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-5 text-slate-500 transition hover:border-brand-400 hover:text-brand-700"
+          className="flex min-h-44 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 p-5 text-slate-600 transition hover:border-brand-400 hover:text-brand-700"
         >
           <FilePlus2 className="size-7" />
           <b>Crear una página nueva</b>

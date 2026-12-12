@@ -45,14 +45,6 @@ export function AuthImage({ url, alt, className }: { url: string; alt: string; c
   return <img src={src} alt={alt} className={className} />;
 }
 
-/** Abre un archivo protegido en una pestaña nueva (PDF, documentos) */
-export async function abrirArchivo(url: string) {
-  const ventana = window.open('', '_blank');
-  const blobUrl = await obtenerArchivo(url);
-  if (ventana) ventana.location.href = blobUrl;
-  else window.location.href = blobUrl;
-}
-
 export function IconoArchivo() {
   return <FileText className="size-8 text-slate-400" />;
 }

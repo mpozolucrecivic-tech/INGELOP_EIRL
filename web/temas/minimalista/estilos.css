@@ -45,7 +45,7 @@
 .diseno-minimalista .franja h2 { color: var(--pizarra-900); margin-inline: 0; }
 .diseno-minimalista .franja p { color: var(--texto-suave); margin-inline: 0; }
 .diseno-minimalista .franja .boton--vidrio { color: var(--pizarra-800); border-color: var(--pizarra-800); background: none; }
-.diseno-minimalista .franja .etiqueta, .diseno-minimalista .cta .etiqueta { color: var(--marca-600); }
+.diseno-minimalista .franja .etiqueta, .diseno-minimalista .cta .etiqueta { color: var(--marca-700); }
 .diseno-minimalista .cta__caja, .diseno-minimalista .cifras, .diseno-minimalista .siguientes {
   background: var(--pizarra-50); color: var(--pizarra-800); border: 0; border-top: 2px solid var(--pizarra-900); border-radius: 0; box-shadow: none;
 }
@@ -55,3 +55,10 @@
 .diseno-minimalista .cta .resaltado { color: var(--marca-600); }
 .diseno-minimalista .cta__lista li { background: #fff; border-color: var(--borde); }
 .diseno-minimalista .cifra + .cifra { border-left-color: var(--borde); }
+
+/* Las unidades de las cifras (%, +) sobre el gris claro */
+.diseno-minimalista .cifra strong .unidad { color: var(--marca-600); }
+/* La sección «oscura» aquí es blanca: el resaltado va en verde oscuro. La tarjeta destacada recupera su fondo */
+.diseno-minimalista .seccion--oscura .resaltado { color: var(--marca-600); }
+.diseno-minimalista .tarjeta--destacada { background: var(--pizarra-900); border-top-color: var(--marca-500); padding-inline: 28px; }
+.diseno-minimalista .tarjeta--destacada .boton { background: #fff; color: var(--pizarra-900); }

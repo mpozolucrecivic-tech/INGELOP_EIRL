@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { TextoAyuda } from '@/components/Common';
 import { FileSpreadsheet, Pencil, Plus, Receipt, Trash2 } from 'lucide-react';
 import { useEliminarGasto, useGastos, useResumenGastos } from '@/api/recursos';
 import { GastoModal } from '@/components/gastos/GastoModal';
 import { HistorialImportaciones } from '@/components/gastos/HistorialImportaciones';
 import { ImportarGastosModal } from '@/components/gastos/ImportarGastosModal';
+import { PanelRentabilidad } from '@/components/rentabilidad/PanelRentabilidad';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Card, CardHeader, EmptyState, ErrorState, ProgressBar, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
+import { Card, CardHeader, EmptyState, ErrorState, Spinner, Table, td, th } from '@/components/ui/Display';
 import { Input, Select } from '@/components/ui/Field';
 import { useConfirm } from '@/components/ui/Modal';
 import { CATEGORIA_GASTO, CATEGORIAS_PROYECTO, COLORES_CATEGORIA, formatFecha, formatPorcentaje, formatSoles } from '@/lib/format';
@@ -14,7 +14,8 @@ import type { CategoriaGasto, Gasto } from '@/types/api';
 
 const CATEGORIAS = CATEGORIAS_PROYECTO;
 
-export default function GastosTab({ proyectoId }: { proyectoId: number }) {
+export default function GastosTab({ proyecto }: { proyecto: { id: number; nombre: string } }) {
+  const proyectoId = proyecto.id;
   const [categoria, setCategoria] = useState<CategoriaGasto | ''>('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
@@ -33,34 +34,26 @@ export default function GastosTab({ proyectoId }: { proyectoId: number }) {
 
   return (
     <div className="space-y-6">
-      <TextoAyuda>Lo que el proyecto le cuesta a la empresa (viáticos, estudios, trámites, impresiones…) frente al monto cobrado al cliente. El pago al personal se ve en Equipo y horas.</TextoAyuda>
-      {resumen && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatCard label="Monto del contrato" value={formatSoles(resumen.montoContrato)} hint="Honorarios pactados con el cliente" />
-          <StatCard
-            label="Gastos del servicio"
-            value={formatSoles(resumen.totalGastado)}
-            tone={resumen.sobrepresupuesto ? 'danger' : 'default'}
-            hint={
-              <div className="space-y-1.5">
-                <ProgressBar value={resumen.porcentajeEjecutado} color={resumen.sobrepresupuesto ? 'red' : 'brand'} />
-                <span>{formatPorcentaje(resumen.porcentajeEjecutado)} del monto del contrato</span>
-              </div>
-            }
-          />
-          <StatCard
-            label="Margen"
-            value={formatSoles(resumen.saldo)}
-            tone={resumen.saldo < 0 ? 'danger' : 'success'}
-            hint={
-              <div className="flex h-2 overflow-hidden rounded-full bg-slate-100" title="Distribución por categoría">
-                {resumen.porCategoria.map((c) => (
-                  <div key={c.categoria} style={{ width: `${c.porcentaje}%`, background: COLORES_CATEGORIA[c.categoria] }} title={`${CATEGORIA_GASTO[c.categoria]}: ${c.porcentaje}%`} />
-                ))}
-              </div>
-            }
-          />
-        </div>
+      <PanelRentabilidad proyecto={proyecto} />
+      {resumen && resumen.totalGastado > 0 && (
+        <Card>
+          <CardHeader title="En qué se gastó" subtitle={`${resumen.cantidadGastos} ${resumen.cantidadGastos === 1 ? 'gasto registrado' : 'gastos registrados'}`} />
+          <ul className="space-y-1 px-5 py-3">
+            {resumen.porCategoria
+              .filter((c) => c.monto > 0)
+              .sort((x, y) => y.monto - x.monto)
+              .map((c) => (
+                <li key={c.categoria} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-1.5 text-sm sm:grid-cols-[13rem_minmax(0,1fr)_8rem]">
+                  <span className="text-slate-700">{CATEGORIA_GASTO[c.categoria]}</span>
+                  <span className="flex items-center gap-2 max-sm:order-last max-sm:col-span-2">
+                    <span aria-hidden className="h-2.5 rounded-r bg-brand-600" style={{ width: `max(4px, ${c.porcentaje * 0.8}%)` }} />
+                    <span className="cifra text-xs text-slate-600">{formatPorcentaje(c.porcentaje)}</span>
+                  </span>
+                  <span className="cifra text-right font-semibold text-slate-900">{formatSoles(c.monto)}</span>
+                </li>
+              ))}
+          </ul>
+        </Card>
       )}
 
       <Card>
@@ -97,7 +90,7 @@ export default function GastosTab({ proyectoId }: { proyectoId: number }) {
             <ErrorState error={error} onRetry={refetch} />
           </div>
         ) : !gastos?.length ? (
-          <EmptyState icon={<Receipt className="size-6" />} title="Sin gastos" description="Registra estudios, viáticos, impresiones y demás gastos del servicio. Los honorarios del personal van en Equipo y horas." />
+          <EmptyState icon={<Receipt className="size-6" />} title="Sin gastos" description="Registra estudios, viáticos, impresiones y lo que pagas a especialistas por este servicio." />
         ) : (
           <Table>
             <thead>

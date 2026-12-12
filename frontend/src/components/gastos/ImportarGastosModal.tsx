@@ -393,9 +393,9 @@ export function ImportarGastosModal({ open, onClose, proyectoId }: { open: boole
                     <tr
                       key={i}
                       onClick={() => cambiarEncabezado(i)}
-                      className={clsx('cursor-pointer border-b border-slate-100', i === filaEnc ? 'bg-brand-100 font-semibold text-slate-900' : i < filaEnc ? 'text-slate-400' : 'hover:bg-slate-50')}
+                      className={clsx('cursor-pointer border-b border-slate-100', i === filaEnc ? 'bg-brand-100 font-semibold text-slate-900' : i < filaEnc ? 'text-slate-500' : 'hover:bg-slate-50')}
                     >
-                      <td className="w-10 bg-slate-50 px-2 py-1.5 text-right text-slate-400">{i + 1}</td>
+                      <td className="w-10 bg-slate-50 px-2 py-1.5 text-right text-slate-500">{i + 1}</td>
                       {Array.from({ length: Math.max(columnas.length, fila.length) }, (_, c) => (
                         <td key={c} className="max-w-48 truncate px-2 py-1.5">
                           {textoCelda(fila[c] ?? null)}
@@ -433,7 +433,7 @@ export function ImportarGastosModal({ open, onClose, proyectoId }: { open: boole
           <div key={campo} className="grid items-center gap-2 p-3 sm:grid-cols-[180px_1fr]">
             <div>
               <p className="text-sm font-medium text-slate-800">
-                {label} {obligatorio ? <span className="text-red-600">*</span> : <span className="text-xs font-normal text-slate-400">(opcional)</span>}
+                {label} {obligatorio ? <span className="text-red-600">*</span> : <span className="text-xs font-normal text-slate-500">(opcional)</span>}
               </p>
               <p className="text-xs text-slate-500">{ayuda}</p>
             </div>
@@ -550,7 +550,7 @@ export function ImportarGastosModal({ open, onClose, proyectoId }: { open: boole
     <button
       type="button"
       onClick={() => setFiltro(valor)}
-      className={clsx('rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset', filtro === valor ? `${color} ring-current` : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50')}
+      className={clsx('rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset max-sm:min-h-11', filtro === valor ? `${color} ring-current` : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50')}
     >
       {label} · {n}
     </button>
@@ -573,7 +573,7 @@ export function ImportarGastosModal({ open, onClose, proyectoId }: { open: boole
       {verificando ? (
         <p className="py-8 text-center text-sm text-slate-500">Buscando gastos repetidos…</p>
       ) : (
-        <div className="max-h-[45vh] overflow-auto rounded-lg border border-slate-200">
+        <div className="max-h-[45dvh] overflow-auto rounded-lg border border-slate-200">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs text-slate-600">
               <tr>
@@ -597,7 +597,7 @@ export function ImportarGastosModal({ open, onClose, proyectoId }: { open: boole
               {visibles.map((r) => {
                 const dup = verificacion?.get(r.n)?.duplicado;
                 return (
-                  <tr key={r.n} className={clsx('border-t border-slate-100', r.estado === 'error' && 'bg-red-50/50', r.estado === 'ignorada' && 'text-slate-400', dup && 'bg-amber-50/50')}>
+                  <tr key={r.n} className={clsx('border-t border-slate-100', r.estado === 'error' && 'bg-red-50/50', r.estado === 'ignorada' && 'text-slate-500', dup && 'bg-amber-50/50')}>
                     <td className="px-2 py-1.5">
                       {r.estado === 'ok' ? (
                         <input
@@ -621,7 +621,7 @@ export function ImportarGastosModal({ open, onClose, proyectoId }: { open: boole
                     <td className="whitespace-nowrap px-2 py-1.5">{r.datos ? formatFecha(r.datos.fecha) : r.vista.fecha || '—'}</td>
                     <td className="px-2 py-1.5">
                       <p className="max-w-64 truncate">{r.vista.descripcion || '—'}</p>
-                      {r.motivo && <p className={clsx('text-xs', r.estado === 'error' ? 'text-red-600' : 'text-slate-400')}>{r.motivo}</p>}
+                      {r.motivo && <p className={clsx('text-xs', r.estado === 'error' ? 'text-red-600' : 'text-slate-500')}>{r.motivo}</p>}
                       {dup && (
                         <p className="flex items-center gap-1 text-xs text-amber-700">
                           <AlertTriangle className="size-3" />

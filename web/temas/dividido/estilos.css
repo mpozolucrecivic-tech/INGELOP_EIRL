@@ -27,7 +27,7 @@
 .diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu__abrir { color: var(--pizarra-800); }
 .diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .marca__texto small { color: var(--pizarra-500); }
 .diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu ul a:hover { background: var(--pizarra-100); }
-.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--marca-600); box-shadow: inset 0 -2px 0 var(--marca-500); }
+.diseno-dividido .cabecera--transparente:not(.cabecera--scroll) .menu ul a[aria-current='page'] { color: var(--marca-700); box-shadow: inset 0 -2px 0 var(--marca-500); }
 /* La franja con foto también se divide: foto a un lado, texto al otro */
 .diseno-dividido .franja { text-align: left; color: var(--pizarra-800); background: #fff; }
 .diseno-dividido .franja::before { display: none; }

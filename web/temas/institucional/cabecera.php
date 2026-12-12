@@ -34,7 +34,7 @@ require tema_archivo('documento.php');
         </nav>
 
         <div class="cabecera__acciones">
-            <?php if ($pagina !== 'contacto'): ?><a class="boton boton--primario boton--pequeno cabecera__accion" href="contacto.php">Solicitar propuesta</a><?php endif; ?>
+            <?php if ($pagina !== 'contacto'): ?><a class="boton boton--primario boton--pequeno cabecera__accion" href="contacto.php">Solicitar cotización</a><?php endif; ?>
             <button class="menu__abrir" id="menu-boton" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
                 <?= icono('menu') ?>
             </button>

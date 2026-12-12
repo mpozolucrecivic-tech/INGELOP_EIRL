@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, API_URL } from './client';
+import { api } from './client';
 import { useApiMutation } from './mutation';
 import type { CategoriaDocumento, Documento, Etapa, PaginaDocumentos, TipoEtapa } from '@/types/api';
 
@@ -98,15 +98,3 @@ export const useEliminarDocumento = () =>
     invalidate: [['documentos']],
     exito: 'Documento eliminado',
   });
-
-/** Descarga un documento protegido con su nombre original (petición autenticada -> blob) */
-export async function descargarDocumento(d: Pick<Documento, 'descargaUrl' | 'nombreArchivo'>) {
-  const ruta = d.descargaUrl.startsWith(API_URL) ? d.descargaUrl.slice(API_URL.length) : d.descargaUrl.replace(/^\/api\/v1/, '');
-  const res = await api.get<Blob>(ruta, { responseType: 'blob' });
-  const url = URL.createObjectURL(res.data);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = d.nombreArchivo;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

@@ -5,27 +5,20 @@ import { z } from 'zod';
 import { MessageSquareWarning, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useUsuarios } from '@/api/admin';
 import { useActualizarObservacion, useCorrespondencia, useCrearObservacion, useEliminarObservacion, useObservaciones } from '@/api/contrato';
+import { useEntregables } from '@/api/consultoria';
 import { useEtapas } from '@/api/documentos';
+import { useParametro } from '@/api/parametros';
 import { useUsuariosProyecto } from '@/api/proyectos';
 import { TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Badge, Card, CardHeader, EmptyState, ErrorState, Spinner, StatCard } from '@/components/ui/Display';
+import { Badge, Card, CardHeader, EmptyState, ErrorState, StatCard } from '@/components/ui/Display';
+import { EstadoPlazo, nivelDe, textoDias } from '@/components/ui/EstadoPlazo';
+import { SkeletonBloque } from '@/components/ui/Skeleton';
 import { Input, Select, Textarea } from '@/components/ui/Field';
-import { Modal, useConfirm } from '@/components/ui/Modal';
+import { CancelarModal, Modal, useConfirm } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
 import { aInputFecha, ESTADO_OBSERVACION, formatFecha, hoyInput, TIPO_ETAPA } from '@/lib/format';
 import type { EstadoObservacion, ObservacionEntidad } from '@/types/api';
-
-const dias = (n: number) => (n === 1 ? '1 día' : `${n} días`);
-
-/** Texto y color del plazo de una observación abierta */
-function plazo(o: ObservacionEntidad) {
-  if (o.diasParaVencer === null) return null;
-  if (o.diasParaVencer < 0) return { texto: `Plazo vencido hace ${dias(-o.diasParaVencer)}`, clase: 'font-semibold text-red-600' };
-  if (o.diasParaVencer === 0) return { texto: 'Vence hoy', clase: 'font-semibold text-red-600' };
-  if (o.diasParaVencer <= 2) return { texto: o.diasParaVencer === 1 ? 'Vence mañana' : `Vence en ${dias(o.diasParaVencer)}`, clase: 'font-semibold text-amber-700' };
-  return { texto: `Vence el ${formatFecha(o.fechaLimite!)}`, clase: 'text-slate-500' };
-}
 
 export default function ObservacionesTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin, usuario } = useAuth();
@@ -33,13 +26,14 @@ export default function ObservacionesTab({ proyectoId }: { proyectoId: number })
   const eliminar = useEliminarObservacion(proyectoId);
   const { confirm, dialog } = useConfirm();
   const [modal, setModal] = useState<{ observacion?: ObservacionEntidad } | null>(null);
+  const aviso = useParametro('aviso_observacion_dias')?.valor;
   const r = data?.resumen;
 
   return (
     <div className="space-y-6">
       <TextoAyuda>
-        Observaciones formales de la entidad (oficios, informes de revisión) con su plazo para levantarlas. La campana avisa 2 días antes del vencimiento al responsable y a la
-        jefatura.
+        Observaciones formales de la entidad (oficios, informes de revisión) con su plazo para levantarlas.
+        {aviso !== undefined && ` La campana avisa ${aviso} ${aviso === 1 ? 'día' : 'días'} antes del vencimiento al responsable y a la jefatura.`}
       </TextoAyuda>
 
       {r && r.total > 0 && (
@@ -62,7 +56,7 @@ export default function ObservacionesTab({ proyectoId }: { proyectoId: number })
           }
         />
         {isLoading ? (
-          <Spinner />
+          <SkeletonBloque className="p-5" />
         ) : error ? (
           <div className="p-5">
             <ErrorState error={error} onRetry={refetch} />
@@ -72,7 +66,6 @@ export default function ObservacionesTab({ proyectoId }: { proyectoId: number })
         ) : (
           <ul className="divide-y divide-slate-100">
             {data.observaciones.map((o) => {
-              const p = plazo(o);
               const abierta = o.estado === 'PENDIENTE' || o.estado === 'EN_PROCESO';
               const puedeEditar = esAdmin || abierta;
               return (
@@ -84,11 +77,12 @@ export default function ObservacionesTab({ proyectoId }: { proyectoId: number })
                       <span className="text-sm font-medium text-slate-900">{o.documento}</span>
                       <span className="text-xs text-slate-500">recibida el {formatFecha(o.fechaRecepcion)}</span>
                       {o.etapa && <Badge color="slate">{TIPO_ETAPA[o.etapa.tipo]}</Badge>}
+                      {o.entregable && <Badge color="slate">{o.entregable.nombre}</Badge>}
                     </div>
                     <p className="whitespace-pre-wrap text-sm text-slate-700">{o.descripcion}</p>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                       <span>Responsable: {o.responsable?.nombre ?? 'sin asignar'}</span>
-                      {p && <span className={p.clase}>{p.texto}</span>}
+                      {o.diasParaVencer !== null && <EstadoPlazo nivel={nivelDe(o.diasParaVencer, aviso ?? 0)}>{`${textoDias(o.diasParaVencer)} (${formatFecha(o.fechaLimite!)})`}</EstadoPlazo>}
                       {o.fechaRespuesta && <span>Respondida el {formatFecha(o.fechaRespuesta)}</span>}
                       {o.correspondencia && <span>Con {o.correspondencia.numero}</span>}
                     </div>
@@ -134,6 +128,7 @@ const schema = z
     fechaLimite: z.string(),
     descripcion: z.string().trim().min(5, 'Describe la observación').max(5000),
     etapaId: z.string(),
+    entregableId: z.string(),
     responsableId: z.string(),
     estado: z.enum(['PENDIENTE', 'EN_PROCESO', 'LEVANTADA', 'NO_PROCEDE']),
     respuesta: z.string().max(5000),
@@ -150,6 +145,7 @@ function ObservacionModal({ proyectoId, state, onClose }: { proyectoId: number; 
   const crear = useCrearObservacion(proyectoId);
   const actualizar = useActualizarObservacion(proyectoId);
   const { data: etapas } = useEtapas(proyectoId);
+  const { data: entregables } = useEntregables(proyectoId, !!state);
   const { data: equipo } = useUsuariosProyecto(proyectoId, !!state);
   const { data: jefes } = useUsuarios({ rol: 'ADMIN', activo: true }, !!state);
   const { data: cartas } = useCorrespondencia(proyectoId, { tipo: 'ENVIADA' });
@@ -158,8 +154,8 @@ function ObservacionModal({ proyectoId, state, onClose }: { proyectoId: number; 
     handleSubmit,
     reset,
     watch,
-    formState: { errors },
-  } = useForm<FormData>({ resolver: zodResolver(schema) });
+    formState: { errors, isDirty },
+  } = useForm<FormData>({ resolver: zodResolver(schema), mode: 'onTouched' });
 
   useEffect(() => {
     if (!state) return;
@@ -169,6 +165,7 @@ function ObservacionModal({ proyectoId, state, onClose }: { proyectoId: number; 
       fechaLimite: aInputFecha(o?.fechaLimite),
       descripcion: o?.descripcion ?? '',
       etapaId: o?.etapa ? String(o.etapa.id) : '',
+      entregableId: o?.entregable ? String(o.entregable.id) : '',
       responsableId: o?.responsable ? String(o.responsable.id) : '',
       estado: o?.estado ?? 'PENDIENTE',
       respuesta: o?.respuesta ?? '',
@@ -187,6 +184,7 @@ function ObservacionModal({ proyectoId, state, onClose }: { proyectoId: number; 
       fechaRecepcion: f.fechaRecepcion,
       fechaLimite: f.fechaLimite || null,
       descripcion: f.descripcion,
+      entregableId: idONull(f.entregableId),
       etapaId: idONull(f.etapaId),
       responsableId: idONull(f.responsableId),
       estado: f.estado,
@@ -205,11 +203,10 @@ function ObservacionModal({ proyectoId, state, onClose }: { proyectoId: number; 
       onClose={onClose}
       size="lg"
       title={o ? `Observación N.° ${o.numero}` : 'Registrar observación de la entidad'}
+      cambiosSinGuardar={isDirty}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
+          <CancelarModal disabled={crear.isPending || actualizar.isPending} />
           <Button type="submit" form="observacion-form" loading={crear.isPending || actualizar.isPending}>
             Guardar
           </Button>
@@ -234,6 +231,14 @@ function ObservacionModal({ proyectoId, state, onClose }: { proyectoId: number; 
           {etapas?.map((e) => (
             <option key={e.id} value={e.id}>
               {TIPO_ETAPA[e.tipo]}
+            </option>
+          ))}
+        </Select>
+        <Select label="Entregable observado" wrapperClassName="sm:col-span-2" hint={o ? undefined : 'Si estaba presentado, queda como «Observado por la entidad»'} error={errors.entregableId?.message} {...register('entregableId')}>
+          <option value="">Ninguno</option>
+          {entregables?.map((e) => (
+            <option key={e.id} value={e.id}>
+              {e.nombre}
             </option>
           ))}
         </Select>

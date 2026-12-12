@@ -49,6 +49,7 @@ export const TIPOS_BLOQUE: Record<BloqueCms['tipo'], { nombre: string; descripci
   texto: { nombre: 'Texto con foto', descripcion: 'Un título, uno o más párrafos y, si quieres, una foto y un botón.' },
   servicios: { nombre: 'Lista de servicios', descripcion: 'Muestra sola los servicios de la empresa. Tú solo escribes el título.' },
   portafolio: { nombre: 'Proyectos realizados', descripcion: 'Muestra solos los proyectos del portafolio, con su foto.' },
+  credibilidad: { nombre: 'Empresa y RNP', descripcion: 'Razón social, RUC y especialidades con su categoría. Se llena solo desde «RNP y experiencia».' },
   contacto: { nombre: 'Formulario de contacto', descripcion: 'Para que los clientes escriban. Solo va en la página Contacto.' },
 };
 

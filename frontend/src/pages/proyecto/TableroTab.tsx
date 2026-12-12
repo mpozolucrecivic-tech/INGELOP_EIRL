@@ -68,7 +68,7 @@ export default function TableroTab({ proyectoId }: { proyectoId: number }) {
                   key={s.id}
                   onClick={() => setSprintId(s.id)}
                   className={clsx(
-                    'flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors',
+                    'flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-h-11',
                     s.id === sprintId ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
                   )}
                 >
@@ -291,7 +291,7 @@ function Kanban({
                   </div>
                 </article>
               ))}
-              {!items.length && <p className="px-2 py-6 text-center text-xs text-slate-400">{editable ? 'Arrastra tarjetas aquí' : 'Sin actividades'}</p>}
+              {!items.length && <p className="px-2 py-6 text-center text-xs text-slate-600">{editable ? 'Arrastra tarjetas aquí' : 'Sin actividades'}</p>}
             </div>
           </section>
         ))}

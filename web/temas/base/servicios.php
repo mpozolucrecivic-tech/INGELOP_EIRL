@@ -56,7 +56,7 @@ $sectores = [
                 <?php endif; ?>
                 <div class="tarjeta-foto__cuerpo">
                     <?php if ($foto !== ''): ?><span class="tarjeta-foto__icono"><?= icono($s['icono']) ?></span><?php else: ?><span class="tarjeta__icono"><?= icono($s['icono']) ?></span><?php endif; ?>
-                    <h2 class="tarjeta__titulo"><?= e($s['titulo']) ?></h2>
+                    <h2 class="tarjeta__titulo"><a class="servicio-enlace" href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></h2>
                     <p><?= e($s['resumen']) ?></p>
                     <?php if ($s['items']): ?>
                         <div class="tarjeta-foto__detalles" id="detalle-<?= e($s['slug']) ?>">
@@ -70,7 +70,7 @@ $sectores = [
                         </div>
                     <?php endif; ?>
                     <div class="tarjeta-foto__acciones">
-                        <a class="boton boton--primario boton--pequeno" href="contacto.php?servicio=<?= e($s['slug']) ?>">Cotizar este servicio <?= icono('flecha') ?></a>
+                        <a class="boton boton--primario boton--pequeno" href="contacto.php?servicio=<?= e($s['slug']) ?>">Solicitar cotización <?= icono('flecha') ?></a>
                         <?php if ($s['items']): ?><button type="button" class="tarjeta-foto__ver" data-ver-mas aria-expanded="false" aria-controls="detalle-<?= e($s['slug']) ?>">Ver más</button><?php endif; ?>
                     </div>
                 </div>
@@ -158,7 +158,7 @@ $sectores = [
             <p><?= txt('llamado.texto', 'Cuéntanos tu proyecto y te indicamos los términos de referencia y requisitos técnicos para cotizarlo con precisión.', 'Texto', true) ?></p>
         </div>
         <div class="cta__acciones">
-            <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Cotizar proyecto', 'Botón') ?> <?= icono('flecha') ?></a>
+            <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Solicitar cotización', 'Botón') ?> <?= icono('flecha') ?></a>
             <?php if (hay_whatsapp()): ?><a class="boton boton--whatsapp" href="<?= e(whatsapp()) ?>" target="_blank" rel="noopener"><?= icono('whatsapp') ?> WhatsApp</a><?php endif; ?>
         </div>
     </div>

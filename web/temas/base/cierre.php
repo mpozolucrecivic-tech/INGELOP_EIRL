@@ -16,7 +16,7 @@
 <?php if (API_URL !== '' && ($pagina === 'contacto' || !empty($conFormulario))): /* $conFormulario: la página trae el formulario (tema «Una página») */ ?>
 <!-- Ícono que usa assets/js/contacto.js en el aviso de "Mensaje enviado" -->
 <template id="iconos-api"><span data-icono="check"><?= icono('check') ?></span></template>
-<script src="assets/js/contacto.js?v=1" defer></script>
+<script src="assets/js/contacto.js?v=2" defer></script>
 <?php endif; ?>
 </body>
 </html>

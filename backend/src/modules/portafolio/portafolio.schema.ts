@@ -1,7 +1,11 @@
 import { z } from 'zod';
+import { RubroObra } from '../../generated/prisma/client';
 import { emptyToUndefined } from '../../utils/schemas';
 
 const textoOpcional = (max: number) => z.preprocess(emptyToUndefined, z.string().trim().max(max).nullable().optional());
+
+/** "" borra el valor (a diferencia de emptyToUndefined, que lo deja como estaba) */
+const vacioANull = (v: unknown) => (v === '' ? null : v);
 
 const proyectoWebBase = z.object({
   titulo: z.string().trim().min(5, 'Título muy corto (mínimo 5 caracteres)').max(200),
@@ -12,6 +16,9 @@ const proyectoWebBase = z.object({
     z.coerce.number().int().min(2000, 'Año no válido').max(new Date().getFullYear() + 1, 'Año no válido').nullable().optional(),
   ),
   servicio: textoOpcional(120),
+  // Especialidad: la web filtra los proyectos por ella
+  rubro: z.preprocess(vacioANull, z.nativeEnum(RubroObra, { errorMap: () => ({ message: 'Especialidad no válida' }) }).nullable().optional()),
+  experienciaId: z.preprocess(vacioANull, z.coerce.number().int().positive().nullable().optional()),
   orden: z.coerce.number().int().min(0).max(9999).optional(),
   activo: z.boolean().default(true),
 });

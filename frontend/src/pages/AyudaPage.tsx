@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning } from 'lucide-react';
+import { Award, Building2, Download, FileSpreadsheet, FileStack, FolderOpen, Inbox, KeyRound, Landmark, Layers, Lightbulb, MessageSquareWarning, Target, Wallet } from 'lucide-react';
 import { Card, PageHeader } from '@/components/ui/Display';
 import { useAuth } from '@/context/AuthContext';
 
@@ -43,6 +43,17 @@ const guias: Guia[] = [
     consejo: <>Las fotos se suben una vez en <Link to="/biblioteca" className={enlace}>Fotos</Link> y luego se eligen con «Poner una foto». Los servicios, proyectos realizados y datos de contacto se cambian desde sus tarjetas en Mi página web.</>,
   },
   {
+    icono: <Target className="size-5" />,
+    titulo: 'Seguir una convocatoria hasta cotizarla',
+    admin: true,
+    pasos: [
+      <>En <Link to="/oportunidades" className={enlace}>Oportunidades</Link>, pulsa <b>Nueva oportunidad</b> y copia de las bases el objeto, la especialidad, la categoría y las fechas.</>,
+      <>Al abrirla verás si tu RNP alcanza para postular. La campana avisa antes de las consultas y de la presentación.</>,
+      <>Si vas a postular, pulsa <b>Cotizar</b>: la cotización se crea con esos datos. Si no, pulsa <b>Descartar</b> y escribe el motivo.</>,
+    ],
+    consejo: <>También sirve para los pedidos que llegan por teléfono: elige «Contacto directo».</>,
+  },
+  {
     icono: <Building2 className="size-5" />,
     titulo: 'Crear un proyecto',
     admin: true,
@@ -60,7 +71,7 @@ const guias: Guia[] = [
     admin: false,
     pasos: [
       <>En el proyecto, abre <b>Contrato</b>. En <b>Observaciones de la entidad</b>, la jefatura registra cada observación con su oficio, el plazo y el responsable.</>,
-      <>El responsable la marca <b>En proceso</b> y redacta la respuesta. La campana avisa 2 días antes de que venza.</>,
+      <>El responsable la marca <b>En proceso</b> y redacta la respuesta. La campana avisa unos días antes de que venza (la jefatura elige cuántos en Ajustes).</>,
       <>En <b>Correspondencia</b> se guardan las cartas enviadas y los oficios recibidos, con su PDF. Al presentar la respuesta, la jefatura marca la observación como <b>Levantada</b> y elige la carta.</>,
       <>En <b>Plazo</b> se registran las ampliaciones. Al aprobar una, la fecha de término del proyecto se corre los días aprobados.</>,
     ],
@@ -71,20 +82,44 @@ const guias: Guia[] = [
     titulo: 'Registrar cobros y cartas fianza',
     admin: true,
     pasos: [
-      <>Entra al proyecto, abre <b>Recursos</b> y luego <b>Cobros y garantías</b>.</>,
+      <>Entra al proyecto, abre <b>Cobros y gastos</b> y luego <b>Cobros y cartas fianza</b>.</>,
       <>Pulsa <b>Cobro</b> por cada pago pactado en el contrato (ej. «Primer entregable – 30 %»), con su monto y la fecha en que esperas facturar.</>,
-      <>Al emitir la factura, edita el cobro: estado <b>Facturado</b>, número de comprobante y fecha. Con <b>Calcular 12 %</b> se llena la detracción.</>,
+      <>Al emitir la factura, pulsa <b>Facturar</b> y escribe el número de comprobante. La detracción y la parte del adelanto que se descuenta ya vienen calculadas.</>,
       <>Cuando llegue el dinero, cámbialo a <b>Cobrado</b> con la fecha de pago y, si la entidad descontó alguna, la penalidad.</>,
       <>Registra la carta fianza con su banco y vencimiento. Antes de que venza, pulsa <b>Renovar</b> y anota la carta nueva.</>,
     ],
-    consejo: <>En <Link to="/cobranzas" className={enlace}>Cobranzas</Link> ves todo lo pendiente de cobrar y las cartas por vencer. La campana avisa 15 días antes del vencimiento.</>,
+    consejo: <>En <Link to="/cobros" className={enlace}>Cobros</Link> ves todo lo pendiente de cobrar, y en <Link to="/vencimientos" className={enlace}>Vencimientos</Link>, las cartas fianza y los demás plazos por fecha. La campana avisa unos días antes (se elige en Ajustes).</>,
+  },
+  {
+    icono: <Award className="size-5" />,
+    titulo: 'Tener al día el RNP, la experiencia y los documentos',
+    admin: true,
+    pasos: [
+      <>En <Link to="/empresa/capacidad" className={enlace}>RNP y experiencia</Link>, pulsa el lápiz de cada especialidad y escribe la categoría y hasta cuándo está vigente.</>,
+      <>Al terminar un proyecto aparece ahí mismo como «sin registrar». Pulsa <b>Registrar</b>, revisa los datos y adjunta la conformidad.</>,
+      <>En <Link to="/empresa/documentos" className={enlace}>Documentos de la empresa</Link> sube los que siempre te piden, con su fecha de vencimiento. Para renovar uno, edítalo y sube el archivo nuevo.</>,
+      <>Si las bases de un procedimiento exigen una categoría, indícala en <b>Datos</b> de la cotización. Si el RNP no alcanza, al enviarla te pedirá un motivo.</>,
+    ],
+    consejo: <>La campana y <Link to="/vencimientos?tipo=empresa" className={enlace}>Vencimientos</Link> avisan antes de que algo venza.</>,
+  },
+  {
+    icono: <Wallet className="size-5" />,
+    titulo: 'Saber si un proyecto gana o pierde plata',
+    admin: true,
+    pasos: [
+      <>Si el proyecto viene de una cotización, su costo previsto ya está puesto: son los honorarios que cotizaste.</>,
+      <>Si no, entra a <b>Cobros y gastos</b> → <b>Gastos</b> y pulsa <b>Definir costo previsto</b>.</>,
+      <>Registra cada gasto del proyecto, también lo que pagas a especialistas.</>,
+      <>En <Link to="/" className={enlace}>Inicio</Link>, <b>Margen por proyecto</b> muestra primero los que más se acercan a su límite.</>,
+    ],
+    consejo: <>El ámbar y el rojo aparecen con los porcentajes de <Link to="/ajustes" className={enlace}>Ajustes</Link>. Los gastos de la oficina no se reparten entre proyectos.</>,
   },
   {
     icono: <FileSpreadsheet className="size-5" />,
     titulo: 'Importar gastos desde un Excel',
     admin: true,
     pasos: [
-      <>Los gastos de una obra se importan desde el proyecto (<b>Recursos</b> → <b>Gastos</b>). Los de la oficina, o un Excel que mezcla obras y oficina, desde <Link to="/gastos-empresa" className={enlace}>Gastos de la empresa</Link>.</>,
+      <>Los gastos de una obra se importan desde el proyecto (<b>Cobros y gastos</b> → <b>Gastos</b>). Los de la oficina, o un Excel que mezcla obras y oficina, desde <Link to="/gastos-empresa" className={enlace}>Gastos de la empresa</Link>.</>,
       <>Pulsa <b>Importar desde Excel</b> y elige el archivo (.xlsx o .csv). El sistema detecta solo la fila de títulos; si no acierta, haz clic en la fila correcta.</>,
       <>Indica qué columna es la fecha, la descripción y el monto (y, si las tienes, la categoría y la obra). La próxima vez lo recordará.</>,
       <>Revisa: las filas con error dicen por qué, los totales y filas vacías se ignoran, y los posibles duplicados vienen desmarcados. Pulsa <b>Importar</b>.</>,
@@ -97,7 +132,7 @@ const guias: Guia[] = [
     titulo: 'Dar acceso a un arquitecto o ingeniero',
     admin: true,
     pasos: [
-      <>En <Link to="/usuarios" className={enlace}>Accesos a la intranet</Link>, pulsa <b>Nuevo usuario</b>.</>,
+      <>En <Link to="/usuarios" className={enlace}>Usuarios</Link>, pulsa <b>Nuevo usuario</b>.</>,
       <>Escribe su nombre, correo y una contraseña inicial, y elige el rol <b>Arquitecto o ingeniero</b>.</>,
       <>Entra al proyecto, abre <b>Configuración</b> y en <b>Usuarios con acceso</b> agrégalo. Solo verá los proyectos donde lo agregues.</>,
       <>Envíale su correo y su contraseña para que inicie sesión, y pídele que la cambie en <b>Mi cuenta</b>.</>,
@@ -180,7 +215,7 @@ export default function AyudaPage() {
               <span className="flex size-9 items-center justify-center rounded-lg bg-brand-50 text-brand-700">{g.icono}</span>
               {g.titulo}
             </h2>
-            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700 marker:font-semibold marker:text-slate-400">
+            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700 marker:font-semibold marker:text-slate-500">
               {g.pasos.map((p, i) => (
                 <li key={i}>{p}</li>
               ))}

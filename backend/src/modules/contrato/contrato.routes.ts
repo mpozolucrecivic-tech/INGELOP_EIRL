@@ -15,6 +15,7 @@ import {
   crearObservacionSchema,
   listarCorrespondenciaQuery,
   listarObservacionesQuery,
+  penalidadQuery,
   resolverAmpliacionSchema,
 } from './contrato.schema';
 
@@ -47,6 +48,8 @@ router.delete('/correspondencia/:id', admin, validate({ params: idParamSchema })
 
 // Plazo y ampliaciones
 router.get('/proyectos/:id/ampliaciones', validate({ params: idParamSchema }), requireProjectAccess(), controller.listarAmpliaciones);
+// La penalidad parte del monto del contrato: solo la jefatura
+router.get('/proyectos/:id/penalidad', admin, validate({ params: idParamSchema, query: penalidadQuery }), requireProjectAccess(), controller.calcularPenalidad);
 router.post('/proyectos/:id/ampliaciones', admin, validate({ params: idParamSchema, body: crearAmpliacionSchema }), requireProjectAccess(), controller.crearAmpliacion);
 router.put('/ampliaciones/:id', admin, validate({ params: idParamSchema, body: actualizarAmpliacionSchema }), controller.actualizarAmpliacion);
 router.post('/ampliaciones/:id/resolver', admin, validate({ params: idParamSchema, body: resolverAmpliacionSchema }), controller.resolverAmpliacion);

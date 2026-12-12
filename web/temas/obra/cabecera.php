@@ -12,7 +12,7 @@ require tema_archivo('documento.php');
             <span class="ob-barra__acciones">
                 <?php if (EMPRESA['telefono'] !== ''): ?><a href="tel:<?= e(telefono_enlace()) ?>"><?= icono('telefono') ?> <span><?= e(EMPRESA['telefono']) ?></span></a><?php endif; ?>
                 <?php if (hay_whatsapp()): ?><a class="ob-barra__wsp" href="<?= e(whatsapp()) ?>" target="_blank" rel="noopener"><?= icono('whatsapp') ?> <span>WhatsApp</span></a><?php endif; ?>
-                <?php if (EMPRESA['telefono'] === '' && !hay_whatsapp()): ?><a href="contacto.php"><?= icono('chat') ?> <span>Pide tu cotización</span></a><?php endif; ?>
+                <?php if (EMPRESA['telefono'] === '' && !hay_whatsapp()): ?><a href="contacto.php"><?= icono('chat') ?> <span>Solicitar cotización</span></a><?php endif; ?>
             </span>
         </div>
     </div>
@@ -34,7 +34,7 @@ require tema_archivo('documento.php');
         </nav>
 
         <div class="cabecera__acciones">
-            <?php if ($pagina !== 'contacto'): ?><a class="boton boton--primario boton--pequeno cabecera__accion" href="contacto.php">Pide una cotización</a><?php endif; ?>
+            <?php if ($pagina !== 'contacto'): ?><a class="boton boton--primario boton--pequeno cabecera__accion" href="contacto.php">Solicitar cotización</a><?php endif; ?>
             <button class="menu__abrir" id="menu-boton" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
                 <?= icono('menu') ?>
             </button>

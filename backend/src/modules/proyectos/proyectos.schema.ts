@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { EstadoProyecto, RubroObra, TipoServicio } from '../../generated/prisma/client';
 import { decimal } from '../../utils/schemas';
 
+const vacioANull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
+
 const proyectoBase = z.object({
   nombre: z.string().trim().min(3, 'Nombre muy corto').max(200),
   clienteId: z.coerce.number().int().positive(),
@@ -11,8 +13,12 @@ const proyectoBase = z.object({
   fechaInicio: z.coerce.date({ invalid_type_error: 'Fecha inválida' }),
   fechaFin: z.coerce.date({ invalid_type_error: 'Fecha inválida' }),
   montoContrato: decimal, // honorarios pactados
+  // Lo que se espera gastar; sale de la cotización ganada o se escribe a mano. null = sin definir
+  costoPrevisto: z.preprocess(vacioANull, decimal.refine((n) => n > 0, 'Debe ser mayor que 0').nullable().optional()),
   estado: z.nativeEnum(EstadoProyecto).default(EstadoProyecto.PLANIFICADA),
   responsableId: z.coerce.number().int().positive(),
+  numeroContrato: z.preprocess(vacioANull, z.string().trim().max(100).nullable().optional()),
+  fechaContrato: z.preprocess(vacioANull, z.coerce.date({ invalid_type_error: 'Fecha inválida' }).nullable().optional()),
 });
 
 const fechasCoherentes = (d: { fechaInicio?: Date; fechaFin?: Date }) =>
