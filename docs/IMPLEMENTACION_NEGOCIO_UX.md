@@ -90,9 +90,10 @@ Cada fase tuvo una revisión de código antes del commit. La de la fase 6 la hiz
 
 Los datos que crearon las pruebas se borraron: la base conserva los clientes, proyectos, usuarios y webs que tenía al empezar. Los respaldos previos a cada migración están en una carpeta temporal del equipo y pueden perderse al reiniciarlo: `/private/tmp/claude-501/s/017598795601/scratchpad/backup_fase_1.sql` a `backup_fase_6.sql`.
 
+Después de las seis fases se corrigió el contraste de los 15 temas de la web, también los que hoy no se usan. Se midió el color real detrás de cada letra en 8 páginas, a 375 y 1440 px: había 207 textos por debajo del mínimo y ahora no queda ninguno. El tema base se comprobó también con las cinco paletas. Además, las migas de pan de la página de servicio, que eran blancas en los temas de portada clara, toman ahora el color de la portada.
+
 Avisos conocidos, anteriores a este trabajo:
 - `/cms` muestra un error de consola al abrir la intranet en el puerto 5174: la web solo permite mostrarse dentro del puerto 5173.
-- Algunos temas que hoy no se usan (Cálido, Audaz, Editorial, Portafolio, Corporativo Pro y Obra) tienen textos pequeños con contraste menor a 4,5:1.
 - El botón de cerrar los mensajes emergentes mide 20 px. Se cierran solos.
 
 ## 4. Parámetros creados

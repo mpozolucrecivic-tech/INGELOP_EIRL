@@ -62,3 +62,9 @@
   .diseno-audaz .portada__foto { position: relative; inset: auto; width: auto; height: 260px; margin: 0 16px 28px; }
   .diseno-audaz :is(.portada__contenido, .metricas) { max-width: none; }
 }
+
+/* Contraste: texto suave más oscuro sobre el verde claro; la etiqueta de Nosotros, negra como las demás */
+.diseno-audaz { --texto-suave: var(--pizarra-600); }
+.diseno-audaz .texto-largo p.etiqueta { color: #111; }
+/* Sobre fondo claro, el resaltado en el verde 600: con el 500 no llegaba a 3:1 */
+.diseno-audaz .seccion__cabecera:not(.seccion__cabecera--claro) .resaltado { color: var(--marca-600); }

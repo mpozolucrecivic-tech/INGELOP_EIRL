@@ -13,7 +13,7 @@
 .diseno-portafolio h1, .diseno-portafolio h2 { letter-spacing: -0.03em; }
 .diseno-portafolio .boton { border-radius: 999px; }
 
-.pf-etiqueta { margin: 0 0 12px; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--marca-600); }
+.pf-etiqueta { margin: 0 0 12px; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--marca-700); }
 .pf-acciones { display: flex; flex-wrap: wrap; gap: 12px; }
 .pf-centro { text-align: center; margin: 40px 0 0; }
 .pf-titulo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 32px; align-items: end; margin-bottom: 40px; }
@@ -44,9 +44,9 @@
 .pf-collage__pieza img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
 .pf-collage a.pf-collage__pieza:hover img { transform: scale(1.05); }
 .pf-collage__pieza span { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 16px 14px; font-weight: 700; font-size: 0.9rem; background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); }
-.pf-collage__total { position: absolute; left: -18px; top: 28px; display: flex; flex-direction: column; gap: 2px; padding: 18px 22px; border-radius: var(--radio); background: var(--marca-500); color: #fff; text-decoration: none; box-shadow: 0 18px 40px rgb(0 0 0 / 0.2); }
+.pf-collage__total { position: absolute; left: -18px; top: 28px; display: flex; flex-direction: column; gap: 2px; padding: 18px 22px; border-radius: var(--radio); background: var(--marca-600); color: #fff; text-decoration: none; box-shadow: 0 18px 40px rgb(0 0 0 / 0.2); }
 .pf-collage__total strong { font-size: 2.2rem; line-height: 1; }
-.pf-collage__total span { font-size: 0.84rem; font-weight: 600; opacity: 0.9; }
+.pf-collage__total span { font-size: 0.84rem; font-weight: 600; }
 .pf-collage__total .icono { position: absolute; right: 14px; top: 14px; width: 18px; height: 18px; }
 
 /* ---------- Obras: filtro + rejilla ---------- */
@@ -115,7 +115,7 @@ html.pf-ficha-abierta { overflow: hidden; }
 .pf-servicios__cabeza > p:not(.pf-etiqueta) { color: var(--texto-suave); }
 .pf-servicios__lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--borde); }
 .pf-servicios__lista li { display: grid; grid-template-columns: 56px 1fr; gap: 16px; padding: 24px 0; border-bottom: 1px solid var(--borde); }
-.pf-servicios__num { font-size: 1.1rem; font-weight: 800; color: var(--marca-500); }
+.pf-servicios__num { font-size: 1.1rem; font-weight: 800; color: var(--marca-700); }
 .pf-servicios__lista h3 { margin: 0 0 6px; font-size: 1.2rem; }
 .pf-servicios__lista h3 a { text-decoration: none; color: inherit; }
 .pf-servicios__lista h3 a:hover { color: var(--marca-600); }
@@ -136,12 +136,13 @@ html.pf-ficha-abierta { overflow: hidden; }
 .pf-pasos p { margin: 0; color: var(--texto-suave); font-size: 0.94rem; }
 
 /* ---------- Llamado ---------- */
-.pf-llamado { padding: clamp(64px, 9vw, 110px) 0; background: var(--marca-500); color: #fff; }
+/* marca-600: con el 500 el texto blanco no llega a 4,5:1 */
+.pf-llamado { padding: clamp(64px, 9vw, 110px) 0; background: var(--marca-600); color: #fff; }
 .pf-llamado__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; }
 .pf-llamado h2 { color: #fff; font-size: clamp(2rem, 4vw, 3rem); margin-bottom: 8px; }
 .pf-llamado .resaltado { color: var(--pf-tinta); }
-.pf-llamado p { margin: 0; color: rgb(255 255 255 / 0.9); font-size: 1.1rem; }
-.pf-llamado .pf-etiqueta { color: rgb(255 255 255 / 0.85); }
+.pf-llamado p { margin: 0; color: #fff; font-size: 1.1rem; }
+.pf-llamado .pf-etiqueta { color: #fff; }
 .pf-llamado .boton--primario { background: var(--pf-tinta); box-shadow: none; }
 
 /* ---------- Página de proyectos: cabeza con foto ancha ---------- */

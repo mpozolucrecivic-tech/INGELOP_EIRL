@@ -72,13 +72,15 @@
 .ob-portada__foto { position: absolute; inset: 0; background-size: cover; background-position: center; }
 .ob-portada::before {
   content: ''; position: absolute; inset: 0; z-index: 1;
-  background: linear-gradient(90deg, rgb(10 11 12 / 0.92) 0%, rgb(10 11 12 / 0.72) 50%, rgb(10 11 12 / 0.35) 100%);
+  background: linear-gradient(90deg, rgb(10 11 12 / 0.92) 0%, rgb(10 11 12 / 0.78) 50%, rgb(10 11 12 / 0.5) 100%);
 }
+/* En el celular el texto ocupa todo el ancho: la foto se oscurece pareja */
+@media (max-width: 700px) { .ob-portada::before { background: rgb(10 11 12 / 0.8); } }
 .ob-portada > .contenedor { position: relative; z-index: 2; }
 .ob-portada__contenido { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 56px; }
 .ob-portada h1 { color: #fff; font-size: clamp(2.3rem, 6vw, 4.6rem); line-height: 1.02; max-width: 15ch; }
 .ob-portada h1 .resaltado { color: var(--marca-400); }
-.ob-portada__texto { font-size: 1.15rem; color: rgb(255 255 255 / 0.8); max-width: 38rem; }
+.ob-portada__texto { font-size: 1.15rem; color: rgb(255 255 255 / 0.9); max-width: 38rem; }
 .ob-portada__acciones { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
 .ob-cifras {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); list-style: none; margin: 0; padding: 0;
@@ -88,7 +90,7 @@
 .ob-cifras li + li { border-left: 1px solid var(--ob-linea); }
 .ob-cifras strong { font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 800; line-height: 1; color: #fff; letter-spacing: -0.03em; }
 .ob-cifras__unidad { color: var(--marca-400); }
-.ob-cifras li > span { color: rgb(255 255 255 / 0.7); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+.ob-cifras li > span { color: rgb(255 255 255 / 0.85); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
 @media (max-width: 700px) {
   .ob-portada { min-height: auto; padding-top: 56px; }
   .ob-cifras { grid-template-columns: 1fr; }
@@ -147,7 +149,7 @@
   position: relative; display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px;
   background: var(--pizarra-900); color: #fff; font-size: 1.6rem; font-weight: 800; margin-bottom: 20px; box-shadow: 0 0 0 6px var(--pizarra-50);
 }
-.ob-pasos__fase { display: block; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--marca-600); margin-bottom: 6px; }
+.ob-pasos__fase { display: block; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--marca-700); margin-bottom: 6px; }
 .ob-pasos h3 { text-transform: uppercase; font-size: 1.05rem; }
 .ob-pasos p { color: var(--texto-suave); margin: 0; font-size: 0.95rem; }
 @media (max-width: 900px) {
@@ -167,7 +169,7 @@
 .ob-proyectos > .contenedor { position: relative; }
 .ob-proyectos h2 { color: #fff; }
 .ob-proyectos .ob-titulo { margin: 0; }
-.ob-proyectos .ob-titulo > p:not(.ob-etiqueta) { color: var(--pizarra-400); }
+.ob-proyectos .ob-titulo > p:not(.ob-etiqueta) { color: var(--pizarra-300); }
 .ob-proyectos__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 36px; }
 .ob-carrusel { position: relative; }
 .ob-carrusel__pista {
@@ -204,9 +206,10 @@
 .ob-llamado__fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; }
 .ob-llamado h2 { color: #fff; margin-bottom: 0.3em; }
 .ob-llamado h2 .resaltado { color: var(--pizarra-900); }
-.ob-llamado p:not(.ob-etiqueta) { margin: 0; color: rgb(255 255 255 / 0.88); max-width: 36rem; }
-.ob-llamado .ob-etiqueta { color: var(--pizarra-900); }
-.ob-llamado .ob-etiqueta::before { background: var(--pizarra-900); }
+.ob-llamado p:not(.ob-etiqueta) { margin: 0; color: #fff; max-width: 36rem; }
+/* Blanco: el gris oscuro sobre este verde no llegaba a 4,5:1 */
+.ob-llamado .ob-etiqueta { color: #fff; }
+.ob-llamado .ob-etiqueta::before { background: #fff; }
 .ob-llamado__acciones { display: flex; flex-wrap: wrap; gap: 12px; }
 .ob-boton-oscuro { background: var(--pizarra-900); color: #fff; }
 .ob-boton-oscuro:hover { background: #000; }

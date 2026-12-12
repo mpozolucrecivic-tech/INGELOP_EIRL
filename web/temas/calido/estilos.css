@@ -49,3 +49,9 @@
   .diseno-calido .portada__foto { position: relative; inset: auto; width: auto; height: 260px; margin: 0 16px 28px; }
   .diseno-calido :is(.portada__contenido, .metricas) { max-width: none; }
 }
+
+/* Contraste: texto suave más oscuro sobre el crema; sobre los fondos marrones, las etiquetas vuelven a ser de vidrio */
+.diseno-calido { --texto-suave: var(--pizarra-600); }
+.diseno-calido :is(.franja, .cta, .encabezado, .seccion__cabecera--claro) .etiqueta { color: var(--marca-100); background: rgb(255 255 255 / 0.1); border-color: rgb(var(--marca-300-rgb) / 0.35); }
+/* Sobre fondo claro, el resaltado en el verde 600: con el 500 no llegaba a 3:1 */
+.diseno-calido .seccion__cabecera:not(.seccion__cabecera--claro) .resaltado { color: var(--marca-600); }
