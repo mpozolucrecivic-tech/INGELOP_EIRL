@@ -32,7 +32,7 @@ export default function OportunidadPage() {
         </div>
       </div>
     );
-  if (error || !data) return <ErrorState error={error} onRetry={refetch} />;
+  if (error || !data) return <ErrorState error={error} onRetry={refetch} volverA={{ to: '/oportunidades', label: 'Volver a oportunidades' }} />;
   return <Contenido o={data} />;
 }
 

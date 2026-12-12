@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import clsx from 'clsx';
-import { AlertTriangle, Loader2 } from 'lucide-react';
-import { mensajeError } from '@/api/client';
+import { Link } from 'react-router';
+import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
+import { esNoEncontrado, mensajeError } from '@/api/client';
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
   return <div className={clsx('rounded-lg border border-slate-200 bg-white', className)}>{children}</div>;
@@ -46,15 +47,26 @@ export function Spinner({ label = 'Cargando…', className }: { label?: string; 
   );
 }
 
-export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+/**
+ * Error al cargar. Si lo pedido no existe (404), reintentar no sirve: se ofrece `volverA` en su lugar.
+ */
+export function ErrorState({ error, onRetry, volverA }: { error: unknown; onRetry?: () => void; volverA?: { to: string; label: string } }) {
+  const noExiste = esNoEncontrado(error);
   return (
     <div className="flex flex-col items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-6 py-10 text-center">
       <AlertTriangle className="size-6 text-red-500" />
       <p className="text-sm font-medium text-red-800">{mensajeError(error, 'No se pudo cargar la información')}</p>
-      {onRetry && (
-        <button onClick={onRetry} className="text-sm font-semibold text-red-700 underline underline-offset-2">
-          Reintentar
-        </button>
+      {noExiste && volverA ? (
+        <Link to={volverA.to} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-red-700 underline underline-offset-2">
+          <ArrowLeft className="size-4" />
+          {volverA.label}
+        </Link>
+      ) : (
+        onRetry && !noExiste && (
+          <button onClick={onRetry} className="min-h-11 text-sm font-semibold text-red-700 underline underline-offset-2">
+            Reintentar
+          </button>
+        )
       )}
     </div>
   );

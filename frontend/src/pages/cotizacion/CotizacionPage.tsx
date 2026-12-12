@@ -38,7 +38,7 @@ export default function CotizacionPage() {
         </div>
       </div>
     );
-  if (error || !data) return <ErrorState error={error} onRetry={refetch} />;
+  if (error || !data) return <ErrorState error={error} onRetry={refetch} volverA={{ to: '/cotizaciones', label: 'Volver a cotizaciones' }} />;
   return (
     <CotizacionProvider key={data.id} cotizacion={data}>
       <Contenido />

@@ -55,6 +55,9 @@ api.interceptors.response.use(
   },
 );
 
+/** El recurso pedido no existe (la API respondió 404) */
+export const esNoEncontrado = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 404;
+
 /** Mensaje legible de un error de la API (incluye el detalle de validación si existe) */
 export function mensajeError(error: unknown, porDefecto = 'Ocurrió un error inesperado'): string {
   if (axios.isAxiosError<ApiErrorBody>(error)) {
