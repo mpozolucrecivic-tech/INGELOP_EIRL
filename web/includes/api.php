@@ -37,20 +37,31 @@ define('API_URL_SERVIDOR', rtrim(getenv('API_URL_SERVIDOR') !== false ? (string)
 
 // Dirección de la intranet. Solo ella (además de la propia web) puede mostrar estas páginas dentro de su editor,
 // para comparar «Ahora en la web» con «Con tus cambios». Ningún otro sitio puede incrustarlas.
-define('INTRANET_URL', rtrim(getenv('INTRANET_URL') !== false ? (string) getenv('INTRANET_URL') : 'http://localhost:5173', '/'));
+// Admite varias direcciones separadas por comas (p. ej. la intranet de desarrollo en :5173 y en :5174).
+define('INTRANET_URL', trim(getenv('INTRANET_URL') !== false ? (string) getenv('INTRANET_URL') : 'http://localhost:5173'));
 
-/** Origen (esquema://host[:puerto]) de INTRANET_URL, o '' si no es una URL válida */
+/** Orígenes válidos (esquema://host[:puerto]) de INTRANET_URL, sin repetir; los que no son URL se descartan */
+function origenes_intranet(): array
+{
+    $origenes = [];
+    foreach (preg_split('/[\s,]+/', INTRANET_URL, -1, PREG_SPLIT_NO_EMPTY) as $url) {
+        $p = parse_url(rtrim($url, '/'));
+        if (!is_array($p) || !in_array($p['scheme'] ?? '', ['http', 'https'], true) || !preg_match('/^[a-z0-9.-]+$/i', $p['host'] ?? '')) continue;
+        $origenes[] = $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . (int) $p['port'] : '');
+    }
+    return array_values(array_unique($origenes));
+}
+
+/** Primer origen de la intranet, o '' si no hay ninguno válido */
 function origen_intranet(): string
 {
-    $p = parse_url(INTRANET_URL);
-    if (!is_array($p) || !in_array($p['scheme'] ?? '', ['http', 'https'], true) || !preg_match('/^[a-z0-9.-]+$/i', $p['host'] ?? '')) return '';
-    return $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . (int) $p['port'] : '');
+    return origenes_intranet()[0] ?? '';
 }
 
 // frame-ancestors reemplaza a X-Frame-Options en los navegadores: solo la web y la intranet pueden incrustarla
 if (PHP_SAPI !== 'cli' && !headers_sent()) {
-    $origen = origen_intranet();
-    header("Content-Security-Policy: frame-ancestors 'self'" . ($origen !== '' ? ' ' . $origen : ''));
+    $origenes = origenes_intranet();
+    header("Content-Security-Policy: frame-ancestors 'self'" . ($origenes ? ' ' . implode(' ', $origenes) : ''));
 }
 
 // ---------------------------------------------------------------------------
