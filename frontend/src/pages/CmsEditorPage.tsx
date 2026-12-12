@@ -23,7 +23,7 @@ import {
   ACCIONES_HISTORIAL, bloqueNuevo, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, TIPOS_BLOQUE,
   PALETAS, VARIANTES_BLOQUE,
 } from '@/lib/cms';
-import { useOrigenWeb } from '@/api/sitios';
+import { useOrigenWeb, useSitioActual } from '@/api/sitios';
 
 type Destino = { valor: string; nombre: string };
 
@@ -746,7 +746,7 @@ function VistaEnVivo({ clave, contenido, aviso, canal, onInventario }: {
           <button type="button" onClick={() => setCelular(false)} className={`flex items-center gap-1 rounded-md px-2 py-1 ${!celular ? 'bg-white shadow-sm' : 'text-slate-500'}`}><Laptop className="size-3.5" />Computadora</button>
           <button type="button" onClick={() => setCelular(true)} className={`flex items-center gap-1 rounded-md px-2 py-1 ${celular ? 'bg-white shadow-sm' : 'text-slate-500'}`}><Smartphone className="size-3.5" />Celular</button>
         </div>
-        {marcos[activo] && <a href={marcos[activo]!} target="_blank" rel="noopener noreferrer" title="Abrir en una pestaña nueva" className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><ExternalLink className="size-4" /></a>}
+        {marcos[activo] && <a href={marcos[activo]!} target="_blank" rel="noopener noreferrer" title="Abrir la vista previa (con tus cambios) en una pestaña nueva" className="inline-flex size-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><ExternalLink className="size-4" /></a>}
       </div>
       {error ? (
         <p className="border-b border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">{error}</p>
@@ -809,6 +809,7 @@ export default function CmsEditorPage() {
   const { confirm, dialog } = useConfirm();
   const guardar = useGuardarCms();
   const accion = useAccionCms();
+  const { webUrl } = useSitioActual();
   const [base, setBase] = useState<DocumentoCms | null>(null);
   const [contenido, setContenido] = useState<ContenidoCms | null>(null);
   const [verHistorial, setVerHistorial] = useState(false);
@@ -865,6 +866,8 @@ export default function CmsEditorPage() {
   const aceptar = (d: DocumentoCms) => { setBase(d); setContenido(structuredClone(d.borrador)); };
   const estado = ESTADOS[estadoDocumento(base)];
   const hayAlgoQuePublicar = ['pendiente', 'sin-publicar'].includes(estadoDocumento(base));
+  // Lo que ven los visitantes (no la vista previa): la página, o la portada para el diseño y las plantillas
+  const urlEnLaWeb = `${webUrl}/${esPagina(base) ? enlacePagina(base.borrador.slug) : ''}`;
   const paginas = (docs.data ?? []).filter(esPagina)
     .map((d) => ({ slug: d.borrador.slug, nombre: PAGINAS_FIJAS[d.borrador.slug]?.nombre ?? d.borrador.titulo, publicada: !!d.publicado || ORDEN_PAGINAS.includes(d.borrador.slug) }))
     .sort((a, b) => (ORDEN_PAGINAS.indexOf(a.slug) + 100) % 100 - (ORDEN_PAGINAS.indexOf(b.slug) + 100) % 100);
@@ -884,7 +887,7 @@ export default function CmsEditorPage() {
     message: `Todos los visitantes verán «${nombreDocumento(base)}» tal como aparece a la derecha.`,
     confirmText: 'Publicar',
     tone: 'primary',
-    onConfirm: async () => { aceptar(await accion.mutateAsync({ clave, version: base.version, accion: 'publicar' })); toast.success('¡Listo! Ya se ve en la web.'); },
+    onConfirm: async () => { aceptar(await accion.mutateAsync({ clave, version: base.version, accion: 'publicar' })); toast.success('¡Listo! Ya se ve en la web.', { action: { label: 'Ver en la web', onClick: () => window.open(urlEnLaWeb, '_blank', 'noopener') } }); },
   });
   const onRetirar = () => confirm({
     title: 'Quitar de la web',
@@ -933,7 +936,12 @@ export default function CmsEditorPage() {
           ) : base.version === 0 ? (
             <span className="text-sm text-slate-500">Haz un cambio para empezar</span>
           ) : (
-            <span className="flex items-center gap-1.5 text-sm font-medium text-green-700"><CheckCircle2 className="size-4" />Al día con la web</span>
+            <span className="flex items-center gap-3 text-sm font-medium text-green-700">
+              <span className="flex items-center gap-1.5"><CheckCircle2 className="size-4" />Al día con la web</span>
+              <a href={urlEnLaWeb} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 font-semibold text-brand-700 underline underline-offset-2 sm:min-h-0">
+                Ver en la web<ExternalLink className="size-3.5" />
+              </a>
+            </span>
           )}
         </div>
       </header>

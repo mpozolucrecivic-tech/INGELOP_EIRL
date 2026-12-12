@@ -161,7 +161,7 @@ function cms_bloque_html(array $b): string
 function cms_renderizar(array $doc): void
 {
     // Fuera del editor de la intranet (enlace abierto en otra pestaña) se avisa que es un borrador
-    if (isset($_GET['vista_previa'])) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa del borrador · este contenido todavía no está publicado.</p></div>';
+    if (isset($_GET['vista_previa'])) echo '<div class="contenedor aviso-borrador" role="status"><p class="alerta">Vista previa: así se verá la página con los cambios guardados en la intranet. Los visitantes ven la versión publicada.</p></div>';
     $GLOBALS['CMS_TITULO_PRINCIPAL'] = true;
     foreach (($doc['bloques'] ?? []) as $b) {
         if (!($b['visible'] ?? false)) continue;
