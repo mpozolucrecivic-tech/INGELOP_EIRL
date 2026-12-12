@@ -45,6 +45,7 @@ export default function AjustesTab({ proyecto }: { proyecto: ProyectoDetalle }) 
             ['Inicio', formatFecha(proyecto.fechaInicio)],
             ['Fin', formatFecha(proyecto.fechaFin)],
             ['Monto del contrato', formatSoles(proyecto.montoContrato)],
+            ['Costo previsto', proyecto.costoPrevisto ? formatSoles(proyecto.costoPrevisto) : 'Sin definir'],
             ['Responsable', proyecto.responsable.nombre],
           ].map(([k, v]) => (
             <div key={k}>

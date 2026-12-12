@@ -1,14 +1,21 @@
 import type { Request, Response } from 'express';
+import { Rol } from '../../generated/prisma/client';
 import * as proyectosService from './proyectos.service';
 import * as avisos from '../notificaciones/notificaciones.eventos';
 import type { ListarProyectosQuery } from './proyectos.schema';
 
+/** El costo previsto sale de la cotización: el equipo técnico no lo ve */
+function segunRol<T extends object>(req: Request, proyecto: T): T {
+  return req.usuario.rol === Rol.ADMIN ? proyecto : { ...proyecto, costoPrevisto: undefined, cotizacion: undefined };
+}
+
 export async function listar(req: Request, res: Response) {
-  res.json(await proyectosService.listar(req.usuario, req.query as unknown as ListarProyectosQuery));
+  const proyectos = await proyectosService.listar(req.usuario, req.query as unknown as ListarProyectosQuery);
+  res.json(proyectos.map((p) => segunRol(req, p)));
 }
 
 export async function obtener(req: Request, res: Response) {
-  res.json(await proyectosService.obtener(Number(req.params.id)));
+  res.json(segunRol(req, await proyectosService.obtener(Number(req.params.id))));
 }
 
 export async function crear(req: Request, res: Response) {

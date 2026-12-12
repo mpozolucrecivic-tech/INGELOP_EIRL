@@ -50,19 +50,23 @@ define('EMPRESA', array_merge([
     'nombre_corto' => $marca['nombre'], 'descripcion' => $marca['descripcion'],
 ] : [])));
 
-/** Especialidades inscritas en el RNP del OSCE como consultor de obras (categoría entre paréntesis) */
-const ESPECIALIDADES_OSCE = [
-    ['icono' => 'edificio',   'nombre' => 'Obras urbanas, edificaciones y afines',                        'categoria' => 'C',
+/**
+ * Especialidades inscritas en el RNP del OSCE como consultor de obras. Los nombres y textos son fijos; qué
+ * especialidades y con qué categoría llegan de la intranet (Empresa → RNP y experiencia). Sin API ni copia de
+ * respaldo se usan las categorías de abajo.
+ */
+define('ESPECIALIDADES_OSCE', especialidades_vigentes([
+    ['rubro' => 'EDIFICACIONES', 'icono' => 'edificio',   'nombre' => 'Obras urbanas, edificaciones y afines',                        'categoria' => 'C',
      'texto' => 'Instituciones educativas, establecimientos de salud, locales municipales, viviendas, habilitaciones urbanas y espacios públicos.'],
-    ['icono' => 'agua',       'nombre' => 'Obras de saneamiento y afines',                                'categoria' => 'C',
+    ['rubro' => 'SANEAMIENTO', 'icono' => 'agua',       'nombre' => 'Obras de saneamiento y afines',                                'categoria' => 'C',
      'texto' => 'Sistemas de agua potable, redes de alcantarillado, plantas de tratamiento y drenaje pluvial.'],
-    ['icono' => 'via',        'nombre' => 'Obras viales, puertos y afines',                               'categoria' => 'B',
+    ['rubro' => 'VIALES', 'icono' => 'via',        'nombre' => 'Obras viales, puertos y afines',                               'categoria' => 'B',
      'texto' => 'Pistas, veredas, pavimentos, caminos vecinales, puentes y señalización vial.'],
-    ['icono' => 'rayo',       'nombre' => 'Obras electromecánicas, energéticas, telecomunicaciones y afines', 'categoria' => 'A',
+    ['rubro' => 'ELECTROMECANICAS', 'icono' => 'rayo',       'nombre' => 'Obras electromecánicas, energéticas, telecomunicaciones y afines', 'categoria' => 'A',
      'texto' => 'Redes de distribución eléctrica, alumbrado público, subsistemas de utilización e instalaciones electromecánicas.'],
-    ['icono' => 'represa',    'nombre' => 'Obras de represas, irrigaciones y afines',                     'categoria' => 'A',
+    ['rubro' => 'REPRESAS_IRRIGACIONES', 'icono' => 'represa',    'nombre' => 'Obras de represas, irrigaciones y afines',                     'categoria' => 'A',
      'texto' => 'Canales de riego, bocatomas, reservorios y obras de defensa ribereña.'],
-];
+]));
 
 define('SERVICIOS', servicios_publicados([
     ['slug' => 'preinversion', 'icono' => 'lupa',     'titulo' => 'Estudios de preinversión',
@@ -88,7 +92,7 @@ define('SERVICIOS', servicios_publicados([
 /**
  * Proyectos realizados: se gestionan en la intranet (Página web → Proyectos realizados).
  * Si no hay ninguno, la página "Proyectos" muestra los tipos de proyecto que desarrolla la empresa.
- * Devuelve: [['titulo', 'cliente', 'ubicacion', 'anio', 'servicio', 'imagen'], ...]
+ * Devuelve: [['titulo', 'cliente', 'ubicacion', 'anio', 'servicio', 'rubro', 'imagen'], ...]
  */
 function proyectos_realizados(): array
 {
@@ -104,6 +108,7 @@ function proyectos_realizados(): array
             'ubicacion' => (string) ($p['ubicacion'] ?? ''),
             'anio'      => (string) ($p['anio'] ?? ''),
             'servicio'  => (string) ($p['servicio'] ?? ''),
+            'rubro'     => (string) ($p['rubro'] ?? ''),
             // La foto la sirve la API (ruta pública); fotoUrl es relativa a API_URL
             'imagen'    => !empty($p['fotoUrl']) ? API_URL . $p['fotoUrl'] : '',
         ];
@@ -173,6 +178,31 @@ function servicios_publicados(array $fijos): array
     ], $web['servicios']);
 }
 
+/** Especialidades del RNP vigentes según la intranet, con su categoría. Si la API no las manda (o es otra web), las fijas. */
+function especialidades_vigentes(array $fijas): array
+{
+    $rnp = contenido_web()['rnp'] ?? null;
+    if (!is_array($rnp)) return $fijas;
+    $categorias = [];
+    foreach ($rnp as $i) if (is_array($i) && preg_match('/^[A-D]$/', (string) ($i['categoria'] ?? ''))) $categorias[(string) ($i['rubro'] ?? '')] = (string) $i['categoria'];
+    $vigentes = [];
+    foreach ($fijas as $e) if (isset($categorias[$e['rubro']])) $vigentes[] = array_merge($e, ['categoria' => $categorias[$e['rubro']]]);
+    return $vigentes;
+}
+
+/** Tamaño máximo (MB) del PDF que se puede adjuntar en el formulario: el mismo límite que aplica la API */
+function adjunto_max_mb(): int
+{
+    $mb = contenido_web()['adjuntoMaxMb'] ?? null;
+    return is_numeric($mb) && $mb > 0 ? (int) $mb : 10;
+}
+
+/** Página propia de un servicio: qué entrega, para quién y los proyectos hechos */
+function servicio_url(array $s): string
+{
+    return 'servicio.php?slug=' . rawurlencode($s['slug']);
+}
+
 /** Foto del servicio: la subida desde la intranet o, si no hay, la de assets/img/fotos/servicio-<slug>.webp */
 function foto_servicio(array $s): string
 {
@@ -185,20 +215,27 @@ function foto_servicio(array $s): string
 function tipos_de_obra(): array
 {
     return [
-        ['icono' => 'edificio', 'titulo' => 'Edificaciones', 'ejemplos' => ['Instituciones educativas', 'Establecimientos de salud', 'Locales municipales y comunales', 'Viviendas y edificios multifamiliares']],
-        ['icono' => 'agua',     'titulo' => 'Saneamiento',   'ejemplos' => ['Agua potable', 'Alcantarillado sanitario', 'Plantas de tratamiento', 'Drenaje pluvial']],
-        ['icono' => 'via',      'titulo' => 'Vías',          'ejemplos' => ['Pistas y veredas', 'Pavimentos', 'Caminos vecinales', 'Señalización']],
-        ['icono' => 'rayo',     'titulo' => 'Electromecánicas', 'ejemplos' => ['Redes de distribución', 'Alumbrado público', 'Subsistemas de utilización']],
-        ['icono' => 'represa',  'titulo' => 'Riego',         'ejemplos' => ['Canales', 'Bocatomas', 'Reservorios', 'Defensas ribereñas']],
+        ['rubro' => 'EDIFICACIONES', 'icono' => 'edificio', 'titulo' => 'Edificaciones', 'ejemplos' => ['Instituciones educativas', 'Establecimientos de salud', 'Locales municipales y comunales', 'Viviendas y edificios multifamiliares']],
+        ['rubro' => 'SANEAMIENTO', 'icono' => 'agua',     'titulo' => 'Saneamiento',   'ejemplos' => ['Agua potable', 'Alcantarillado sanitario', 'Plantas de tratamiento', 'Drenaje pluvial']],
+        ['rubro' => 'VIALES', 'icono' => 'via',      'titulo' => 'Vías',          'ejemplos' => ['Pistas y veredas', 'Pavimentos', 'Caminos vecinales', 'Señalización']],
+        ['rubro' => 'ELECTROMECANICAS', 'icono' => 'rayo',     'titulo' => 'Electromecánicas', 'ejemplos' => ['Redes de distribución', 'Alumbrado público', 'Subsistemas de utilización']],
+        ['rubro' => 'REPRESAS_IRRIGACIONES', 'icono' => 'represa',  'titulo' => 'Riego',         'ejemplos' => ['Canales', 'Bocatomas', 'Reservorios', 'Defensas ribereñas']],
     ];
 }
 
+/** Tipo de obra según la especialidad elegida en la intranet; '' si el proyecto todavía no la tiene */
+function tipo_por_rubro(array $p): string
+{
+    return array_column(tipos_de_obra(), 'titulo', 'rubro')[$p['rubro'] ?? ''] ?? '';
+}
+
 /**
- * Tipo de obra de un proyecto (Edificaciones, Saneamiento, Vías, Electromecánicas o Riego), deducido de las
- * palabras de su título y su servicio. Los proyectos de la intranet no traen este dato: si no se reconoce, ''.
+ * Tipo de obra de un proyecto (Edificaciones, Saneamiento, Vías, Electromecánicas o Riego): el de su especialidad.
+ * Solo si todavía no la tiene se deduce de las palabras de su título y su servicio; si no se reconoce, ''.
  */
 function tipo_de_obra_de(array $p): string
 {
+    if (($tipo = tipo_por_rubro($p)) !== '') return $tipo;
     $claves = [
         'Edificaciones'    => ['educativ', 'colegio', 'escuela', 'salud', 'hospital', 'posta', 'local', 'edific', 'vivienda', 'multifamiliar', 'mercado', 'estadio', 'losa', 'coliseo', 'iglesia', 'comunal', 'municipal'],
         'Saneamiento'      => ['agua', 'alcantarill', 'desag', 'saneamiento', 'tratamiento', 'drenaje', 'pluvial', 'ptar'],

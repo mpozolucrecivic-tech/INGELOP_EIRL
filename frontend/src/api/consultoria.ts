@@ -17,6 +17,8 @@ const ck = {
 export const usePlanos = (proyectoId: number, filtros: { especialidad?: Especialidad; estado?: EstadoRevision } = {}) =>
   useQuery({
     queryKey: [...ck.planos(proyectoId), filtros],
+    // Al cambiar el filtro se sigue viendo la lista anterior, solo si es del mismo proyecto
+    placeholderData: (anterior, consulta) => (consulta?.queryKey[1] === proyectoId ? anterior : undefined),
     queryFn: async () => (await api.get<Plano[]>(`/proyectos/${proyectoId}/planos`, { params: filtros })).data,
   });
 
@@ -153,13 +155,15 @@ export const useEliminarPresupuesto = (proyectoId: number) =>
 
 // ---------------- Entregables ----------------
 
-export const useEntregables = (proyectoId: number) =>
+export const useEntregables = (proyectoId: number, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ck.entregables(proyectoId),
     queryFn: async () => (await api.get<Entregable[]>(`/proyectos/${proyectoId}/entregables`)).data,
   });
 
 export interface EntregableInput {
+  especialidad?: Especialidad | null;
   nombre?: string;
   descripcion?: string | null;
   fechaLimite?: string | null;
@@ -168,7 +172,7 @@ export interface EntregableInput {
   estado?: EstadoRevision;
 }
 
-const invalidarEntregables = (p: number) => [ck.entregables(p), keys.dashboardProyecto(p), keys.dashboardGeneral];
+const invalidarEntregables = (p: number) => [ck.entregables(p), keys.dashboardProyecto(p), keys.dashboardGeneral, ['cobros'], ['vencimientos']];
 
 export const useCrearEntregable = (proyectoId: number) =>
   useApiMutation({
@@ -188,6 +192,20 @@ export const useActualizarEntregable = (proyectoId: number) =>
   useApiMutation({
     fn: async ({ id, ...data }: EntregableInput & { id: number }) => (await api.patch<Entregable>(`/entregables/${id}`, data)).data,
     invalidate: invalidarEntregables(proyectoId),
+  });
+
+export type EntidadInput =
+  | { estado: 'PRESENTADO'; fechaPresentacion: string }
+  | { estado: 'OBSERVADO' }
+  | { estado: 'CONFORME'; fechaConformidad: string; documentoConformidad: string | null }
+  | { estado: 'PENDIENTE' };
+
+/** Lo que pasó con el entregable ante la entidad. Devuelve el cobro que ya se puede facturar, si lo hay */
+export const useRegistrarEntidad = (proyectoId: number) =>
+  useApiMutation({
+    fn: async ({ id, datos }: { id: number; datos: EntidadInput }) => (await api.post<Entregable & { cobroPorFacturar: number | null }>(`/entregables/${id}/entidad`, datos)).data,
+    invalidate: [...invalidarEntregables(proyectoId), ['contrato', proyectoId]],
+    exito: (e) => (e.estadoEntidad === 'CONFORME' ? 'Conformidad registrada' : e.estadoEntidad === 'PRESENTADO' ? 'Presentación registrada' : e.estadoEntidad === 'OBSERVADO' ? 'Marcado como observado' : 'Registro deshecho'),
   });
 
 export const useEliminarEntregable = (proyectoId: number) =>

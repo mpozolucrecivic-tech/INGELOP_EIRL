@@ -161,3 +161,27 @@ export const uploadCorrespondencia = crearUpload({
   validar: (_file, ext) =>
     EXTENSIONES_DOCUMENTO.includes(ext) ? null : `Formato no permitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, imágenes o ZIP`,
 });
+
+/** Términos de referencia que adjunta un cliente en el formulario de la web: <UPLOAD_DIR>/mensajes/, solo PDF */
+export const uploadTdrMensaje = crearUpload({
+  carpeta: () => 'mensajes',
+  validar: (_file, ext) => (ext === '.pdf' ? null : 'Adjunta los términos de referencia en PDF.'),
+});
+
+/** TDR y anexos de una cotización: <UPLOAD_DIR>/cotizaciones/<id>/, mismos formatos que los documentos */
+export const uploadAdjuntoCotizacion = crearUpload({
+  carpeta: (req) => path.join('cotizaciones', String(Number(req.params.id))),
+  validar: (_file, ext) =>
+    EXTENSIONES_DOCUMENTO.includes(ext) ? null : `Formato no permitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, imágenes o ZIP`,
+});
+
+// ---------- Capacidad para postular ----------
+
+const soloDocumentos = (_file: Express.Multer.File, ext: string) =>
+  EXTENSIONES_DOCUMENTO.includes(ext) ? null : `Formato no permitido (${ext || 'sin extensión'}). Use PDF, Word, Excel, imágenes o ZIP`;
+
+/** Conformidades y constancias de servicios prestados: <UPLOAD_DIR>/empresa/experiencias/ */
+export const uploadExperiencia = crearUpload({ carpeta: () => path.join('empresa', 'experiencias'), validar: soloDocumentos });
+
+/** Ficha RUC, vigencia de poder, constancia del RNP…: <UPLOAD_DIR>/empresa/documentos/ */
+export const uploadDocumentoEmpresa = crearUpload({ carpeta: () => path.join('empresa', 'documentos'), validar: soloDocumentos });

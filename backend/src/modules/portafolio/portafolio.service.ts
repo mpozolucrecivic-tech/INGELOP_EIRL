@@ -1,3 +1,4 @@
+import { ZodError } from 'zod';
 import type { ProyectoWeb } from '../../generated/prisma/client';
 import { prisma } from '../../config/prisma';
 import { storage, toStorageKey } from '../../config/storage';
@@ -14,7 +15,11 @@ const orden = [{ orden: 'asc' as const }, { id: 'asc' as const }];
 
 /** Web pública: solo los activos, en el orden definido */
 export async function listarPublicos(sitioId: number) {
-  return (await prisma.proyectoWeb.findMany({ where: { sitioId, activo: true }, orderBy: orden })).map(aPublico);
+  return (await prisma.proyectoWeb.findMany({ where: { sitioId, activo: true }, orderBy: orden })).map((p) => {
+    // El registro interno del que salió no le interesa a la web
+    const { experienciaId: _experienciaId, ...publico } = aPublico(p);
+    return publico;
+  });
 }
 
 /** Intranet (ADMIN): todos, incluidos los ocultos */
@@ -29,13 +34,24 @@ async function buscar(id: number, sitioId?: number) {
   return proyecto;
 }
 
+/** Un servicio acreditado se publica una sola vez */
+async function assertExperiencia(experienciaId: number | null | undefined, proyectoId?: number) {
+  if (!experienciaId) return;
+  const invalido = (message: string) => new ZodError([{ code: 'custom', path: ['body', 'experienciaId'], message }]);
+  const e = await prisma.experienciaAcreditada.findUnique({ where: { id: experienciaId }, select: { proyectoWeb: { select: { id: true, titulo: true } } } });
+  if (!e) throw invalido('El servicio acreditado no existe');
+  if (e.proyectoWeb && e.proyectoWeb.id !== proyectoId) throw AppError.conflict(`Ese servicio ya está en la web como «${e.proyectoWeb.titulo}»`);
+}
+
 export async function crear(sitioId: number, data: CrearProyectoWebInput) {
+  await assertExperiencia(data.experienciaId);
   const ordenFinal = data.orden ?? ((await prisma.proyectoWeb.aggregate({ where: { sitioId }, _max: { orden: true } }))._max.orden ?? 0) + 1;
   return aPublico(await prisma.proyectoWeb.create({ data: { ...data, sitioId, orden: ordenFinal } }));
 }
 
 export async function actualizar(sitioId: number, id: number, data: ActualizarProyectoWebInput) {
   await buscar(id, sitioId);
+  await assertExperiencia(data.experienciaId, id);
   return aPublico(await prisma.proyectoWeb.update({ where: { id }, data }));
 }
 

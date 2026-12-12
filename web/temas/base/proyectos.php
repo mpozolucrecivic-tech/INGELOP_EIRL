@@ -7,7 +7,13 @@ $descripcion = 'Proyectos de edificaciones, saneamiento, vías, obras electromec
 require RAIZ_WEB . '/includes/header.php';
 
 // Proyectos realizados (se gestionan en la intranet)
-$proyectos = proyectos_realizados();
+$todos = proyectos_realizados();
+
+// Filtro por especialidad (?tipo=…), sin JavaScript. Solo cuenta la especialidad elegida en la intranet: los
+// proyectos que aún no la tienen se ven en «Todos».
+$porTipo = array_count_values(array_filter(array_map('tipo_por_rubro', $todos)));
+$filtro = is_string($_GET['tipo'] ?? null) && isset($porTipo[$_GET['tipo']]) ? $_GET['tipo'] : '';
+$proyectos = $filtro === '' ? $todos : array_values(array_filter($todos, fn ($p) => tipo_por_rubro($p) === $filtro));
 
 // Tipos de proyecto por especialidad (se muestran mientras no haya proyectos realizados publicados)
 $tipos = tipos_de_obra();
@@ -27,29 +33,24 @@ $tipos = tipos_de_obra();
 <?php fin_parte(); ?>
 
 <?php parte('lista'); ?>
-<section class="seccion"<?= seccion('lista', 'Proyectos realizados') ?>>
+<section class="seccion" id="obras"<?= seccion('lista', 'Proyectos realizados') ?>>
     <div class="contenedor">
-        <?php if ($proyectos): ?>
+        <?php if ($todos): ?>
             <div class="seccion__cabecera" data-revelar>
                 <p class="etiqueta"><?= txt('lista.etiqueta', 'Proyectos realizados', 'Texto pequeño de arriba') ?></p>
                 <h2><?= txt('lista.titulo', 'Obras que respaldan nuestra *experiencia*', 'Título') ?></h2>
             </div>
+            <?php if (count($porTipo) > 1 || (count($porTipo) === 1 && array_sum($porTipo) < count($todos))): ?>
+                <nav class="filtro" aria-label="Filtrar por especialidad">
+                    <a href="proyectos.php#obras"<?= $filtro === '' ? ' aria-current="true"' : '' ?>>Todos <span><?= count($todos) ?></span></a>
+                    <?php foreach ($tipos as $t): if (!isset($porTipo[$t['titulo']])) continue; ?>
+                        <a href="proyectos.php?tipo=<?= e(rawurlencode($t['titulo'])) ?>#obras"<?= $filtro === $t['titulo'] ? ' aria-current="true"' : '' ?>><?= e($t['titulo']) ?> <span><?= $porTipo[$t['titulo']] ?></span></a>
+                    <?php endforeach; ?>
+                </nav>
+            <?php endif; ?>
             <div class="tarjetas tarjetas--3" data-revelar-grupo>
                 <?php foreach ($proyectos as $p): ?>
-                    <article class="proyecto">
-                        <?php if (!empty($p['imagen'])): ?>
-                            <img class="proyecto__imagen" src="<?= e($p['imagen']) ?>" alt="<?= e($p['titulo']) ?>" loading="lazy">
-                        <?php else: ?>
-                            <div class="proyecto__imagen proyecto__imagen--vacia" aria-hidden="true"><?= icono('edificio') ?></div>
-                        <?php endif; ?>
-                        <div class="proyecto__cuerpo">
-                            <?php $meta = implode(' · ', array_filter([$p['servicio'], $p['anio']], fn ($v) => $v !== '')); ?>
-                            <?php if ($meta !== ''): ?><p class="proyecto__meta"><?= e($meta) ?></p><?php endif; ?>
-                            <h2><?= e($p['titulo']) ?></h2>
-                            <?php if ($p['cliente'] !== ''): ?><p><?= e($p['cliente']) ?></p><?php endif; ?>
-                            <?php if ($p['ubicacion'] !== ''): ?><p class="proyecto__lugar"><?= icono('mapa') ?> <?= e($p['ubicacion']) ?></p><?php endif; ?>
-                        </div>
-                    </article>
+                    <?php require tema_archivo('partes/proyecto.php'); ?>
                 <?php endforeach; ?>
             </div>
         <?php else: ?>

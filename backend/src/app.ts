@@ -34,6 +34,12 @@ import notificacionesRoutes from './modules/notificaciones/notificaciones.routes
 import eventosRoutes, { avisarCambios } from './modules/eventos/eventos.routes';
 import cobrosRoutes from './modules/cobros/cobros.routes';
 import contratoRoutes from './modules/contrato/contrato.routes';
+import cotizacionesRoutes from './modules/cotizaciones/cotizaciones.routes';
+import oportunidadesRoutes from './modules/oportunidades/oportunidades.routes';
+import parametrosRoutes from './modules/parametros/parametros.routes';
+import vencimientosRoutes from './modules/vencimientos/vencimientos.routes';
+import empresaRoutes from './modules/empresa/empresa.routes';
+import buscarRoutes from './modules/buscar/buscar.routes';
 
 export const app = express();
 
@@ -80,6 +86,12 @@ api.use(entregablesRoutes);
 api.use(gastosRoutes);
 api.use(cobrosRoutes);
 api.use(contratoRoutes);
+api.use(cotizacionesRoutes);
+api.use(oportunidadesRoutes);
+api.use(parametrosRoutes);
+api.use(vencimientosRoutes);
+api.use(empresaRoutes);
+api.use(buscarRoutes);
 api.use(evidenciasRoutes);
 api.use(etapasRoutes);
 api.use(documentosRoutes);

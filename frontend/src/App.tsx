@@ -27,7 +27,15 @@ const CmsPlantillasPage = lazy(() => import('@/pages/CmsPlantillasPage'));
 const MediosPage = lazy(() => import('@/pages/MediosPage'));
 const GastosEmpresaPage = lazy(() => import('@/pages/GastosEmpresaPage'));
 const MiCuentaPage = lazy(() => import('@/pages/MiCuentaPage'));
-const CobranzasPage = lazy(() => import('@/pages/CobranzasPage'));
+const CobrosPage = lazy(() => import('@/pages/CobrosPage'));
+const VencimientosPage = lazy(() => import('@/pages/VencimientosPage'));
+const OportunidadesPage = lazy(() => import('@/pages/OportunidadesPage'));
+const OportunidadPage = lazy(() => import('@/pages/oportunidad/OportunidadPage'));
+const CotizacionesPage = lazy(() => import('@/pages/CotizacionesPage'));
+const CotizacionPage = lazy(() => import('@/pages/cotizacion/CotizacionPage'));
+const CapacidadPage = lazy(() => import('@/pages/empresa/CapacidadPage'));
+const DocumentosEmpresaPage = lazy(() => import('@/pages/empresa/DocumentosEmpresaPage'));
+const AjustesPage = lazy(() => import('@/pages/AjustesPage'));
 const RecuperarContrasenaPage = lazy(() => import('@/pages/RecuperarContrasenaPage'));
 const RestablecerContrasenaPage = lazy(() => import('@/pages/RestablecerContrasenaPage'));
 
@@ -81,6 +89,7 @@ export default function App() {
           <Route index element={<InicioRoute />} />
           <Route path="/proyectos" element={<ProyectosPage />} />
           <Route path="/proyectos/:id/*" element={<ProyectoPage />} />
+          <Route path="/vencimientos" element={<VencimientosPage />} />
           <Route path="/mis-documentos" element={<DocumentosPage modo="mios" />} />
           <Route path="/ayuda" element={<AyudaPage />} />
           <Route path="/mi-cuenta" element={<MiCuentaPage />} />
@@ -93,7 +102,17 @@ export default function App() {
             <Route path="/usuarios" element={<UsuariosPage />} />
             <Route path="/clientes" element={<ClientesPage />} />
             <Route path="/gastos-empresa" element={<GastosEmpresaPage />} />
-            <Route path="/cobranzas" element={<CobranzasPage />} />
+            <Route path="/oportunidades" element={<OportunidadesPage />} />
+            <Route path="/oportunidades/:id" element={<OportunidadPage />} />
+            <Route path="/cotizaciones" element={<CotizacionesPage />} />
+            <Route path="/cotizaciones/:id" element={<CotizacionPage />} />
+            <Route path="/cobros" element={<CobrosPage />} />
+            <Route path="/cobranzas" element={<Navigate to="/cobros" replace />} />
+            <Route path="/empresa" element={<Navigate to="/empresa/capacidad" replace />} />
+            <Route path="/empresa/capacidad" element={<CapacidadPage />} />
+            <Route path="/empresa/documentos" element={<DocumentosEmpresaPage />} />
+            <Route path="/ajustes" element={<AjustesPage />} />
+            <Route path="/configuracion" element={<Navigate to="/ajustes" replace />} />
             <Route path="/servicios" element={<ServiciosPage />} />
             <Route path="/mensajes" element={<MensajesPage />} />
             <Route path="/auditoria" element={<AuditoriaPage />} />

@@ -39,7 +39,7 @@
 .diseno-editorial :is(.portada__acciones, .portada__chips) { justify-content: center; }
 .diseno-editorial .metricas { margin-inline: auto; }
 .diseno-editorial .portada .resaltado { color: var(--pizarra-900); font-style: italic; }
-.diseno-editorial .etiqueta, .diseno-editorial .portada .etiqueta { background: none; border: 0; padding: 0; color: var(--pizarra-500); letter-spacing: 0.2em; }
+.diseno-editorial .etiqueta, .diseno-editorial .portada .etiqueta { background: none; border: 0; padding: 0; color: var(--pizarra-600); letter-spacing: 0.2em; }
 .diseno-editorial .etiqueta::before { display: none; }
 .diseno-editorial .resaltado { color: inherit; font-style: italic; }
 .diseno-editorial .boton { border-radius: 999px; }
@@ -52,3 +52,10 @@
 .diseno-editorial .seccion--oscura, .diseno-editorial .cta__caja, .diseno-editorial .cifras, .diseno-editorial .siguientes { background: #1f1d1a; }
 .diseno-editorial .cta__caja::after { display: none; }
 @media (max-width: 700px) { .diseno-editorial .portada__foto { height: 220px; } }
+
+/* Contraste: texto suave más oscuro sobre el papel; etiquetas claras sobre los fondos oscuros */
+.diseno-editorial { --texto-suave: var(--pizarra-600); }
+.diseno-editorial :is(.franja, .cta, .encabezado, .seccion__cabecera--claro) .etiqueta { color: var(--marca-100); }
+/* La tarjeta destacada recupera su fondo oscuro (el blanco de las tarjetas la dejaba sin contraste) */
+.diseno-editorial .tarjeta--destacada { background: #1f1d1a; }
+.diseno-editorial .tarjeta--destacada .boton { background: #fff; color: var(--pizarra-900); }

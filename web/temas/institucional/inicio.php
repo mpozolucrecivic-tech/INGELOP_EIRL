@@ -20,7 +20,7 @@ $descargas = descargas_web();
             <h1><?= txt('portada.titulo', 'Ingeniería y arquitectura para obras que *transforman Lambayeque*', 'Título grande') ?></h1>
             <p class="in-portada__lead"><?= txt('portada.texto', 'Elaboramos estudios de preinversión, expedientes técnicos y proyectos de arquitectura e ingeniería, y supervisamos su ejecución para entidades públicas, empresas y familias del norte del Perú.', 'Texto', true) ?></p>
             <div class="in-acciones">
-                <a class="boton boton--primario" href="contacto.php"><?= txt('portada.boton1', 'Solicitar una cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
+                <a class="boton boton--primario" href="contacto.php"><?= txt('portada.boton1', 'Solicitar cotización', 'Botón principal') ?> <?= icono('flecha') ?></a>
                 <a class="boton boton--contorno" href="servicios.php"><?= txt('portada.boton2', 'Ver servicios', 'Segundo botón') ?></a>
             </div>
         </div>
@@ -115,9 +115,9 @@ $descargas = descargas_web();
             <?php foreach (array_slice(SERVICIOS, 0, 6) as $s): ?>
                 <article>
                     <span class="in-tabla__icono"><?= icono($s['icono']) ?></span>
-                    <h3><?= e($s['titulo']) ?></h3>
+                    <h3><a class="servicio-enlace" href="<?= e(servicio_url($s)) ?>"><?= e($s['titulo']) ?></a></h3>
                     <p><?= e($s['resumen']) ?></p>
-                    <a class="enlace" href="servicios.php#<?= e($s['slug']) ?>">Más información <?= icono('flecha') ?></a>
+                    <a class="enlace" href="<?= e(servicio_url($s)) ?>">Más información <?= icono('flecha') ?></a>
                 </article>
             <?php endforeach; ?>
         </div>
@@ -183,7 +183,7 @@ $descargas = descargas_web();
             <h2><?= txt('llamado.titulo', '¿Tienes un proyecto *en mente*?', 'Título') ?></h2>
             <p><?= txt('llamado.texto', 'Cuéntanos qué necesitas y te enviamos una propuesta técnica y económica.', 'Texto', true) ?></p>
         </div>
-        <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Escríbenos', 'Botón') ?> <?= icono('flecha') ?></a>
+        <a class="boton boton--primario" href="contacto.php"><?= txt('llamado.boton', 'Solicitar cotización', 'Botón') ?> <?= icono('flecha') ?></a>
     </div>
 </section>
 <?php fin_parte(); ?>

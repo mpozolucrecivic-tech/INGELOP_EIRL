@@ -8,7 +8,7 @@ export const enlaceSchema = z.string().trim().max(500).refine(
 );
 export const bloqueSchema = z.object({
   id: z.string().min(1).max(80),
-  tipo: z.enum(['texto', 'servicios', 'portafolio', 'contacto']),
+  tipo: z.enum(['texto', 'servicios', 'portafolio', 'credibilidad', 'contacto']),
   visible: z.boolean().default(true),
   titulo: z.string().trim().max(200).default(''),
   texto: z.string().trim().max(10000).default(''),

@@ -36,7 +36,7 @@ export default function RecuperarContrasenaPage() {
       {opciones.isLoading ? (
         <Spinner />
       ) : !opciones.data?.recuperacionContrasena ? (
-        <Aviso tono="info">La recuperación por correo no está disponible. Pide a la jefatura que te asigne una contraseña nueva desde «Accesos».</Aviso>
+        <Aviso tono="info">La recuperación por correo no está disponible. Pide a la jefatura que te asigne una contraseña nueva desde «Usuarios».</Aviso>
       ) : enviado ? (
         <div className="space-y-3">
           <Aviso tono="exito">{enviado}</Aviso>

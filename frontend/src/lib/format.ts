@@ -1,4 +1,4 @@
-import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion } from '@/types/api';
+import type { CategoriaGasto, Rol, Especialidad, EstadoActividad, EstadoProyecto, EstadoRevision, RubroObra, TipoCliente, TipoEvidencia, TipoMensaje, EstadoMensaje, TipoServicio, TipoEtapa, EstadoEtapa, CategoriaDocumento, EstadoCobro, TipoGarantia, EstadoGarantia, EstadoObservacion, TipoCorrespondencia, EstadoAmpliacion, EstadoCotizacion, EstadoOportunidad, OrigenOportunidad, MotivoPerdida, TipoCobro, TipoPartida, EstadoEntidad, TipoVencimiento } from '@/types/api';
 
 const soles = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 });
 const solesCorto = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', notation: 'compact', maximumFractionDigits: 1 });
@@ -89,6 +89,9 @@ export const RUBRO_OBRA: Record<RubroObra, string> = {
   REPRESAS_IRRIGACIONES: 'Represas e irrigaciones',
 };
 
+/** De menor a mayor [por confirmar con la normativa vigente] */
+export const CATEGORIAS_RNP = ['A', 'B', 'C', 'D'] as const;
+
 export const TIPO_CLIENTE: Record<TipoCliente, string> = {
   MUNICIPALIDAD: 'Municipalidad',
   GOBIERNO_REGIONAL: 'Gobierno regional',
@@ -97,7 +100,7 @@ export const TIPO_CLIENTE: Record<TipoCliente, string> = {
 };
 
 export const TIPO_MENSAJE: Record<TipoMensaje, { label: string; color: 'slate' | 'blue' }> = {
-  CONTACTO: { label: 'Contacto', color: 'slate' },
+  CONTACTO: { label: 'Cotización o contacto', color: 'slate' },
   CONSULTA_TECNICA: { label: 'Consulta técnica', color: 'blue' },
 };
 
@@ -141,14 +144,15 @@ export const ESPECIALIDAD: Record<Especialidad, { label: string; prefijo: string
 export const ESTADO_REVISION: Record<EstadoRevision, { label: string; color: 'slate' | 'blue' | 'amber' | 'green' | 'red' }> = {
   BORRADOR: { label: 'Borrador', color: 'slate' },
   EN_REVISION: { label: 'En revisión', color: 'blue' },
-  OBSERVADO: { label: 'Observado', color: 'red' },
+  // «Revisión interna»: la devolución de la jefatura no se confunde con una observación de la entidad
+  OBSERVADO: { label: 'Revisión interna: observada', color: 'red' },
   APROBADO: { label: 'Aprobado', color: 'green' },
 };
 /** En entregables, "borrador" significa que aún se está elaborando */
 export const ESTADO_ENTREGABLE: Record<EstadoRevision, string> = {
   BORRADOR: 'En elaboración',
   EN_REVISION: 'En revisión',
-  OBSERVADO: 'Observado',
+  OBSERVADO: 'Revisión interna: observada',
   APROBADO: 'Aprobado',
 };
 export const ORDEN_REVISION: EstadoRevision[] = ['BORRADOR', 'EN_REVISION', 'OBSERVADO', 'APROBADO'];
@@ -228,7 +232,7 @@ export const TIPO_ETAPA: Record<TipoEtapa, string> = {
 export const ESTADO_ETAPA: Record<EstadoEtapa, { label: string; color: 'slate' | 'blue' | 'amber' | 'green' }> = {
   EN_ELABORACION: { label: 'En elaboración', color: 'slate' },
   EN_REVISION: { label: 'En revisión', color: 'blue' },
-  OBSERVADO: { label: 'Observado', color: 'amber' },
+  OBSERVADO: { label: 'Revisión interna: observada', color: 'amber' },
   APROBADO: { label: 'Aprobado', color: 'green' },
 };
 export const CATEGORIA_DOCUMENTO: Record<CategoriaDocumento, string> = {
@@ -278,4 +282,66 @@ export const ESTADO_AMPLIACION: Record<EstadoAmpliacion, { label: string; color:
   SOLICITADA: { label: 'Solicitada', color: 'amber' },
   APROBADA: { label: 'Aprobada', color: 'green' },
   DENEGADA: { label: 'Denegada', color: 'red' },
+};
+
+export const ESTADO_COTIZACION: Record<EstadoCotizacion, { label: string; color: 'slate' | 'blue' | 'violet' | 'green' | 'red' | 'amber' }> = {
+  BORRADOR: { label: 'Borrador', color: 'slate' },
+  ENVIADA: { label: 'Enviada', color: 'blue' },
+  EN_EVALUACION: { label: 'En evaluación', color: 'violet' },
+  GANADA: { label: 'Ganada', color: 'green' },
+  PERDIDA: { label: 'Perdida', color: 'red' },
+  DESIERTA: { label: 'Desierta', color: 'slate' },
+  VENCIDA: { label: 'Vencida', color: 'amber' },
+};
+
+export const ESTADO_OPORTUNIDAD: Record<EstadoOportunidad, { label: string; color: 'slate' | 'blue' | 'violet' | 'green' }> = {
+  NUEVA: { label: 'Nueva', color: 'blue' },
+  EN_EVALUACION: { label: 'En evaluación', color: 'violet' },
+  COTIZADA: { label: 'Cotizada', color: 'green' },
+  DESCARTADA: { label: 'Descartada', color: 'slate' },
+};
+
+export const ORIGEN_OPORTUNIDAD: Record<OrigenOportunidad, string> = {
+  CONVOCATORIA: 'Convocatoria pública',
+  DIRECTO: 'Contacto directo',
+  WEB: 'Página web',
+};
+
+export const MOTIVO_PERDIDA: Record<MotivoPerdida, string> = {
+  PRECIO: 'Precio',
+  PUNTAJE_TECNICO: 'Puntaje técnico',
+  NO_ADMITIDA: 'No fue admitida',
+  CLIENTE_DESISTIO: 'El cliente desistió',
+  OTRO: 'Otro motivo',
+};
+
+export const TIPO_PARTIDA: Record<TipoPartida, string> = {
+  ENTREGABLE: 'Por entregable',
+  ESPECIALIDAD: 'Por especialidad',
+  OTRO: 'Otro',
+};
+
+export const ESTADO_ENTIDAD: Record<EstadoEntidad, { label: string; color: 'blue' | 'amber' | 'green' }> = {
+  PRESENTADO: { label: 'Presentado a la entidad', color: 'blue' },
+  OBSERVADO: { label: 'Observado por la entidad', color: 'amber' },
+  CONFORME: { label: 'Con conformidad', color: 'green' },
+};
+
+export const TIPO_VENCIMIENTO: Record<TipoVencimiento, { label: string; uno: string }> = {
+  entregables: { label: 'Entregables', uno: 'Entregable' },
+  etapas: { label: 'Etapas', uno: 'Etapa' },
+  observaciones: { label: 'Observaciones de la entidad', uno: 'Observación' },
+  fianzas: { label: 'Cartas fianza', uno: 'Carta fianza' },
+  cobros: { label: 'Cobros', uno: 'Cobro' },
+  plazos: { label: 'Plazos de contrato', uno: 'Plazo de contrato' },
+  oportunidades: { label: 'Oportunidades', uno: 'Oportunidad' },
+  cotizaciones: { label: 'Validez de cotizaciones', uno: 'Cotización' },
+  empresa: { label: 'RNP y documentos de la empresa', uno: 'Empresa' },
+};
+
+export const TIPO_COBRO: Record<TipoCobro, string> = {
+  ADELANTO: 'Adelanto',
+  ENTREGABLE: 'Conformidad de entregable',
+  VALORIZACION: 'Valorización',
+  OTRO: 'Otro',
 };

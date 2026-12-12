@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
 import { TextoAyuda } from '@/components/Common';
 import clsx from 'clsx';
-import { AlertTriangle, CheckCircle2, ClipboardList, ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CheckCircle2, ClipboardList, ListPlus, Pencil, Plus, Send, Trash2, Undo2 } from 'lucide-react';
 import { useUsuarios } from '@/api/admin';
-import { useActualizarEntregable, useAplicarPlantilla, useCrearEntregable, useEliminarEntregable, useEntregables } from '@/api/consultoria';
+import { useActualizarEntregable, useAplicarPlantilla, useCrearEntregable, useEliminarEntregable, useEntregables, useRegistrarEntidad } from '@/api/consultoria';
 import { Button, IconButton } from '@/components/ui/Button';
-import { Badge, Card, EmptyState, ErrorState, ProgressBar, Spinner } from '@/components/ui/Display';
+import { Badge, Card, EmptyState, ErrorState, ProgressBar } from '@/components/ui/Display';
+import { SkeletonBloque } from '@/components/ui/Skeleton';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
-import { aInputFecha, ESTADO_ENTREGABLE, ESTADO_REVISION, formatFecha, ORDEN_REVISION } from '@/lib/format';
-import type { Entregable, EstadoRevision } from '@/types/api';
+import { aInputFecha, ESPECIALIDAD, ESTADO_ENTIDAD, ESTADO_ENTREGABLE, ESTADO_REVISION, formatFecha, ORDEN_REVISION } from '@/lib/format';
+import type { Entregable, Especialidad, EstadoRevision } from '@/types/api';
+import { EntidadModal, type PasoEntidad } from './EntidadModal';
 
 export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
   const { esAdmin } = useAuth();
@@ -20,8 +22,10 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
   const eliminar = useEliminarEntregable(proyectoId);
   const { confirm, dialog } = useConfirm();
   const [modal, setModal] = useState<{ entregable?: Entregable } | null>(null);
+  const [paso, setPaso] = useState<{ entregable: Entregable; tipo: PasoEntidad } | null>(null);
+  const entidad = useRegistrarEntidad(proyectoId);
 
-  if (isLoading) return <Spinner />;
+  if (isLoading) return <SkeletonBloque lineas={8} />;
   if (error) return <ErrorState error={error} onRetry={refetch} />;
 
   const total = entregables?.length ?? 0;
@@ -30,7 +34,7 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
 
   return (
     <>
-      <TextoAyuda>Las partes del expediente técnico que se entregan al cliente (memoria, planos, metrados, presupuesto…). Cada una pasa por borrador, revisión y aprobación.</TextoAyuda>
+      <TextoAyuda>Las partes del expediente técnico que se entregan al cliente (memoria, planos, metrados, presupuesto…). Primero se aprueban aquí; después se presentan a la entidad, que las observa o da su conformidad.</TextoAyuda>
       <Card className="mb-5 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-[240px] flex-1">
@@ -78,7 +82,7 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
           <ul className="divide-y divide-slate-100">
             {entregables!.map((e, i) => (
               <li key={e.id} className={clsx('flex flex-wrap items-center gap-3 px-5 py-3', e.vencido && 'bg-red-50/40')}>
-                <span className="w-6 text-right text-xs tabular-nums text-slate-400">{i + 1}</span>
+                <span className="w-6 text-right text-xs tabular-nums text-slate-500">{i + 1}</span>
                 <span className="shrink-0">
                   {e.estado === 'APROBADO' ? <CheckCircle2 className="size-5 text-emerald-500" /> : <span className="block size-5 rounded-full border-2 border-slate-300" />}
                 </span>
@@ -97,11 +101,14 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
                   </p>
                   {e.descripcion && <p className="mt-0.5 text-xs text-slate-600">{e.descripcion}</p>}
                 </div>
+                <AccionEntidad entregable={e} esAdmin={esAdmin} onPaso={(tipo) => setPaso({ entregable: e, tipo })} onObservar={() => entidad.mutate({ id: e.id, datos: { estado: 'OBSERVADO' } })} onDeshacer={() => confirm({ title: 'Deshacer el registro ante la entidad', message: `«${e.nombre}» volverá a figurar como no presentado y se borrarán sus fechas.`, confirmText: 'Deshacer', onConfirm: () => entidad.mutateAsync({ id: e.id, datos: { estado: 'PENDIENTE' } }) })} />
                 {esAdmin ? (
                   <select
+                    disabled={e.estadoEntidad === 'PRESENTADO' || e.estadoEntidad === 'CONFORME'}
+                    title={e.estadoEntidad === 'PRESENTADO' || e.estadoEntidad === 'CONFORME' ? 'Ya se presentó a la entidad' : undefined}
                     value={e.estado}
                     onChange={(ev) => actualizar.mutate({ id: e.id, estado: ev.target.value as EstadoRevision })}
-                    className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-sm"
+                    className="h-8 max-sm:h-11 rounded-md border border-slate-300 bg-white px-2 text-sm disabled:bg-slate-100 disabled:text-slate-600"
                     aria-label={`Estado de ${e.nombre}`}
                   >
                     {ORDEN_REVISION.map((s) => (
@@ -134,8 +141,46 @@ export default function EntregablesTab({ proyectoId }: { proyectoId: number }) {
       )}
 
       {esAdmin && <EntregableModal proyectoId={proyectoId} state={modal} onClose={() => setModal(null)} />}
+      {esAdmin && <EntidadModal proyectoId={proyectoId} paso={paso} onClose={() => setPaso(null)} />}
       {dialog}
     </>
+  );
+}
+
+/** Estado ante la entidad y el siguiente paso, al lado de cada entregable */
+function AccionEntidad({ entregable: e, esAdmin, onPaso, onObservar, onDeshacer }: { entregable: Entregable; esAdmin: boolean; onPaso: (t: PasoEntidad) => void; onObservar: () => void; onDeshacer: () => void }) {
+  const estado = e.estadoEntidad && ESTADO_ENTIDAD[e.estadoEntidad];
+  const fecha = e.estadoEntidad === 'CONFORME' ? e.fechaConformidad : e.estadoEntidad === 'PRESENTADO' ? e.fechaPresentacion : null;
+  const facturado = e.cobro?.estado === 'FACTURADO' || e.cobro?.estado === 'COBRADO';
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {estado && (
+        <span className="text-right" title={e.documentoConformidad ?? undefined}>
+          <Badge color={estado.color}>{estado.label}</Badge>
+          {fecha && <span className="cifra ml-2 text-xs text-slate-600">{formatFecha(fecha)}</span>}
+        </span>
+      )}
+      {esAdmin && e.estado === 'APROBADO' && (!e.estadoEntidad || e.estadoEntidad === 'OBSERVADO') && (
+        <Button size="sm" variant="secondary" icon={<Send className="size-4" />} onClick={() => onPaso('PRESENTADO')}>
+          {e.estadoEntidad ? 'Presentar otra vez' : 'Presentar'}
+        </Button>
+      )}
+      {esAdmin && e.estadoEntidad === 'PRESENTADO' && (
+        <>
+          <Button size="sm" icon={<BadgeCheck className="size-4" />} onClick={() => onPaso('CONFORME')}>
+            Conformidad
+          </Button>
+          <Button size="sm" variant="secondary" onClick={onObservar}>
+            Observado
+          </Button>
+        </>
+      )}
+      {esAdmin && estado && !facturado && (
+        <IconButton label={`Deshacer el registro ante la entidad de ${e.nombre}`} onClick={onDeshacer}>
+          <Undo2 className="size-4" />
+        </IconButton>
+      )}
+    </div>
   );
 }
 
@@ -149,6 +194,7 @@ function EntregableModal({ proyectoId, state, onClose }: { proyectoId: number; s
   const [fechaLimite, setFechaLimite] = useState('');
   const [fechaEntrega, setFechaEntrega] = useState('');
   const [responsableId, setResponsableId] = useState('');
+  const [especialidad, setEspecialidad] = useState<Especialidad | ''>('');
   const [estado, setEstado] = useState<EstadoRevision>('BORRADOR');
 
   useEffect(() => {
@@ -158,6 +204,7 @@ function EntregableModal({ proyectoId, state, onClose }: { proyectoId: number; s
     setFechaLimite(aInputFecha(e?.fechaLimite));
     setFechaEntrega(aInputFecha(e?.fechaEntrega));
     setResponsableId(e?.responsableId ? String(e.responsableId) : '');
+    setEspecialidad(e?.especialidad ?? '');
     setEstado(e?.estado ?? 'BORRADOR');
   }, [state, e]);
 
@@ -167,6 +214,7 @@ function EntregableModal({ proyectoId, state, onClose }: { proyectoId: number; s
       descripcion: descripcion.trim() || null,
       fechaLimite: fechaLimite || null,
       responsableId: responsableId ? Number(responsableId) : null,
+      especialidad: especialidad || null,
     };
     if (e) await actualizar.mutateAsync({ id: e.id, ...data, estado, fechaEntrega: fechaEntrega || null });
     else await crear.mutateAsync(data);
@@ -197,6 +245,14 @@ function EntregableModal({ proyectoId, state, onClose }: { proyectoId: number; s
           {usuarios.map((u) => (
             <option key={u.id} value={u.id}>
               {u.nombre}
+            </option>
+          ))}
+        </Select>
+        <Select label="Especialidad" value={especialidad} onChange={(ev) => setEspecialidad(ev.target.value as Especialidad | '')}>
+          <option value="">Sin especialidad</option>
+          {(Object.keys(ESPECIALIDAD) as Especialidad[]).map((k) => (
+            <option key={k} value={k}>
+              {ESPECIALIDAD[k].label}
             </option>
           ))}
         </Select>

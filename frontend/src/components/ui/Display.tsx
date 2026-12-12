@@ -7,7 +7,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
   return <div className={clsx('rounded-lg border border-slate-200 bg-white', className)}>{children}</div>;
 }
 
-export function CardHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+export function CardHeader({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
       <div className="min-w-0">
@@ -101,11 +101,12 @@ export function StatCard({
     success: 'bg-emerald-100 text-emerald-700',
   };
   return (
-    <Card className="border-l-[3px] border-l-brand-500 p-4">
+    // El borde de color aparece solo cuando la cifra pide atención
+    <Card className={clsx('p-4', tone === 'warning' && 'border-l-[3px] border-l-porvencer', tone === 'danger' && 'border-l-[3px] border-l-vencido')}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-          <p className="mt-1 truncate text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{value}</p>
+          <p className="text-[13px] font-medium text-slate-600">{label}</p>
+          <p className="cifra mt-1 truncate text-xl font-semibold text-slate-900 2xl:text-2xl">{value}</p>
         </div>
         {icon && <div className={clsx('rounded-lg p-2', tones[tone])}>{icon}</div>}
       </div>
@@ -121,7 +122,7 @@ export function PageHeader({ title, subtitle, actions, children }: { title: stri
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">{title}</h1>
-          {subtitle && <div className="mt-1 text-sm text-slate-500">{subtitle}</div>}
+          {subtitle && <div className="mt-1 text-sm text-slate-600">{subtitle}</div>}
         </div>
         {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>

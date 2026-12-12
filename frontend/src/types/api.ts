@@ -85,6 +85,10 @@ export interface Proyecto {
   fechaInicio: string;
   fechaFin: string;
   montoContrato: number;
+  numeroContrato: string | null;
+  fechaContrato: string | null;
+  /** Costo directo de la cotización ganada (solo lo recibe la jefatura) */
+  costoPrevisto?: number | null;
   estado: EstadoProyecto;
   responsableId: number;
   /** Fecha en que se archivó; null = activo */
@@ -95,6 +99,7 @@ export interface Proyecto {
 }
 
 export interface ProyectoDetalle extends Proyecto {
+  cotizacion?: { id: number; codigo: string } | null;
   usuarios: Pick<Usuario, 'id' | 'nombre' | 'email' | 'rol'>[];
 }
 
@@ -282,7 +287,17 @@ export interface Entregable {
   responsableId: number | null;
   responsable: UsuarioRef | null;
   vencido: boolean;
+  especialidad: Especialidad | null;
+  /** Ante la entidad; null = todavía no se presenta */
+  estadoEntidad: EstadoEntidad | null;
+  fechaPresentacion: string | null;
+  fechaConformidad: string | null;
+  documentoConformidad: string | null;
+  /** Solo lo recibe la jefatura */
+  cobro?: { id: number; concepto: string; monto: number; estado: EstadoCobro } | null;
 }
+
+export type EstadoEntidad = 'PRESENTADO' | 'OBSERVADO' | 'CONFORME';
 
 export interface IndicadoresTiempo {
   diasTotales: number;
@@ -327,8 +342,30 @@ export interface DashboardProyecto {
   };
 }
 
+export type NivelCosto = 'AL_DIA' | 'AVISO' | 'EXCEDIDO';
+export interface UmbralesCosto {
+  avisoPct: number;
+  limitePct: number;
+}
+/** Costo previsto frente a gasto real. Sin costo previsto, todo lo que depende de él es null */
+export interface Rentabilidad {
+  costoPrevisto: number | null;
+  gastado: number;
+  margen: number;
+  margenPrevisto: number | null;
+  desviacion: number | null;
+  porcentajeCosto: number | null;
+  nivel: NivelCosto | null;
+}
+export interface RentabilidadProyecto extends Rentabilidad {
+  montoContrato: number;
+  cotizacion: { id: number; codigo: string } | null;
+  umbrales: UmbralesCosto;
+}
+
 export interface DashboardGeneral {
-  cobranzas: { cobrado: number; porCobrar: number; fianzasPorVencer: number };
+  umbralesCosto: UmbralesCosto;
+  cobranzas: { cobrado: number; porCobrar: number; fianzasPorVencer: number; avisoFianzaDias: number; porMes: { mes: string; monto: number }[] };
   proyectos: {
     total: number;
     porEstado: Record<EstadoProyecto, number>;
@@ -358,7 +395,6 @@ export interface DashboardGeneral {
   usuariosActivos: number;
   resumenProyectos: (Pick<Proyecto, 'id' | 'nombre' | 'tipoServicio' | 'rubro' | 'estado' | 'montoContrato' | 'fechaInicio' | 'fechaFin'> & {
     cliente: UsuarioRef;
-    gastado: number;
     porcentajeEjecutado: number;
     sobrepresupuesto: boolean;
     avance: number;
@@ -366,7 +402,7 @@ export interface DashboardGeneral {
     entregables: { total: number; aprobados: number };
     planosPorRevisar: number;
     tiempo: IndicadoresTiempo;
-  })[];
+  } & Rentabilidad)[];
 }
 
 export interface ApiErrorBody {
@@ -404,6 +440,13 @@ export interface MensajeContacto {
   entidad: string | null;
   servicioSlug: string | null;
   servicioNombre: string | null;
+  tipoCliente: TipoCliente | null;
+  ubicacion: string | null;
+  plazoDeseado: string | null;
+  adjuntoNombre: string | null;
+  adjuntoTamano: number | null;
+  adjuntoUrl: string | null;
+  cotizacion: { id: number; codigo: string; estado: EstadoCotizacion } | null;
   mensaje: string;
   leido: boolean;
   estado: EstadoMensaje;
@@ -432,6 +475,10 @@ export interface ProyectoWeb {
   ubicacion: string | null;
   anio: number | null;
   servicio: string | null;
+  /** Especialidad: la web filtra los proyectos por ella */
+  rubro: RubroObra | null;
+  /** Servicio acreditado (experiencia) del que salió */
+  experienciaId: number | null;
   /** Relativa a la URL base de la API; null si no tiene foto */
   fotoUrl: string | null;
   orden: number;
@@ -546,7 +593,12 @@ export interface Cobro {
   monto: number;
   detraccion: number;
   penalidad: number;
-  /** Lo que llega a la cuenta: monto - detracción - penalidad */
+  /** Parte del adelanto que se descuenta en este pago */
+  amortizacion: number;
+  tipo: TipoCobro;
+  entregable: { id: number; nombre: string; estado: EstadoRevision; estadoEntidad: EstadoEntidad | null; fechaConformidad: string | null } | null;
+  cartaAdelanto: { id: number; numero: string } | null;
+  /** Lo que llega a la cuenta: monto - detracción - penalidad - amortización */
   neto: number;
   fechaProgramada: string | null;
   comprobante: string | null;
@@ -571,11 +623,77 @@ export interface ResumenCobros {
   detracciones: number;
   penalidades: number;
   porcentajeCobrado: number;
+  adelantos: number;
+  amortizado: number;
+  saldoAdelanto: number;
+}
+
+/** Lo que calcula la API mientras se llena un cobro */
+export interface CalculoCobro {
+  detraccionPct: number;
+  sugerido: { detraccion: number; amortizacion: number; motivo: 'SIN_ADELANTO' | 'YA_INCLUIDO' | 'PROPORCIONAL' };
+  adelanto: number;
+  saldoAdelanto: number;
+  neto: number;
+}
+
+export interface SugerenciaCarta {
+  tipo: TipoGarantia;
+  monto: number | null;
+  porcentaje: number | null;
+  cobroAdelantoId: number | null;
+}
+
+// ---------- Vencimientos ----------
+
+export type TipoVencimiento = 'entregables' | 'etapas' | 'observaciones' | 'fianzas' | 'cobros' | 'plazos' | 'oportunidades' | 'cotizaciones' | 'empresa';
+export type RangoVencimiento = 'semana' | 'mes' | '30dias' | 'vencidos' | 'todos';
+
+export interface Vencimiento {
+  clave: string;
+  tipo: TipoVencimiento;
+  titulo: string;
+  detalle: string | null;
+  fecha: string;
+  /** Negativo: ya venció */
+  dias: number;
+  nivel: 'VENCIDO' | 'POR_VENCER' | 'AL_DIA';
+  proyecto: { id: number; nombre: string } | null;
+  enlace: string;
+  monto?: number;
+}
+
+export interface RespuestaVencimientos {
+  conteos: Record<RangoVencimiento, number>;
+  tipos: TipoVencimiento[];
+  proyectos: { id: number; nombre: string }[];
+  vencimientos: Vencimiento[];
+}
+
+export type FactorPenalidad = 'corto' | 'largo' | 'obras';
+
+export interface Penalidad {
+  monto: number;
+  plazoDias: number;
+  diasAtraso: number;
+  factor: number;
+  factores: Record<FactorPenalidad, number>;
+  umbralDias: number;
+  topePct: number;
+  automatico: FactorPenalidad;
+  F: number;
+  diaria: number;
+  calculada: number;
+  tope: number;
+  total: number;
+  superaTope: boolean;
 }
 
 export interface ResumenCobranzas {
   porCobrar: number;
-  facturasMas30Dias: number;
+  /** Días (parámetro) tras los que una factura sin pagar se considera atrasada */
+  diasSinCobrar: number;
+  facturasAtrasadas: number;
   programadoSinFacturar: number;
   cobradoAnio: number;
   netoRecibidoAnio: number;
@@ -595,6 +713,7 @@ export interface CartaFianza {
   observacion: string | null;
   renovadaDe: { id: number; numero: string } | null;
   renovadaPor: { id: number; numero: string } | null;
+  cobroAdelanto: { id: number; concepto: string; monto: number } | null;
   /** Solo las vigentes; negativo = vencida */
   diasParaVencer: number | null;
   proyecto?: ProyectoResumido;
@@ -619,6 +738,7 @@ export interface ObservacionEntidad {
   fechaRespuesta: string | null;
   responsable: { id: number; nombre: string } | null;
   etapa: { id: number; tipo: TipoEtapa } | null;
+  entregable: { id: number; nombre: string; estadoEntidad: EstadoEntidad | null } | null;
   correspondencia: { id: number; numero: string } | null;
   /** Solo las abiertas con plazo; negativo = vencida */
   diasParaVencer: number | null;
@@ -670,4 +790,238 @@ export interface PlazoProyecto {
   plazoOriginalDias: number;
   plazoVigenteDias: number;
   diasRestantes: number;
+}
+
+// ---------- Comercial: cotizaciones ----------
+
+export type EstadoCotizacion = 'BORRADOR' | 'ENVIADA' | 'EN_EVALUACION' | 'GANADA' | 'PERDIDA' | 'DESIERTA' | 'VENCIDA';
+export type MotivoPerdida = 'PRECIO' | 'PUNTAJE_TECNICO' | 'NO_ADMITIDA' | 'CLIENTE_DESISTIO' | 'OTRO';
+export type TipoPartida = 'ENTREGABLE' | 'ESPECIALIDAD' | 'OTRO';
+export type TipoCobro = 'ADELANTO' | 'ENTREGABLE' | 'VALORIZACION' | 'OTRO';
+
+export interface TotalesCotizacion {
+  costoDirecto: number;
+  gastosGenerales: number;
+  utilidad: number;
+  subtotal: number;
+  igv: number;
+  total: number;
+}
+
+export interface PartidaHonorario {
+  id: number;
+  tipo: TipoPartida;
+  descripcion: string;
+  especialidad: Especialidad | null;
+  esEntregable: boolean;
+  diasDesdeInicio: number | null;
+  cantidad: number;
+  unidad: string;
+  precioUnitario: number;
+  parcial: number;
+}
+
+export interface HitoPago {
+  id: number;
+  concepto: string;
+  tipo: TipoCobro;
+  porcentaje: number;
+  partidaIndice: number | null;
+  monto: number;
+}
+
+export interface CotizacionVersion {
+  id: number;
+  numero: number;
+  gastosGeneralesPct: number;
+  utilidadPct: number;
+  igvPct: number;
+  nota: string | null;
+  enviada: boolean;
+  enviadaEn: string | null;
+  creadoEn: string;
+  creadoPor: UsuarioRef;
+  partidas: PartidaHonorario[];
+  hitos: HitoPago[];
+  sumaHitos: number;
+  totales: TotalesCotizacion;
+}
+
+interface CotizacionBase {
+  id: number;
+  codigo: string;
+  clienteId: number;
+  objeto: string;
+  tipoServicio: TipoServicio;
+  rubro: RubroObra;
+  ubicacion: string | null;
+  plazoDias: number;
+  validezDias: number;
+  estado: EstadoCotizacion;
+  fechaEnvio: string | null;
+  fechaResultado: string | null;
+  motivoPerdida: MotivoPerdida | null;
+  detalleResultado: string | null;
+  montoAdjudicado: number | null;
+  responsableId: number;
+  responsable: UsuarioRef;
+  proyecto: { id: number; nombre: string } | null;
+  venceEl: string | null;
+  diasParaVencer: number | null;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface CotizacionFila extends CotizacionBase {
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo'>;
+  version: number | null;
+  total: number;
+}
+
+export interface AdjuntoCotizacion {
+  id: number;
+  esTdr: boolean;
+  nombreArchivo: string;
+  tamano: number;
+  tipoArchivo: string;
+  creadoEn: string;
+  usuario: UsuarioRef;
+  descargaUrl: string;
+}
+
+export interface Cotizacion extends CotizacionBase {
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo' | 'documento' | 'contacto'>;
+  mensaje: { id: number; nombre: string; fecha: string } | null;
+  oportunidad: { id: number; objeto: string; nomenclatura: string | null; fechaPresentacion: string | null } | null;
+  adjuntos: AdjuntoCotizacion[];
+  versiones: CotizacionVersion[];
+  borrador: CotizacionVersion | null;
+  vigente: CotizacionVersion | null;
+  /** Categoría del RNP que piden las bases */
+  categoriaExigida: CategoriaRnp | null;
+  /** Por qué se envió aunque el RNP no alcanzaba */
+  motivoRnp: string | null;
+  rnp: VerificacionRnp;
+}
+
+// ---------- Oportunidades ----------
+
+export type OrigenOportunidad = 'WEB' | 'CONVOCATORIA' | 'DIRECTO';
+export type EstadoOportunidad = 'NUEVA' | 'EN_EVALUACION' | 'DESCARTADA' | 'COTIZADA';
+
+export interface Oportunidad {
+  id: number;
+  origen: OrigenOportunidad;
+  estado: EstadoOportunidad;
+  clienteId: number | null;
+  cliente: Pick<Cliente, 'id' | 'nombre' | 'tipo'> | null;
+  /** Nombre, mientras no sea cliente */
+  entidad: string | null;
+  objeto: string;
+  tipoProcedimiento: string | null;
+  nomenclatura: string | null;
+  valorReferencial: number | null;
+  rubro: RubroObra | null;
+  categoriaExigida: CategoriaRnp | null;
+  fechaConsultas: string | null;
+  fechaPresentacion: string | null;
+  fechaBuenaPro: string | null;
+  motivoDescarte: string | null;
+  cotizacion: { id: number; codigo: string; estado: EstadoCotizacion } | null;
+  /** null si la propuesta ya salió, se descartó o no tiene fecha */
+  diasParaPresentar: number | null;
+}
+export interface OportunidadDetalle extends Oportunidad {
+  /** null si aún no tiene especialidad */
+  rnp: VerificacionRnp | null;
+}
+
+export interface ResumenComercial {
+  anio: number;
+  porEstado: Record<EstadoCotizacion, { cantidad: number; monto: number }>;
+  cotizado: number;
+  ganado: number;
+  tasaExito: number | null;
+  resueltas: number;
+}
+
+export interface ParametroNegocio {
+  clave: string;
+  valor: number;
+  unidad: string;
+  descripcion: string;
+  fuente: string | null;
+  confirmado: boolean;
+  actualizadoEn: string;
+}
+
+export interface ResultadoBusqueda {
+  proyectos: { id: number; nombre: string; archivadoEn: string | null; cliente: { nombre: string } }[];
+  clientes: { id: number; nombre: string; documento: string | null }[];
+  cotizaciones: { id: number; codigo: string; objeto: string; estado: EstadoCotizacion }[];
+  oportunidades: { id: number; objeto: string; nomenclatura: string | null; estado: EstadoOportunidad }[];
+}
+
+// ---------- Capacidad para postular ----------
+
+export type CategoriaRnp = 'A' | 'B' | 'C' | 'D';
+export type EstadoRnp = 'SIN_INSCRIPCION' | 'SIN_FECHA' | 'VIGENTE' | 'POR_VENCER' | 'VENCIDA';
+
+export interface VerificacionRnp {
+  estado: EstadoRnp;
+  dias: number | null;
+  categoria: CategoriaRnp | null;
+  vigenteHasta: string | null;
+  categoriaExigida: CategoriaRnp | null;
+  /** Con un problema, enviar exige un motivo */
+  problema: 'SIN_INSCRIPCION' | 'VENCIDA' | 'CATEGORIA_MENOR' | null;
+}
+
+export interface InscripcionRnp {
+  rubro: RubroObra;
+  categoria: CategoriaRnp | null;
+  vigenteHasta: string | null;
+  estado: EstadoRnp;
+  dias: number | null;
+  experiencias: number;
+  montoExperiencia: number;
+}
+
+export interface Experiencia {
+  id: number;
+  proyectoId: number | null;
+  proyecto: { id: number; nombre: string } | null;
+  cliente: string;
+  objeto: string;
+  rubro: RubroObra;
+  especialidad: Especialidad | null;
+  monto: number;
+  fechaConformidad: string;
+  tipoDocumento: string;
+  nombreArchivo: string | null;
+  tamano: number | null;
+  descargaUrl: string | null;
+}
+
+/** Proyecto terminado que todavía no se registró como experiencia */
+export interface CandidatoExperiencia {
+  proyectoId: number;
+  objeto: string;
+  cliente: string;
+  rubro: RubroObra;
+  monto: number;
+  fechaConformidad: string | null;
+}
+
+export interface DocumentoEmpresa {
+  id: number;
+  tipo: string;
+  nombre: string;
+  venceEl: string | null;
+  nombreArchivo: string;
+  tamano: number;
+  actualizadoEn: string;
+  dias: number | null;
+  nivel: 'VENCIDO' | 'POR_VENCER' | 'AL_DIA' | null;
+  descargaUrl: string;
 }

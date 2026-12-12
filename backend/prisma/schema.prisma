@@ -161,6 +161,9 @@ model Usuario {
   notificaciones       Notificacion[]
   observacionesEntidad ObservacionEntidad[]     @relation("ObservacionResponsable")
   correspondencia      Correspondencia[]        @relation("CorrespondenciaRegistrada")
+  cotizaciones         Cotizacion[]             @relation("CotizacionResponsable")
+  versionesCotizacion  CotizacionVersion[]      @relation("CotizacionVersionAutor")
+  adjuntosCotizacion   AdjuntoCotizacion[]      @relation("AdjuntoCotizacionAutor")
 }
 
 // ---------- Cobros al cliente y garantías ----------
@@ -175,21 +178,26 @@ enum EstadoCobro {
 
 // Cada pago pactado con el cliente: por entregable, etapa, avance o adelanto
 model Cobro {
-  id              Int         @id @default(autoincrement())
+  id              Int          @id @default(autoincrement())
   proyectoId      Int
-  proyecto        Proyecto    @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
+  proyecto        Proyecto     @relation(fields: [proyectoId], references: [id], onDelete: Cascade)
   concepto        String // ej. "Primer entregable – 30 %"
-  monto           Decimal     @db.Decimal(12, 2) // importe del comprobante, IGV incluido
-  detraccion      Decimal     @default(0) @db.Decimal(12, 2) // va a la cuenta del Banco de la Nación
-  penalidad       Decimal     @default(0) @db.Decimal(12, 2) // descontada por la entidad (mora u otras)
-  fechaProgramada DateTime?   @db.Date // cuándo se espera facturar
+  tipo            TipoCobro    @default(ENTREGABLE)
+  entregableId    Int?         @unique // entregable cuya conformidad permite facturar este cobro
+  entregable      Entregable?  @relation(fields: [entregableId], references: [id], onDelete: SetNull)
+  monto           Decimal      @db.Decimal(12, 2) // importe del comprobante, IGV incluido
+  detraccion      Decimal      @default(0) @db.Decimal(12, 2) // va a la cuenta del Banco de la Nación
+  penalidad       Decimal      @default(0) @db.Decimal(12, 2) // descontada por la entidad (mora u otras)
+  amortizacion    Decimal      @default(0) @db.Decimal(12, 2) // parte del adelanto que se descuenta en este pago
+  cartaAdelanto   CartaFianza? @relation("CartaDelAdelanto")
+  fechaProgramada DateTime?    @db.Date // cuándo se espera facturar
   comprobante     String? // serie y número, ej. E001-123
-  fechaEmision    DateTime?   @db.Date
-  fechaCobro      DateTime?   @db.Date
-  estado          EstadoCobro @default(PROGRAMADO)
+  fechaEmision    DateTime?    @db.Date
+  fechaCobro      DateTime?    @db.Date
+  estado          EstadoCobro  @default(PROGRAMADO)
   observacion     String?
-  creadoEn        DateTime    @default(now())
-  actualizadoEn   DateTime    @updatedAt
+  creadoEn        DateTime     @default(now())
+  actualizadoEn   DateTime     @updatedAt
 
   @@index([proyectoId])
   @@index([estado, fechaProgramada])
@@ -224,6 +232,9 @@ model CartaFianza {
   renovadaDeId      Int?           @unique
   renovadaDe        CartaFianza?   @relation("Renovacion", fields: [renovadaDeId], references: [id], onDelete: SetNull)
   renovadaPor       CartaFianza?   @relation("Renovacion")
+  // El adelanto (cobro tipo ADELANTO) que garantiza; al renovar pasa a la carta nueva
+  cobroAdelantoId   Int?           @unique
+  cobroAdelanto     Cobro?         @relation("CartaDelAdelanto", fields: [cobroAdelantoId], references: [id], onDelete: SetNull)
   creadoEn          DateTime       @default(now())
   actualizadoEn     DateTime       @updatedAt
 
@@ -253,6 +264,8 @@ model ObservacionEntidad {
   descripcion       String
   etapaId           Int?
   etapa             Etapa?            @relation(fields: [etapaId], references: [id], onDelete: SetNull)
+  entregableId      Int?
+  entregable        Entregable?       @relation(fields: [entregableId], references: [id], onDelete: SetNull)
   responsableId     Int?
   responsable       Usuario?          @relation("ObservacionResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
   estado            EstadoObservacion @default(PENDIENTE)
@@ -266,6 +279,7 @@ model ObservacionEntidad {
 
   @@unique([proyectoId, numero])
   @@index([estado, fechaLimite])
+  @@index([entregableId])
 }
 
 enum TipoCorrespondencia {
@@ -355,38 +369,240 @@ model RecuperacionContrasena {
   @@index([usuarioId, creadoEn])
 }
 
+// ---------- Comercial: parámetros y cotizaciones ----------
+
+// Porcentajes y plazos que cambian por norma o por acuerdo: nunca fijos en el código.
+// confirmado = false se muestra en la intranet como «por confirmar».
+model ParametroNegocio {
+  clave         String   @id
+  valor         Decimal  @db.Decimal(12, 4)
+  unidad        String // "%", "días", "factor", "modo"
+  descripcion   String
+  fuente        String? // norma o acuerdo del que sale el valor
+  confirmado    Boolean  @default(false)
+  actualizadoEn DateTime @updatedAt
+}
+
+// Borrador -> Enviada -> En evaluación -> Ganada | Perdida | Desierta; Vencida si pasa la validez sin resultado
+enum EstadoCotizacion {
+  BORRADOR
+  ENVIADA
+  EN_EVALUACION
+  GANADA
+  PERDIDA
+  DESIERTA
+  VENCIDA
+}
+
+enum MotivoPerdida {
+  PRECIO
+  PUNTAJE_TECNICO
+  NO_ADMITIDA
+  CLIENTE_DESISTIO
+  OTRO
+}
+
+// Adelanto, pago por entregable, valorización u otro
+enum TipoCobro {
+  ADELANTO
+  ENTREGABLE
+  VALORIZACION
+  OTRO
+}
+
+// Honorario por entregable o por especialidad
+enum TipoPartida {
+  ENTREGABLE
+  ESPECIALIDAD
+  OTRO
+}
+
+model Cotizacion {
+  id               Int                 @id @default(autoincrement())
+  codigo           String              @unique // COT-NNN-AAAA, correlativo que se reinicia cada año
+  clienteId        Int
+  cliente          Cliente             @relation(fields: [clienteId], references: [id])
+  oportunidadId    Int? // oportunidad comercial de la que salió
+  oportunidad      Oportunidad?        @relation(fields: [oportunidadId], references: [id], onDelete: SetNull)
+  mensajeId        Int?                @unique // solicitud de la web que la originó
+  mensaje          MensajeContacto?    @relation(fields: [mensajeId], references: [id], onDelete: SetNull)
+  objeto           String
+  tipoServicio     TipoServicio
+  rubro            RubroObra
+  ubicacion        String?
+  plazoDias        Int
+  validezDias      Int
+  estado           EstadoCotizacion    @default(BORRADOR)
+  fechaEnvio       DateTime?           @db.Date // primera vez que se envió
+  fechaResultado   DateTime?           @db.Date
+  motivoPerdida    MotivoPerdida?
+  detalleResultado String?
+  montoAdjudicado  Decimal?            @db.Decimal(14, 2) // si el cliente adjudica un monto distinto
+  categoriaExigida String? // categoría del RNP que piden las bases (A–D) [por confirmar con la normativa vigente]
+  motivoRnp        String? // por qué se envió aunque el RNP no alcanzaba (lo confirma la jefatura)
+  responsableId    Int
+  responsable      Usuario             @relation("CotizacionResponsable", fields: [responsableId], references: [id])
+  proyectoId       Int?                @unique // proyecto creado al ganarla (una sola vez)
+  proyecto         Proyecto?           @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+  versiones        CotizacionVersion[]
+  adjuntos         AdjuntoCotizacion[]
+  creadoEn         DateTime            @default(now())
+  actualizadoEn    DateTime            @updatedAt
+
+  @@index([estado, fechaEnvio])
+  @@index([clienteId])
+  @@index([oportunidadId])
+}
+
+// ---------- Oportunidades: convocatorias y contactos, antes de cotizar ----------
+
+enum OrigenOportunidad {
+  WEB
+  CONVOCATORIA
+  DIRECTO
+}
+
+enum EstadoOportunidad {
+  NUEVA
+  EN_EVALUACION
+  DESCARTADA
+  COTIZADA
+}
+
+model Oportunidad {
+  id                Int               @id @default(autoincrement())
+  origen            OrigenOportunidad
+  estado            EstadoOportunidad @default(NUEVA)
+  clienteId         Int?
+  cliente           Cliente?          @relation(fields: [clienteId], references: [id])
+  entidad           String? // nombre, si aún no es cliente
+  objeto            String
+  tipoProcedimiento String? // [por confirmar con la normativa vigente: Ley 32069 y su reglamento]
+  nomenclatura      String? // código del proceso
+  valorReferencial  Decimal?          @db.Decimal(14, 2)
+  rubro             RubroObra?
+  categoriaExigida  String? // categoría del RNP que piden las bases (A–D) [por confirmar con la normativa vigente]
+  fechaConsultas    DateTime?         @db.Date
+  fechaPresentacion DateTime?         @db.Date
+  fechaBuenaPro     DateTime?         @db.Date
+  motivoDescarte    String?
+  cotizaciones      Cotizacion[]
+  creadoEn          DateTime          @default(now())
+  actualizadoEn     DateTime          @updatedAt
+
+  @@index([estado, fechaPresentacion])
+}
+
+model CotizacionVersion {
+  id                 Int                @id @default(autoincrement())
+  cotizacionId       Int
+  cotizacion         Cotizacion         @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+  numero             Int
+  // Se copian de ParametroNegocio al crear la primera versión; luego son propios de cada versión
+  gastosGeneralesPct Decimal            @db.Decimal(5, 2)
+  utilidadPct        Decimal            @db.Decimal(5, 2)
+  igvPct             Decimal            @db.Decimal(5, 2)
+  nota               String? // qué cambió respecto de la anterior
+  enviadaEn          DateTime? // con fecha = congelada
+  creadoPorId        Int
+  creadoPor          Usuario            @relation("CotizacionVersionAutor", fields: [creadoPorId], references: [id])
+  creadoEn           DateTime           @default(now())
+  partidas           PartidaHonorario[]
+  hitos              HitoPago[]
+
+  @@unique([cotizacionId, numero])
+}
+
+model PartidaHonorario {
+  id              Int               @id @default(autoincrement())
+  versionId       Int
+  version         CotizacionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  orden           Int
+  tipo            TipoPartida       @default(ENTREGABLE)
+  descripcion     String // ej. "Estudio de mecánica de suelos", "Planos de estructuras"
+  especialidad    Especialidad?
+  esEntregable    Boolean           @default(true) // al convertir, crea un Entregable
+  diasDesdeInicio Int? // plazo del entregable contado desde el inicio del contrato
+  cantidad        Decimal           @default(1) @db.Decimal(12, 2)
+  unidad          String            @default("glb")
+  precioUnitario  Decimal           @db.Decimal(12, 2) // honorario sin GG, utilidad ni IGV
+  hitos           HitoPago[]
+
+  @@index([versionId, orden])
+}
+
+model HitoPago {
+  id         Int               @id @default(autoincrement())
+  versionId  Int
+  version    CotizacionVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  orden      Int
+  concepto   String // ej. "Adelanto", "Conformidad del primer entregable"
+  tipo       TipoCobro         @default(ENTREGABLE)
+  porcentaje Decimal           @db.Decimal(5, 2) // del total con IGV; la suma debe ser 100
+  partidaId  Int? // entregable cuya conformidad dispara el pago
+  partida    PartidaHonorario? @relation(fields: [partidaId], references: [id], onDelete: SetNull)
+
+  @@index([versionId, orden])
+}
+
+// Términos de referencia y anexos del procedimiento (decisión 1: mismo formato público y privado)
+model AdjuntoCotizacion {
+  id            Int        @id @default(autoincrement())
+  cotizacionId  Int
+  cotizacion    Cotizacion @relation(fields: [cotizacionId], references: [id], onDelete: Cascade)
+  esTdr         Boolean    @default(false)
+  nombreArchivo String
+  // key en el almacenamiento; si vino del mensaje de la web se comparte con MensajeContacto.adjuntoRuta
+  ruta          String
+  tamano        Int
+  tipoArchivo   String
+  usuarioId     Int?
+  usuario       Usuario?   @relation("AdjuntoCotizacionAutor", fields: [usuarioId], references: [id], onDelete: SetNull)
+  creadoEn      DateTime   @default(now())
+
+  @@index([cotizacionId])
+}
+
 model Cliente {
-  id        Int         @id @default(autoincrement())
-  tipo      TipoCliente @default(EMPRESA_PRIVADA)
-  nombre    String // razón social, entidad o nombre completo
-  documento String?     @unique // RUC o DNI
-  contacto  String? // persona de contacto
-  telefono  String?
-  email     String?
-  direccion String?
-  activo    Boolean     @default(true)
-  creadoEn  DateTime    @default(now())
-  proyectos Proyecto[]
+  id            Int           @id @default(autoincrement())
+  tipo          TipoCliente   @default(EMPRESA_PRIVADA)
+  nombre        String // razón social, entidad o nombre completo
+  documento     String?       @unique // RUC o DNI
+  contacto      String? // persona de contacto
+  telefono      String?
+  email         String?
+  direccion     String?
+  activo        Boolean       @default(true)
+  creadoEn      DateTime      @default(now())
+  proyectos     Proyecto[]
+  cotizaciones  Cotizacion[]
+  oportunidades Oportunidad[]
 }
 
 model Proyecto {
-  id            Int            @id @default(autoincrement())
-  nombre        String
-  clienteId     Int
-  cliente       Cliente        @relation(fields: [clienteId], references: [id])
-  tipoServicio  TipoServicio   @default(EXPEDIENTE_TECNICO)
-  rubro         RubroObra      @default(EDIFICACIONES)
-  ubicacion     String
-  fechaInicio   DateTime
-  fechaFin      DateTime
-  montoContrato Decimal        @db.Decimal(12, 2) // honorarios pactados con el cliente
-  estado        EstadoProyecto @default(PLANIFICADA)
+  id             Int            @id @default(autoincrement())
+  nombre         String
+  clienteId      Int
+  cliente        Cliente        @relation(fields: [clienteId], references: [id])
+  tipoServicio   TipoServicio   @default(EXPEDIENTE_TECNICO)
+  rubro          RubroObra      @default(EDIFICACIONES)
+  ubicacion      String
+  fechaInicio    DateTime
+  fechaFin       DateTime
+  montoContrato  Decimal        @db.Decimal(12, 2) // honorarios pactados con el cliente
+  estado         EstadoProyecto @default(PLANIFICADA)
   // Archivado: fuera de las listas, del inicio y de los recordatorios; solo la jefatura lo ve.
   // Solo un proyecto archivado se puede eliminar.
-  archivadoEn   DateTime?
-  responsableId Int
-  responsable   Usuario        @relation("ProyectoResponsable", fields: [responsableId], references: [id])
-  creadoEn      DateTime       @default(now())
+  archivadoEn    DateTime?
+  responsableId  Int
+  responsable    Usuario        @relation("ProyectoResponsable", fields: [responsableId], references: [id])
+  // Datos del contrato firmado (opcionales: los proyectos anteriores no los tienen)
+  numeroContrato String?
+  fechaContrato  DateTime?      @db.Date
+  // Costo directo de la versión ganada de la cotización: base del margen previsto (fase 4)
+  costoPrevisto  Decimal?       @db.Decimal(12, 2)
+  creadoEn       DateTime       @default(now())
+  cotizacion     Cotizacion?
 
   usuarios             UsuarioProyecto[]
   sprints              Sprint[]
@@ -404,6 +620,7 @@ model Proyecto {
   observacionesEntidad ObservacionEntidad[]
   correspondencia      Correspondencia[]
   ampliaciones         AmpliacionPlazo[]
+  experiencias         ExperienciaAcreditada[]
 }
 
 // Usuarios (rol USUARIO) asignados a una obra: define qué proyectos pueden ver
@@ -586,6 +803,13 @@ model PartidaPresupuesto {
 
 // ---------- Entregables del expediente técnico ----------
 
+// Lo que pasa con el entregable ante la entidad o el cliente (la revisión interna sigue en EstadoRevision)
+enum EstadoEntidad {
+  PRESENTADO
+  OBSERVADO
+  CONFORME
+}
+
 model Entregable {
   id            Int            @id @default(autoincrement())
   proyectoId    Int
@@ -598,7 +822,18 @@ model Entregable {
   fechaEntrega  DateTime?      @db.Date
   responsableId Int?
   responsable   Usuario?       @relation("EntregableResponsable", fields: [responsableId], references: [id], onDelete: SetNull)
+  especialidad  Especialidad?
   creadoEn      DateTime       @default(now())
+
+  // Ante la entidad: null = todavía no se presenta
+  estadoEntidad        EstadoEntidad?
+  fechaPresentacion    DateTime?            @db.Date
+  fechaConformidad     DateTime?            @db.Date
+  documentoConformidad String? // ej. "Informe N.° 045-2026-MDP/GDU"
+  cobro                Cobro?
+  observaciones        ObservacionEntidad[]
+
+  @@index([estadoEntidad])
 }
 
 // ---------- Web pública ----------
@@ -654,22 +889,30 @@ enum EstadoMensaje {
 
 // Mensajes del formulario de contacto de la web
 model MensajeContacto {
-  id           Int           @id @default(autoincrement())
-  sitioId      Int // web desde la que llegó (una sola bandeja para todas)
-  sitio        Sitio         @relation(fields: [sitioId], references: [id], onDelete: Restrict)
-  nombre       String
-  correo       String
-  telefono     String?
-  tipo         TipoMensaje   @default(CONTACTO)
-  entidad      String? // entidad o empresa del remitente
-  servicioSlug String? // servicio de interés (slug de Servicio, sin FK para no perder el dato si se borra)
-  mensaje      String
-  leido        Boolean       @default(false)
-  estado       EstadoMensaje @default(NUEVO)
-  nota         String? // nota interna de la jefatura (ej. "cotización enviada el 20/10")
-  respondidoEn DateTime?
-  ip           String?
-  fecha        DateTime      @default(now())
+  id            Int           @id @default(autoincrement())
+  sitioId       Int // web desde la que llegó (una sola bandeja para todas)
+  sitio         Sitio         @relation(fields: [sitioId], references: [id], onDelete: Restrict)
+  nombre        String
+  correo        String
+  telefono      String?
+  tipo          TipoMensaje   @default(CONTACTO)
+  entidad       String? // entidad o empresa del remitente
+  servicioSlug  String? // servicio de interés (slug de Servicio, sin FK para no perder el dato si se borra)
+  // Formulario calificado («Solicitar cotización»): todo opcional, los mensajes anteriores no lo tienen
+  tipoCliente   TipoCliente?
+  ubicacion     String?
+  plazoDeseado  String? // texto corto: "3 meses", "antes de marzo"
+  adjuntoRuta   String?       @unique // términos de referencia enviados por el cliente
+  adjuntoNombre String?
+  adjuntoTamano Int?
+  mensaje       String
+  leido         Boolean       @default(false)
+  estado        EstadoMensaje @default(NUEVO)
+  nota          String? // nota interna de la jefatura (ej. "cotización enviada el 20/10")
+  respondidoEn  DateTime?
+  ip            String?
+  fecha         DateTime      @default(now())
+  cotizacion    Cotizacion?
 
   @@index([leido, fecha])
   @@index([estado, fecha])
@@ -690,19 +933,23 @@ model DatoSitio {
 
 // Proyectos realizados que muestra la web (portafolio público, distinto de los proyectos de la intranet)
 model ProyectoWeb {
-  id            Int      @id @default(autoincrement())
+  id            Int                    @id @default(autoincrement())
   sitioId       Int
-  sitio         Sitio    @relation(fields: [sitioId], references: [id], onDelete: Restrict)
+  sitio         Sitio                  @relation(fields: [sitioId], references: [id], onDelete: Restrict)
   titulo        String
   cliente       String?
   ubicacion     String?
   anio          Int?
   servicio      String? // texto libre, ej. "Expediente técnico"
+  rubro         RubroObra? // filtro por especialidad en la web
+  // De qué servicio acreditado salió: para no publicar dos veces el mismo
+  experienciaId Int?                   @unique
+  experiencia   ExperienciaAcreditada? @relation(fields: [experienciaId], references: [id], onDelete: SetNull)
   foto          String? // key del archivo en UPLOAD_DIR (portafolio/...)
-  orden         Int      @default(0)
-  activo        Boolean  @default(true)
-  creadoEn      DateTime @default(now())
-  actualizadoEn DateTime @updatedAt
+  orden         Int                    @default(0)
+  activo        Boolean                @default(true)
+  creadoEn      DateTime               @default(now())
+  actualizadoEn DateTime               @updatedAt
 
   @@index([sitioId, activo, orden])
 }
@@ -837,4 +1084,52 @@ model Documento {
   @@index([proyectoId, etapaId])
   @@index([usuarioId, fecha])
   @@index([fecha])
+}
+
+// ===================== Capacidad para postular =====================
+
+/// Inscripción en el RNP como consultor de obras: una fila por especialidad.
+/// La categoría es texto validado (A–D) y no un enum: la lista está por confirmar con la normativa vigente.
+model InscripcionRnp {
+  rubro         RubroObra @id
+  categoria     String
+  vigenteHasta  DateTime? @db.Date // vacía hasta que la empresa la complete: la intranet avisa de que falta
+  actualizadoEn DateTime  @updatedAt
+}
+
+/// Servicios ya prestados, con el documento que los acredita en una propuesta
+model ExperienciaAcreditada {
+  id               Int           @id @default(autoincrement())
+  proyectoId       Int? // si salió de un proyecto de la intranet
+  proyecto         Proyecto?     @relation(fields: [proyectoId], references: [id], onDelete: SetNull)
+  cliente          String
+  objeto           String
+  rubro            RubroObra
+  especialidad     Especialidad?
+  monto            Decimal       @db.Decimal(14, 2)
+  fechaConformidad DateTime      @db.Date
+  tipoDocumento    String // "Conformidad", "Constancia", "Contrato y conformidad"…
+  ruta             String?       @unique
+  nombreArchivo    String?
+  tamano           Int?
+  proyectoWeb      ProyectoWeb? // publicado en la web
+  creadoEn         DateTime      @default(now())
+
+  @@index([rubro, fechaConformidad])
+  @@index([proyectoId])
+}
+
+/// Documentos de la empresa que piden las propuestas: ficha RUC, vigencia de poder, constancia del RNP…
+model DocumentoEmpresa {
+  id            Int       @id @default(autoincrement())
+  tipo          String
+  nombre        String
+  venceEl       DateTime? @db.Date
+  ruta          String    @unique
+  nombreArchivo String
+  tamano        Int
+  creadoEn      DateTime  @default(now())
+  actualizadoEn DateTime  @updatedAt
+
+  @@index([venceEl])
 }

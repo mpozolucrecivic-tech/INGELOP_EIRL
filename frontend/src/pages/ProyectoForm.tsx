@@ -4,9 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useClientes, useUsuarios } from '@/api/admin';
 import { useActualizarProyecto, useCrearProyecto, type ProyectoInput } from '@/api/proyectos';
+import { costoPrevisto } from '@/components/rentabilidad/CostoPrevistoModal';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Field';
-import { Modal } from '@/components/ui/Modal';
+import { CancelarModal, Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Display';
 import { aInputFecha, ESTADO_PROYECTO, RUBRO_OBRA, TIPO_SERVICIO } from '@/lib/format';
 import type { EstadoProyecto, Proyecto, RubroObra, TipoServicio } from '@/types/api';
@@ -20,7 +21,8 @@ const schema = z
     ubicacion: z.string().trim().min(2, 'Requerido'),
     fechaInicio: z.string().min(1, 'Requerido'),
     fechaFin: z.string().min(1, 'Requerido'),
-    montoContrato: z.number({ invalid_type_error: 'Ingresa un monto' }).positive('Debe ser mayor a 0'),
+    montoContrato: z.number({ invalid_type_error: 'Ingresa un monto', required_error: 'Ingresa un monto' }).positive('Debe ser mayor a 0'),
+    costoPrevisto,
     estado: z.enum(['PLANIFICADA', 'EN_EJECUCION', 'FINALIZADA']),
     responsableId: z.number({ invalid_type_error: 'Selecciona un responsable', required_error: 'Selecciona un responsable' }),
   })
@@ -49,11 +51,12 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
+  // También al cerrar: el formulario se desmonta y, al volver a abrirlo, se monta con estos valores limpios
+  // (si solo se reseteara al abrir, el select de cliente y el monto conservarían lo que se descartó)
   useEffect(() => {
-    if (!open) return;
     reset(
       proyecto
         ? {
@@ -65,15 +68,31 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
             fechaInicio: aInputFecha(proyecto.fechaInicio),
             fechaFin: aInputFecha(proyecto.fechaFin),
             montoContrato: proyecto.montoContrato,
+            costoPrevisto: proyecto.costoPrevisto ?? undefined,
             estado: proyecto.estado,
             responsableId: proyecto.responsableId,
           }
-        : { estado: 'PLANIFICADA', tipoServicio: 'EXPEDIENTE_TECNICO', rubro: 'EDIFICACIONES' },
+        : // Todos los campos: al reabrir «Nuevo proyecto» no debe quedar nada de lo que se descartó
+          {
+            nombre: '',
+            clienteId: undefined,
+            tipoServicio: 'EXPEDIENTE_TECNICO',
+            rubro: 'EDIFICACIONES',
+            ubicacion: '',
+            fechaInicio: '',
+            fechaFin: '',
+            montoContrato: undefined,
+            costoPrevisto: undefined,
+            estado: 'PLANIFICADA',
+            responsableId: undefined,
+          },
     );
-  }, [open, proyecto, reset]);
+    // Solo al abrir, cerrar o cambiar de proyecto: un refresco de los datos en segundo plano (tiempo real)
+    // trae un objeto nuevo del mismo proyecto y no debe borrar lo que se está escribiendo
+  }, [open, proyecto?.id, reset]);
 
   const onSubmit = async (data: FormData) => {
-    const payload: ProyectoInput = data;
+    const payload: ProyectoInput = { ...data, costoPrevisto: data.costoPrevisto ?? null };
     if (proyecto) {
       await actualizar.mutateAsync(payload);
     } else {
@@ -91,11 +110,10 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
       onClose={onClose}
       title={proyecto ? 'Editar proyecto' : 'Nuevo proyecto'}
       size="lg"
+      cambiosSinGuardar={isDirty}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
+          <CancelarModal disabled={pending} />
           <Button type="submit" form="proyecto-form" loading={pending}>
             {proyecto ? 'Guardar cambios' : 'Crear proyecto'}
           </Button>
@@ -144,7 +162,16 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
           min="0"
           hint="Honorarios pactados con el cliente"
           error={errors.montoContrato?.message}
-          {...register('montoContrato', { valueAsNumber: true })}
+          {...register('montoContrato', { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) })}
+        />
+        <Input
+          label="Costo previsto (S/, opcional)"
+          type="number"
+          step="0.01"
+          min="0"
+          hint="Lo que esperas gastar; con esto se calcula el margen previsto"
+          error={errors.costoPrevisto?.message}
+          {...register('costoPrevisto', { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) })}
         />
         <Select label="Estado" error={errors.estado?.message} {...register('estado')}>
           {(Object.keys(ESTADO_PROYECTO) as EstadoProyecto[]).map((e) => (
@@ -155,7 +182,6 @@ export function ProyectoFormModal({ open, onClose, proyecto, onCreated }: Props)
         </Select>
         <Select
           label="Responsable"
-          wrapperClassName="sm:col-span-2"
           error={errors.responsableId?.message}
           {...register('responsableId', { setValueAs: (v) => (v === '' || v == null ? undefined : Number(v)) })}
         >

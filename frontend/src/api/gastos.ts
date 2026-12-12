@@ -21,12 +21,14 @@ export const invalidarGastosDe = (proyectoId: number | null) =>
 export const useGastosEmpresa = (filtros: Filtros) =>
   useQuery({
     queryKey: [...gk.empresa, 'lista', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<Gasto[]>('/gastos/empresa', { params: filtros })).data,
   });
 
 export const useResumenGastosEmpresa = (filtros: Pick<Filtros, 'desde' | 'hasta'>) =>
   useQuery({
     queryKey: [...gk.empresa, 'resumen', filtros],
+    placeholderData: (anterior) => anterior, // al cambiar el filtro se sigue viendo la lista anterior, sin spinner
     queryFn: async () => (await api.get<ResumenGastosEmpresa>('/gastos/empresa/resumen', { params: filtros })).data,
   });
 

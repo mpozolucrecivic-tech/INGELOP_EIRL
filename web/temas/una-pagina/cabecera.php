@@ -29,7 +29,7 @@ $destinoUp = fn (string $clave, string $url) => isset($anclasUp[$clave]) ? ($enI
         </nav>
 
         <div class="cabecera__acciones">
-            <a class="boton boton--primario boton--pequeno cabecera__accion" href="<?= $enInicioUp ? '#contacto' : 'index.php#contacto' ?>">Cotizar</a>
+            <a class="boton boton--primario boton--pequeno cabecera__accion" href="<?= $enInicioUp ? '#contacto' : 'index.php#contacto' ?>">Solicitar cotización</a>
             <button class="menu__abrir" id="menu-boton" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
                 <?= icono('menu') ?>
             </button>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { AlertTriangle, Download, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { descargarCsvAuditoria, useAlertasAuditoria, useAuditoria, type FiltrosAuditoria } from '@/api/auditoria';
@@ -9,10 +9,14 @@ import { Button } from '@/components/ui/Button';
 import { Badge, Card, CardHeader, EmptyState, ErrorState, PageHeader, Spinner, StatCard, Table, td, th } from '@/components/ui/Display';
 import { Input, Select } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { enLista, useFiltrosUrl } from '@/lib/filtrosUrl';
 import { ACCION_AUDITORIA, formatFechaHora } from '@/lib/format';
 import type { RegistroAuditoria } from '@/types/api';
 
-const MODULOS = ['auth', 'usuarios', 'clientes', 'proyectos', 'planos', 'presupuestos', 'entregables', 'evidencias', 'gastos', 'trabajadores', 'cms', 'servicios', 'sitio', 'portafolio', 'contacto', 'auditoria'];
+const MODULOS = ['auth', 'usuarios', 'clientes', 'proyectos', 'planos', 'presupuestos', 'entregables', 'evidencias', 'gastos', 'trabajadores', 'cms', 'servicios', 'sitio', 'portafolio', 'contacto', 'auditoria'] as const;
+const ACCIONES = Object.keys(ACCION_AUDITORIA);
+const RESULTADOS = ['EXITO', 'FALLO'] as const;
+const FILTROS = ['desde', 'hasta', 'usuarioId', 'accion', 'modulo', 'resultado', 'ip', 'pagina'] as const;
 const POR_PAGINA = 50;
 
 const accion = (a: string) => ACCION_AUDITORIA[a] ?? { label: a, color: 'slate' as const };
@@ -82,12 +86,34 @@ function Alertas() {
 }
 
 export default function AuditoriaPage() {
-  const [filtros, setFiltros] = useState<FiltrosAuditoria>({ pagina: 1, porPagina: POR_PAGINA });
+  const [url, cambiarUrl] = useFiltrosUrl(FILTROS);
+  const [ip, setIp] = useState(url.ip);
+  const ipBuscada = useDeferredValue(ip.trim());
   const [detalle, setDetalle] = useState<RegistroAuditoria | null>(null);
   const [exportando, setExportando] = useState(false);
+
+  const usuarioId = Number(url.usuarioId) || undefined;
+  const accionFiltro = enLista(url.accion, ACCIONES);
+  const modulo = enLista(url.modulo, MODULOS);
+  const resultado = enLista(url.resultado, RESULTADOS);
+  const pagina = Math.max(1, Math.floor(Number(url.pagina)) || 1);
+
+  const filtros: FiltrosAuditoria = {
+    ...(url.desde && { desde: url.desde }),
+    ...(url.hasta && { hasta: url.hasta }),
+    ...(usuarioId && { usuarioId }),
+    ...(accionFiltro && { accion: accionFiltro }),
+    ...(modulo && { modulo }),
+    ...(resultado && { resultado }),
+    ...(ipBuscada && { ip: ipBuscada }),
+    pagina,
+    porPagina: POR_PAGINA,
+  };
+
   const { data, isLoading, error, refetch, isFetching } = useAuditoria(filtros);
   const { data: usuarios } = useUsuarios({});
-  const filtrar = (cambio: Partial<FiltrosAuditoria>) => setFiltros((f) => ({ ...f, ...cambio, pagina: 1 }));
+  const filtrar = (cambio: Partial<Record<(typeof FILTROS)[number], string>>) => cambiarUrl({ ...cambio, pagina: '' });
+  const irAPagina = (n: number) => cambiarUrl({ pagina: n > 1 ? String(n) : '' });
   const paginas = data ? Math.max(1, Math.ceil(data.total / data.porPagina)) : 1;
 
   const exportar = async () => {
@@ -123,9 +149,9 @@ export default function AuditoriaPage() {
       <Card className="mt-6">
         <CardHeader title="Registro de actividad" subtitle={data ? `${data.total.toLocaleString('es-PE')} registros${isFetching ? ' · actualizando…' : ''}` : undefined} />
         <div className="grid grid-cols-1 gap-3 border-b border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-          <Input label="Desde" type="date" value={filtros.desde ?? ''} onChange={(e) => filtrar({ desde: e.target.value || undefined })} />
-          <Input label="Hasta" type="date" value={filtros.hasta ?? ''} onChange={(e) => filtrar({ hasta: e.target.value || undefined })} />
-          <Select label="Persona" value={filtros.usuarioId ?? ''} onChange={(e) => filtrar({ usuarioId: e.target.value ? Number(e.target.value) : undefined })}>
+          <Input label="Desde" type="date" value={url.desde} onChange={(e) => filtrar({ desde: e.target.value })} />
+          <Input label="Hasta" type="date" value={url.hasta} onChange={(e) => filtrar({ hasta: e.target.value })} />
+          <Select label="Persona" value={usuarioId ?? ''} onChange={(e) => filtrar({ usuarioId: e.target.value })}>
             <option value="">Todas</option>
             {usuarios?.map((u) => (
               <option key={u.id} value={u.id}>
@@ -133,7 +159,7 @@ export default function AuditoriaPage() {
               </option>
             ))}
           </Select>
-          <Select label="Acción" value={filtros.accion ?? ''} onChange={(e) => filtrar({ accion: e.target.value || undefined })}>
+          <Select label="Acción" value={accionFiltro} onChange={(e) => filtrar({ accion: e.target.value })}>
             <option value="">Todas</option>
             {Object.entries(ACCION_AUDITORIA).map(([valor, { label }]) => (
               <option key={valor} value={valor}>
@@ -141,7 +167,7 @@ export default function AuditoriaPage() {
               </option>
             ))}
           </Select>
-          <Select label="Módulo" value={filtros.modulo ?? ''} onChange={(e) => filtrar({ modulo: e.target.value || undefined })}>
+          <Select label="Módulo" value={modulo} onChange={(e) => filtrar({ modulo: e.target.value })}>
             <option value="">Todos</option>
             {MODULOS.map((m) => (
               <option key={m} value={m}>
@@ -149,12 +175,12 @@ export default function AuditoriaPage() {
               </option>
             ))}
           </Select>
-          <Select label="Resultado" value={filtros.resultado ?? ''} onChange={(e) => filtrar({ resultado: (e.target.value || undefined) as FiltrosAuditoria['resultado'] })}>
+          <Select label="Resultado" value={resultado} onChange={(e) => filtrar({ resultado: e.target.value })}>
             <option value="">Todos</option>
             <option value="EXITO">Correcto</option>
             <option value="FALLO">Fallido</option>
           </Select>
-          <Input label="IP" placeholder="Ej. 190.12" value={filtros.ip ?? ''} onChange={(e) => filtrar({ ip: e.target.value.trim() || undefined })} />
+          <Input label="IP" placeholder="Ej. 190.12" value={ip} onChange={(e) => { setIp(e.target.value); filtrar({ ip: e.target.value.trim() }); }} />
         </div>
 
         {isLoading ? (
@@ -192,7 +218,7 @@ export default function AuditoriaPage() {
                     </td>
                     <td className={`${td} text-sm text-slate-600`}>
                       {r.modulo}
-                      {r.registroId && <span className="text-slate-400"> #{r.registroId}</span>}
+                      {r.registroId && <span className="text-slate-500"> #{r.registroId}</span>}
                     </td>
                     <td className={td}>{r.resultado === 'EXITO' ? <Badge color="green">Correcto</Badge> : <Badge color="red">Fallido</Badge>}</td>
                     <td className={`${td} font-mono text-xs`}>{r.ip ?? '—'}</td>
@@ -206,10 +232,10 @@ export default function AuditoriaPage() {
                 Página {data.pagina} de {paginas}
               </span>
               <div className="flex gap-2">
-                <Button size="sm" variant="secondary" disabled={data.pagina <= 1} onClick={() => setFiltros((f) => ({ ...f, pagina: (f.pagina ?? 1) - 1 }))}>
+                <Button size="sm" variant="secondary" disabled={data.pagina <= 1} onClick={() => irAPagina(pagina - 1)}>
                   Anterior
                 </Button>
-                <Button size="sm" variant="secondary" disabled={data.pagina >= paginas} onClick={() => setFiltros((f) => ({ ...f, pagina: (f.pagina ?? 1) + 1 }))}>
+                <Button size="sm" variant="secondary" disabled={data.pagina >= paginas} onClick={() => irAPagina(pagina + 1)}>
                   Siguiente
                 </Button>
               </div>

@@ -71,7 +71,7 @@ html:has(.diseno-una-pagina) { scroll-behavior: smooth; }
 .up-osce__lista li { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 12px; }
 .up-osce__icono { color: var(--marca-300); display: inline-flex; }
 .up-osce__lista li > span:nth-child(2) { flex: 1; }
-.up-osce__lista b { white-space: nowrap; font-size: 0.76rem; padding: 3px 9px; border-radius: 999px; background: var(--marca-500); color: #fff; }
+.up-osce__lista b { white-space: nowrap; font-size: 0.76rem; padding: 3px 9px; border-radius: 999px; background: var(--marca-600); color: #fff; }
 
 /* ---------- Pasos ---------- */
 .up-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
