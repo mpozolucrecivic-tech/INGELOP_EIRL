@@ -20,7 +20,7 @@ import { Modal, useConfirm } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
 import { formatFechaHora } from '@/lib/format';
 import {
-  ACCIONES_HISTORIAL, bloqueNuevo, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, TIPOS_BLOQUE,
+  ACCIONES_HISTORIAL, bloqueNuevo, direccionLegible, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, slugsDelMenu, TIPOS_BLOQUE,
   PALETAS, VARIANTES_BLOQUE,
 } from '@/lib/cms';
 import { useOrigenWeb, useSitioActual } from '@/api/sitios';
@@ -868,6 +868,7 @@ export default function CmsEditorPage() {
   const hayAlgoQuePublicar = ['pendiente', 'sin-publicar'].includes(estadoDocumento(base));
   // Lo que ven los visitantes (no la vista previa): la página, o la portada para el diseño y las plantillas
   const urlEnLaWeb = `${webUrl}/${esPagina(base) ? enlacePagina(base.borrador.slug) : ''}`;
+  const fueraDelMenu = esPagina(base) && !slugsDelMenu(docs.data ?? []).has(base.borrador.slug);
   const paginas = (docs.data ?? []).filter(esPagina)
     .map((d) => ({ slug: d.borrador.slug, nombre: PAGINAS_FIJAS[d.borrador.slug]?.nombre ?? d.borrador.titulo, publicada: !!d.publicado || ORDEN_PAGINAS.includes(d.borrador.slug) }))
     .sort((a, b) => (ORDEN_PAGINAS.indexOf(a.slug) + 100) % 100 - (ORDEN_PAGINAS.indexOf(b.slug) + 100) % 100);
@@ -913,6 +914,12 @@ export default function CmsEditorPage() {
             <p className="truncate text-xs text-slate-500">
               {sucio ? <span className="font-medium text-amber-700">Tienes cambios sin guardar</span> : estado.ayuda}
               {!sucio && base.publicadoEn && ` Publicada el ${formatFechaHora(base.publicadoEn)}.`}
+            </p>
+            {/* Dónde la ven los visitantes: evita editar una página creyendo que es otra */}
+            <p className="truncate text-xs text-slate-500">
+              {esPagina(base) ? (base.publicado ? 'Se ve en ' : 'Se verá en ') : 'Cambia toda la web: '}
+              <a href={urlEnLaWeb} target="_blank" rel="noopener noreferrer" className="font-medium text-slate-700 underline underline-offset-2 hover:text-brand-700">{direccionLegible(urlEnLaWeb)}</a>
+              {fueraDelMenu && <span className="font-medium text-amber-700"> · No está en el menú de la web</span>}
             </p>
           </div>
           <Button size="sm" variant="ghost" icon={<History className="size-4" />} onClick={() => setVerHistorial(true)}>Versiones anteriores</Button>
