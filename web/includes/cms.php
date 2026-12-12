@@ -223,8 +223,8 @@ function cms_bloque_boton(array $b): void
  */
 function cms_script_editor(): void
 {
-    $origen = origen_intranet();
-    if ($origen === '') return;
+    $origenes = origenes_intranet();
+    if (!$origenes) return;
     echo '<style>'
         . 'html.en-editor{scroll-behavior:auto}'
         . 'html.en-editor .aviso-borrador{display:none}'
@@ -247,7 +247,10 @@ function cms_script_editor(): void
     $disenos = json_encode($estilosTemas, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP);
     $paletas = json_encode(['verde', 'azul', 'petroleo', 'terracota', 'grafito', 'vino']);
     // Comunicación con el editor (siempre limitada al origen de la intranet)
-    echo '<script>(function(){if(window.parent===window)return;var o=' . json_encode($origen) . ',D=' . $disenos . ',P=' . $paletas . ';'
+    // «o» es el origen de la intranet que incrusta la página, solo si está en la lista permitida.
+    echo '<script>(function(){if(window.parent===window)return;var O=' . json_encode($origenes, JSON_UNESCAPED_SLASHES) . ','
+        . 'a=(location.ancestorOrigins&&location.ancestorOrigins[0])||(document.referrer?new URL(document.referrer).origin:""),'
+        . 'o=O.indexOf(a)>=0?a:O[0],D=' . $disenos . ',P=' . $paletas . ';'
         . 'var r=document.documentElement;r.classList.add("en-editor");'
         . 'function avisar(m){window.parent.postMessage(m,o);}'
         // texto del campo <-> valor con *resaltado* y saltos de línea
