@@ -110,7 +110,7 @@ export default function ProyectoPage() {
 
   if (!Number.isInteger(id) || id <= 0) return <Navigate to="/proyectos" replace />;
   if (isLoading) return <div className="space-y-5"><SkeletonBloque lineas={3} /><SkeletonBloque lineas={6} /></div>;
-  if (error || !proyecto) return <ErrorState error={error} onRetry={refetch} />;
+  if (error || !proyecto) return <ErrorState error={error} onRetry={refetch} volverA={{ to: '/proyectos', label: 'Volver a proyectos' }} />;
 
   const base = `/proyectos/${id}`;
   const enExpediente = location.pathname.startsWith(`${base}/expediente`);

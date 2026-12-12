@@ -16,7 +16,7 @@ export function VencimientosInicio() {
   return (
     <Card>
       <CardHeader
-        title="Vencimientos de la semana"
+        title="Vencimientos pendientes"
         subtitle={semana ? [vencidos && `${vencidos} ya ${vencidos === 1 ? 'venció' : 'vencieron'}`, semana - vencidos > 0 && `${semana - vencidos} hasta el domingo`].filter(Boolean).join(' · ') : 'Nada vence hasta el domingo'}
         action={
           <Link to="/vencimientos" className="inline-flex items-center text-sm font-semibold text-brand-700 hover:underline max-sm:min-h-11">
