@@ -13,6 +13,18 @@ export const PAGINAS_FIJAS: Record<string, { nombre: string; donde: string }> = 
 };
 export const ORDEN_PAGINAS = Object.keys(PAGINAS_FIJAS);
 
+/**
+ * Páginas que están en el menú que ven los visitantes: el de «Diseño, colores y menú» publicado,
+ * o el menú original de la web si nunca se publicó (igual que includes/header.php).
+ */
+export function slugsDelMenu(docs: DocumentoCms[]): Set<string> {
+  const publicado = docs.find((d) => d.borrador.tipo === 'configuracion')?.publicado;
+  return new Set(publicado?.tipo === 'configuracion' ? publicado.menu.map((m) => m.slug) : ORDEN_PAGINAS);
+}
+
+/** Dirección para mostrar, sin «http://» ni «https://» */
+export const direccionLegible = (url: string) => url.replace(/^https?:\/\//, '');
+
 /** Una página de la web: original (sobre su plantilla) o creada con bloques */
 export const esPagina = (d: DocumentoCms): d is DocumentoCms & { borrador: PaginaCms | PlantillaCms } => d.borrador.tipo !== 'configuracion';
 

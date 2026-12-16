@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import {
-  BookOpen, ChevronDown, LayoutTemplate, ExternalLink, FilePlus2, FileText, FolderKanban, Home, Mail, Palette, Users, Wrench,
+  BookOpen, ChevronDown, LayoutTemplate, ExternalLink, EyeOff, FilePlus2, FileText, FolderKanban, Home, Mail, Palette, Users, Wrench,
 } from 'lucide-react';
 import { useDocumentosCms, useGuardarCms, useTemasWeb, type DocumentoCms } from '@/api/cms';
 import { useSitioActual } from '@/api/sitios';
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 import { MuestraTema } from '@/components/cms/MuestraTema';
 import { useAuth } from '@/context/AuthContext';
-import { aDireccion, bloqueNuevo, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, WEB_URL } from '@/lib/cms';
+import { aDireccion, bloqueNuevo, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, slugsDelMenu, WEB_URL } from '@/lib/cms';
 
 const ICONOS: Record<string, typeof Home> = { inicio: Home, nosotros: Users, servicios: Wrench, proyectos: FolderKanban, contacto: Mail };
 
@@ -74,7 +74,7 @@ function ComoFunciona() {
   );
 }
 
-function TarjetaPagina({ doc }: { doc: DocumentoCms }) {
+function TarjetaPagina({ doc, enMenu }: { doc: DocumentoCms; enMenu: boolean }) {
   const estado = ESTADOS[estadoDocumento(doc)];
   const slug = esPagina(doc) ? doc.borrador.slug : '';
   const Icono = ICONOS[slug] ?? (doc.borrador.tipo === 'configuracion' ? Palette : FileText);
@@ -87,6 +87,13 @@ function TarjetaPagina({ doc }: { doc: DocumentoCms }) {
       </div>
       <h3 className="text-lg font-semibold text-slate-900">{nombreDocumento(doc)}</h3>
       <p className="mt-1 flex-1 text-sm text-slate-500">{descripcion}</p>
+      {/* Publicada pero fuera del menú: los visitantes solo llegan con su dirección */}
+      {!enMenu && doc.publicado && (
+        <p className="mt-3 flex items-start gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <EyeOff className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span><b>No está en el menú.</b> Los visitantes solo llegan con su dirección. Agrégala en «Diseño, colores y menú».</span>
+        </p>
+      )}
       <span className="mt-4 text-sm font-semibold text-brand-700 group-hover:underline">Editar →</span>
     </Link>
   );
@@ -156,6 +163,7 @@ export default function CmsPage() {
   });
   // Con varias webs se dice cuál se está editando; una web nueva sin dirección todavía no tiene dónde verse
   const urlVer = sitio ? sitio.urlPublica : WEB_URL;
+  const enMenu = slugsDelMenu(lista);
   const pendientes = lista.filter((d) => ['pendiente', 'sin-publicar'].includes(estadoDocumento(d))).length;
 
   return (
@@ -196,7 +204,7 @@ export default function CmsPage() {
 
       <h2 className="mb-3 text-sm font-semibold text-slate-600">Páginas</h2>
       <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {paginas.map((d) => <TarjetaPagina key={d.clave} doc={d} />)}
+        {paginas.map((d) => <TarjetaPagina key={d.clave} doc={d} enMenu={enMenu.has(d.borrador.slug)} />)}
         <button
           type="button"
           onClick={() => setNueva(true)}
