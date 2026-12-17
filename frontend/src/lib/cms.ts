@@ -1,4 +1,4 @@
-import type { BloqueCms, DisenoWeb, DocumentoCms, PaginaCms, PaletaWeb, PlantillaCms, TemaWeb } from '@/api/cms';
+import type { BloqueCms, DisenoWeb, DocumentoCms, FondoBloqueCms, PaginaCms, PaletaWeb, PlantillaCms, TarjetaCms, TemaWeb } from '@/api/cms';
 
 /** Dirección pública de la web PHP */
 export const WEB_URL = (import.meta.env.VITE_WEB_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8080';
@@ -58,12 +58,48 @@ export const ESTADOS: Record<EstadoPagina, { texto: string; color: 'green' | 'am
 
 /** Tipos de bloque que se pueden poner en una página */
 export const TIPOS_BLOQUE: Record<BloqueCms['tipo'], { nombre: string; descripcion: string }> = {
+  portada: { nombre: 'Portada con foto', descripcion: 'Un encabezado grande con foto de fondo (o color de la marca), título, texto y botón.' },
   texto: { nombre: 'Texto con foto', descripcion: 'Un título, uno o más párrafos y, si quieres, una foto y un botón.' },
+  tarjetas: { nombre: 'Cuadrícula de tarjetas', descripcion: 'Varias tarjetas ordenadas en columnas, con título, texto, viñetas, ícono o foto.' },
+  cta: { nombre: 'Llamado a la acción', descripcion: 'Un recuadro destacado (o franja con foto) para invitar a escribir o cotizar.' },
+  galeria: { nombre: 'Galería de fotos', descripcion: 'Una rejilla con varias fotos y un pie de foto opcional debajo de cada una.' },
+  preguntas: { nombre: 'Preguntas frecuentes', descripcion: 'Preguntas que se abren al hacer clic para mostrar la respuesta.' },
   servicios: { nombre: 'Lista de servicios', descripcion: 'Muestra sola los servicios de la empresa. Tú solo escribes el título.' },
   portafolio: { nombre: 'Proyectos realizados', descripcion: 'Muestra solos los proyectos del portafolio, con su foto.' },
   credibilidad: { nombre: 'Empresa y RNP', descripcion: 'Razón social, RUC y especialidades con su categoría. Se llena solo desde «RNP y experiencia».' },
   contacto: { nombre: 'Formulario de contacto', descripcion: 'Para que los clientes escriban. Solo va en la página Contacto.' },
 };
+
+/** Opciones de color de fondo para un bloque */
+export const FONDOS_BLOQUE: { valor: FondoBloqueCms; nombre: string }[] = [
+  { valor: 'blanco', nombre: 'Blanco' },
+  { valor: 'suave', nombre: 'Suave' },
+  { valor: 'marca', nombre: 'Color de la marca' },
+];
+
+/** Íconos disponibles en web/includes/iconos.php, con nombres fáciles de entender */
+export const ICONOS_WEB: { valor: string; nombre: string }[] = [
+  { valor: 'edificio', nombre: 'Edificio' },
+  { valor: 'agua', nombre: 'Agua y saneamiento' },
+  { valor: 'via', nombre: 'Vías y carreteras' },
+  { valor: 'rayo', nombre: 'Electricidad y energía' },
+  { valor: 'represa', nombre: 'Represa y riego' },
+  { valor: 'lupa', nombre: 'Lupa (estudios)' },
+  { valor: 'carpeta', nombre: 'Carpeta (expedientes)' },
+  { valor: 'compas', nombre: 'Compás (diseño)' },
+  { valor: 'casco', nombre: 'Casco de obra' },
+  { valor: 'check', nombre: 'Visto bueno' },
+  { valor: 'chat', nombre: 'Conversación' },
+  { valor: 'telefono', nombre: 'Teléfono' },
+  { valor: 'correo', nombre: 'Correo' },
+  { valor: 'mapa', nombre: 'Ubicación' },
+  { valor: 'reloj', nombre: 'Reloj (plazos)' },
+  { valor: 'escudo', nombre: 'Escudo (respaldo)' },
+  { valor: 'flecha', nombre: 'Flecha' },
+  { valor: 'whatsapp', nombre: 'WhatsApp' },
+  { valor: 'usuario', nombre: 'Persona / equipo' },
+  { valor: 'regla', nombre: 'Regla (medidas)' },
+];
 
 /** Cómo se puede ver cada tipo de bloque (web/temas/base/partes/<tipo>-<variante>.php). El contacto no tiene variantes. */
 export const VARIANTES_BLOQUE: Partial<Record<BloqueCms['tipo'], { valor: string; nombre: string }[]>> = {
@@ -85,9 +121,54 @@ export const VARIANTES_BLOQUE: Partial<Record<BloqueCms['tipo'], { valor: string
   ],
 };
 
-export const bloqueNuevo = (tipo: BloqueCms['tipo']): BloqueCms => ({
-  id: crypto.randomUUID(), tipo, visible: true, titulo: '', texto: '', medioId: null, botonTexto: '', botonUrl: '',
+export const tarjetaNueva = (parcial: Partial<TarjetaCms> = {}): TarjetaCms => ({
+  id: crypto.randomUUID(),
+  titulo: '',
+  texto: '',
+  items: [],
+  icono: '',
+  medioId: null,
+  ...parcial,
 });
+
+export const bloqueNuevo = (tipo: BloqueCms['tipo']): BloqueCms => {
+  const base: BloqueCms = {
+    id: crypto.randomUUID(),
+    tipo,
+    visible: true,
+    titulo: '',
+    texto: '',
+    medioId: null,
+    botonTexto: '',
+    botonUrl: '',
+    tarjetas: [],
+    fondo: 'blanco',
+  };
+  if (tipo === 'tarjetas') {
+    return {
+      ...base,
+      tarjetas: [
+        tarjetaNueva({ titulo: 'Primera tarjeta', texto: 'Escribe aquí una breve explicación.', icono: 'edificio' }),
+        tarjetaNueva({ titulo: 'Segunda tarjeta', texto: 'Destaca otro punto importante de tu trabajo.', icono: 'casco' }),
+        tarjetaNueva({ titulo: 'Tercera tarjeta', texto: 'Añade detalles o viñetas si hace falta.', icono: 'check' }),
+      ],
+    };
+  }
+  if (tipo === 'preguntas') {
+    return {
+      ...base,
+      tarjetas: [
+        tarjetaNueva({ titulo: '¿En qué zonas trabajan?', texto: 'Atendemos proyectos en Chiclayo, Lambayeque y todo el norte del país.' }),
+        tarjetaNueva({ titulo: '¿Cómo solicito una cotización?', texto: 'Escríbenos desde la página de contacto indicándonos el tipo de proyecto y su ubicación.' }),
+        tarjetaNueva({ titulo: '¿Trabajan con entidades públicas y clientes privados?', texto: 'Sí, contamos con registro RNP vigente para obras públicas y también atendemos proyectos privados.' }),
+      ],
+    };
+  }
+  if (tipo === 'cta') {
+    return { ...base, botonTexto: 'Contáctanos', botonUrl: 'contacto.php' };
+  }
+  return base;
+};
 
 /** Convierte "Preguntas frecuentes" en "preguntas-frecuentes" (la dirección de la página) */
 export function aDireccion(nombre: string): string {

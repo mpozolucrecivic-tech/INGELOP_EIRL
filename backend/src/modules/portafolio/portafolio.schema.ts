@@ -8,7 +8,7 @@ const textoOpcional = (max: number) => z.preprocess(emptyToUndefined, z.string()
 const vacioANull = (v: unknown) => (v === '' ? null : v);
 
 const proyectoWebBase = z.object({
-  titulo: z.string().trim().min(5, 'Título muy corto (mínimo 5 caracteres)').max(200),
+  titulo: z.string().trim().min(3, 'Título muy corto (mínimo 3 caracteres)').max(200),
   cliente: textoOpcional(150),
   ubicacion: textoOpcional(120),
   anio: z.preprocess(
@@ -18,6 +18,7 @@ const proyectoWebBase = z.object({
   servicio: textoOpcional(120),
   // Especialidad: la web filtra los proyectos por ella
   rubro: z.preprocess(vacioANull, z.nativeEnum(RubroObra, { errorMap: () => ({ message: 'Especialidad no válida' }) }).nullable().optional()),
+  detalle: textoOpcional(2000),
   experienciaId: z.preprocess(vacioANull, z.coerce.number().int().positive().nullable().optional()),
   orden: z.coerce.number().int().min(0).max(9999).optional(),
   activo: z.boolean().default(true),

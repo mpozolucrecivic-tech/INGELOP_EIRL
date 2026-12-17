@@ -36,6 +36,7 @@ $huecoFoto = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAIC
                 <strong><?= e($p['titulo']) ?></strong>
                 <?php $lugar = implode(' · ', array_filter([$p['ubicacion'], $p['anio']], fn ($v) => $v !== '')); ?>
                 <?php if ($lugar !== ''): ?><span class="pf-obra__lugar"><?= e($lugar) ?></span><?php endif; ?>
+                <?php if (!empty($p['items'])): ?><span class="pf-obra__lugar"><?= e(implode(' · ', $p['items'])) ?></span><?php endif; ?>
             </span>
             <span class="pf-obra__ver" aria-hidden="true"><?= icono('flecha') ?></span>
         </a>
@@ -65,6 +66,7 @@ $huecoFoto = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAIC
                 <div class="pf-ficha__datos">
                     <p class="pf-etiqueta"><?= e($p['tipo']) ?></p>
                     <h2 id="obra-<?= $id ?>-titulo"><?= e($p['titulo']) ?></h2>
+                    <?php if (!empty($p['items'])): ?><p class="pf-ficha__detalle"><?= e(implode(' · ', $p['items'])) ?></p><?php endif; ?>
                     <dl>
                         <?php if ($p['cliente'] !== ''): ?><div><dt>Cliente</dt><dd><?= e($p['cliente']) ?></dd></div><?php endif; ?>
                         <?php if ($p['ubicacion'] !== ''): ?><div><dt>Ubicación</dt><dd><?= e($p['ubicacion']) ?></dd></div><?php endif; ?>

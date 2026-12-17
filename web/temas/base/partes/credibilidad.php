@@ -4,7 +4,7 @@
  * RUC y especialidades del RNP, que vienen de la intranet). Recibe $b (el bloque; título, texto y botón opcionales).
  */
 ?>
-<section class="seccion credibilidad"<?= cms_bloque_marca($b) ?>>
+<section class="seccion credibilidad<?= cms_bloque_fondo($b) ?>"<?= cms_bloque_marca($b) ?>>
     <div class="contenedor">
         <?php if (($b['titulo'] ?? '') !== '' || ($b['texto'] ?? '') !== ''): ?>
             <div class="seccion__cabecera texto-largo"><?php cms_bloque_titulo($b); cms_bloque_parrafos($b); ?></div>

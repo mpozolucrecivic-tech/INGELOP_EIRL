@@ -546,6 +546,7 @@ html:not(.js) .tarjeta-foto__ver { display: none; }
 .proyecto__cuerpo { position: relative; z-index: 2; padding: 24px; color: rgb(255 255 255 / 0.8); }
 .proyecto__cuerpo h2 { font-size: 1.15rem; color: #fff; margin-bottom: 6px; }
 .proyecto__cuerpo p { margin: 0 0 4px; }
+.proyecto__cuerpo .lista-simple { color: inherit; font-size: 0.9rem; margin-top: 6px; }
 .proyecto__meta { display: inline-block; font-size: 0.72rem; font-weight: 800; color: var(--pizarra-900); background: var(--marca-400); text-transform: uppercase; letter-spacing: .06em; padding: 3px 9px; border-radius: 6px; margin-bottom: 10px !important; }
 .proyecto__lugar { display: flex; align-items: center; gap: 6px; font-size: 0.88rem; }
 .proyecto__lugar .icono { color: var(--marca-300); }

@@ -1,6 +1,6 @@
 <?php
 /** Tema base · bloque «Servicios», variante «lista»: una fila numerada por servicio, con lo que incluye. Recibe $b (el bloque). */
-echo '<section class="seccion variante variante--servicios-lista"' . cms_bloque_marca($b) . '><div class="contenedor">';
+echo '<section class="seccion variante variante--servicios-lista' . cms_bloque_fondo($b) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
 echo '<div class="variante__cabeza texto-largo">'; cms_bloque_titulo($b); cms_bloque_parrafos($b); echo '</div>';
 echo '<ol class="variante__filas">';
 foreach (array_values(SERVICIOS) as $i => $s) {

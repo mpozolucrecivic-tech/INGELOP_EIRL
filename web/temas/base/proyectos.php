@@ -54,19 +54,51 @@ $tipos = tipos_de_obra();
                 <?php endforeach; ?>
             </div>
         <?php else: ?>
+            <?php
+            $tiposDefecto = array_map(fn ($t) => [
+                'id'      => strtolower($t['rubro']),
+                'titulo'  => $t['titulo'],
+                'texto'   => '',
+                'items'   => $t['ejemplos'],
+                'icono'   => $t['icono'],
+                'medioId' => null,
+            ], $tipos);
+            $tarjetasTipos = lista_web('tipos', $tiposDefecto, 'Tarjetas de tipos de proyecto');
+            ?>
             <div class="seccion__cabecera" data-revelar>
                 <p class="etiqueta"><?= txt('tipos.etiqueta', 'Tipos de proyecto', 'Sin proyectos: texto pequeño') ?></p>
                 <h2><?= txt('tipos.titulo', 'Lo que diseñamos y *supervisamos*', 'Sin proyectos: título') ?></h2>
             </div>
-            <div class="tarjetas tarjetas--3" data-revelar-grupo>
-                <?php foreach ($tipos as $t): ?>
-                    <article class="tarjeta">
-                        <span class="tarjeta__icono"><?= icono($t['icono']) ?></span>
-                        <h2 class="tarjeta__titulo"><?= e($t['titulo']) ?></h2>
-                        <ul class="lista-simple">
-                            <?php foreach ($t['ejemplos'] as $ej): ?><li><?= e($ej) ?></li><?php endforeach; ?>
-                        </ul>
-                    </article>
+            <div class="tarjetas tarjetas--3"<?= lista_attr('tipos', 'Tarjetas de tipos de proyecto', $tiposDefecto) ?> data-revelar-grupo>
+                <?php foreach ($tarjetasTipos as $t): $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : ''; ?>
+                    <?php if ($fotoTarjeta !== ''): ?>
+                        <article class="tarjeta tarjeta-foto">
+                            <div class="tarjeta-foto__imagen">
+                                <img src="<?= e($fotoTarjeta) ?>" alt="<?= e(cms_alt((int) $t['medioId']) ?: $t['titulo']) ?>" loading="lazy">
+                            </div>
+                            <div class="tarjeta-foto__cuerpo">
+                                <?php if ($t['icono'] !== ''): ?><span class="tarjeta-foto__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
+                                <?php if ($t['titulo'] !== ''): ?><h2 class="tarjeta__titulo"><?= e($t['titulo']) ?></h2><?php endif; ?>
+                                <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                                <?php if ($t['items']): ?>
+                                    <ul class="lista-simple">
+                                        <?php foreach ($t['items'] as $ej): ?><li><?= e($ej) ?></li><?php endforeach; ?>
+                                    </ul>
+                                <?php endif; ?>
+                            </div>
+                        </article>
+                    <?php else: ?>
+                        <article class="tarjeta">
+                            <?php if ($t['icono'] !== ''): ?><span class="tarjeta__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
+                            <?php if ($t['titulo'] !== ''): ?><h2 class="tarjeta__titulo"><?= e($t['titulo']) ?></h2><?php endif; ?>
+                            <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                            <?php if ($t['items']): ?>
+                                <ul class="lista-simple">
+                                    <?php foreach ($t['items'] as $ej): ?><li><?= e($ej) ?></li><?php endforeach; ?>
+                                </ul>
+                            <?php endif; ?>
+                        </article>
+                    <?php endif; ?>
                 <?php endforeach; ?>
                 <article class="tarjeta tarjeta--destacada">
                     <h2 class="tarjeta__titulo"><?= txt('tipos.consulta.titulo', '¿Tu proyecto no está en la lista?', 'Recuadro: título') ?></h2>

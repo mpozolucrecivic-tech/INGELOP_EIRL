@@ -30,9 +30,20 @@ const claveDe = (c: ContenidoCms) => (c.tipo === 'configuracion' ? 'configuracio
 
 /** Imágenes de la biblioteca que usa un contenido (solo las visibles, si se pide) */
 function idsMedios(c: ContenidoCms, soloVisibles = false): number[] {
+  const deBloques = (bloques: { visible: boolean; medioId: number | null; tarjetas: { medioId: number | null }[] }[]) =>
+    bloques
+      .filter((b) => !soloVisibles || b.visible)
+      .flatMap((b) => [b.medioId, ...b.tarjetas.map((t) => t.medioId)]);
   const ids = c.tipo === 'pagina'
-    ? [c.imagenSocialId, ...c.bloques.filter((b) => !soloVisibles || b.visible).map((b) => b.medioId)]
-    : c.tipo === 'plantilla' ? [c.imagenSocialId, ...Object.values(c.fotos)] : [c.logoId];
+    ? [c.imagenSocialId, ...deBloques(c.bloques)]
+    : c.tipo === 'plantilla'
+      ? [
+          c.imagenSocialId,
+          ...Object.values(c.fotos),
+          ...deBloques(c.bloques),
+          ...Object.values(c.listas).flatMap((lista) => lista.map((t) => t.medioId)),
+        ]
+      : [c.logoId];
   return ids.filter((id): id is number => id !== null);
 }
 

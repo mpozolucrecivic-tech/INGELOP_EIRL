@@ -23,6 +23,7 @@ import {
   TipoServicio,
 } from '../src/generated/prisma/client';
 import { cargarServiciosIniciales } from '../src/data/serviciosIniciales';
+import { cargarProyectosIniciales } from '../src/modules/portafolio/portafolio.service';
 import { cargarClaves as cargarDatosSitio } from '../src/modules/sitio/sitio.service';
 import { crearClientePrisma } from '../src/config/prismaCliente';
 
@@ -78,6 +79,10 @@ async function main() {
   // ---------- Servicios de la web (no se borran: se crean solo los que falten) ----------
   console.log(`   Servicios de la web creados: ${await cargarServiciosIniciales(prisma)}`);
   console.log(`   Datos de contacto de la web creados (vacíos y ocultos): ${await cargarDatosSitio()}`);
+  const sitioPrincipal = await prisma.sitio.findFirst({ orderBy: { id: 'asc' }, select: { id: true } });
+  if (sitioPrincipal) {
+    console.log(`   Proyectos realizados iniciales creados: ${await cargarProyectosIniciales(sitioPrincipal.id, prisma)}`);
+  }
 
   // ---------- Usuarios ----------
   const admin = await prisma.usuario.upsert({

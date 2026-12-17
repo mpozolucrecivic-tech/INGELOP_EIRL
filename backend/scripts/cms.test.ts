@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { contenidoSchema, enlaceSchema } from '../src/modules/cms/cms.schema';
 import { predeterminados } from '../src/modules/cms/cms.defaults';
 import { esImagenPermitida } from '../src/modules/cms/cms.images';
+import { actualizarProyectoWebSchema, crearProyectoWebSchema } from '../src/modules/portafolio/portafolio.schema';
+import { PROYECTOS_WEB_INICIALES } from '../src/modules/portafolio/portafolio.defaults';
 
 test('Los documentos iniciales cumplen el contrato editorial', () => {
   for (const doc of Object.values(predeterminados)) assert.equal(contenidoSchema.safeParse(doc).success, true);
@@ -33,6 +35,71 @@ test('Enlaces y formularios rechazan contenido peligroso o ambiguo', () => {
   assert.equal(contenidoSchema.safeParse({ ...plantilla, campos: { '<script>': 'x' } }).success, false, 'clave insegura');
   assert.equal(contenidoSchema.safeParse({ ...plantilla, fotos: { 'portada.foto': -1 } }).success, false, 'foto inválida');
   assert.equal(contenidoSchema.safeParse({ ...plantilla, slug: 'equipo' }).success, false, 'solo las 5 originales');
+});
+
+test('Nuevos bloques, tarjetas, fondos y compatibilidad con documentos antiguos', () => {
+  // (a) Página vieja con un bloque sin tarjetas ni fondo → valida y rellena valores por defecto
+  const bloqueViejo = { id: 'b1', tipo: 'texto' as const, visible: true, titulo: 'Hola', texto: '', medioId: null, botonTexto: '', botonUrl: '' };
+  const paginaVieja = { tipo: 'pagina' as const, slug: 'equipo', titulo: 'Equipo', descripcion: '', imagenSocialId: null, bloques: [bloqueViejo] };
+  const resPagina = contenidoSchema.safeParse(paginaVieja);
+  assert.ok(resPagina.success);
+  assert.equal(resPagina.data.tipo, 'pagina');
+  if (resPagina.data.tipo === 'pagina') {
+    assert.deepEqual(resPagina.data.bloques[0].tarjetas, []);
+    assert.equal(resPagina.data.bloques[0].fondo, 'blanco');
+  }
+  // (b) Plantilla vieja sin listas → valida y trae listas: {}
+  const plantillaVieja = { tipo: 'plantilla' as const, slug: 'inicio' as const, titulo: 'Inicio', descripcion: '', imagenSocialId: null, campos: {}, fotos: {} };
+  const resPlantilla = contenidoSchema.safeParse(plantillaVieja);
+  assert.ok(resPlantilla.success);
+  assert.equal(resPlantilla.data.tipo, 'plantilla');
+  if (resPlantilla.data.tipo === 'plantilla') {
+    assert.deepEqual(resPlantilla.data.listas, {});
+  }
+  // (c) Bloque tarjetas con 2 tarjetas válidas → valida
+  const bloqueTarjetas = {
+    ...bloqueViejo,
+    id: 'b-tarjetas',
+    tipo: 'tarjetas' as const,
+    fondo: 'suave' as const,
+    tarjetas: [
+      { id: 't1', titulo: 'Primera', texto: 'Descripción 1', items: ['Viñeta 1'], icono: 'edificio', medioId: null },
+      { id: 't2', titulo: 'Segunda', texto: 'Descripción 2', items: [], icono: 'casco', medioId: 7 },
+    ],
+  };
+  assert.equal(contenidoSchema.safeParse({ ...paginaVieja, bloques: [bloqueTarjetas] }).success, true);
+  // (d) fondo no permitido → se rechaza
+  assert.equal(contenidoSchema.safeParse({ ...paginaVieja, bloques: [{ ...bloqueViejo, fondo: 'rojo' }] }).success, false, 'fondo inválido');
+  // (e) Tarjeta con ícono inválido → se rechaza
+  assert.equal(
+    contenidoSchema.safeParse({
+      ...paginaVieja,
+      bloques: [{ ...bloqueTarjetas, tarjetas: [{ ...bloqueTarjetas.tarjetas[0], icono: '<x>' }] }],
+    }).success,
+    false,
+    'ícono inválido',
+  );
+  // (f) Los documentos predeterminados siguen validando
+  for (const doc of Object.values(predeterminados)) assert.equal(contenidoSchema.safeParse(doc).success, true);
+});
+
+test('Portafolio: acepta detalle con viñetas, título «Vías» y los 5 proyectos iniciales', () => {
+  const vias = crearProyectoWebSchema.safeParse({
+    titulo: 'Vías',
+    rubro: 'VIALES',
+    detalle: 'Pistas y veredas\nPavimentos\nCaminos vecinales\nSeñalización',
+  });
+  assert.equal(vias.success, true);
+  if (vias.success) {
+    assert.equal(vias.data.titulo, 'Vías');
+    assert.equal(vias.data.detalle, 'Pistas y veredas\nPavimentos\nCaminos vecinales\nSeñalización');
+  }
+  assert.equal(crearProyectoWebSchema.safeParse({ titulo: 'ab' }).success, false, 'menos de 3 caracteres');
+  assert.equal(actualizarProyectoWebSchema.safeParse({ detalle: 'Canales\nBocatomas' }).success, true);
+  assert.equal(PROYECTOS_WEB_INICIALES.length, 5);
+  for (const p of PROYECTOS_WEB_INICIALES) {
+    assert.equal(crearProyectoWebSchema.safeParse(p).success, true, p.titulo);
+  }
 });
 
 // Prueba HTTP con persistencia simulada: no necesita una BD ni toca datos reales.

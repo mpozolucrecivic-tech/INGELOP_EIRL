@@ -477,6 +477,8 @@ export interface ProyectoWeb {
   servicio: string | null;
   /** Especialidad: la web filtra los proyectos por ella */
   rubro: RubroObra | null;
+  /** Viñetas (una por línea) que se muestran como lista en la web */
+  detalle: string | null;
   /** Servicio acreditado (experiencia) del que salió */
   experienciaId: number | null;
   /** Relativa a la URL base de la API; null si no tiene foto */

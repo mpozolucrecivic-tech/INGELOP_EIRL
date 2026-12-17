@@ -1,6 +1,6 @@
 <?php
 /** Tema «Corporativo Pro» · bloque «Servicios»: tarjetas con icono. Recibe $b (el bloque). */
-echo '<section class="seccion"' . cms_bloque_marca($b) . '><div class="contenedor">';
+echo '<section class="seccion' . cms_bloque_fondo($b) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
 echo '<div class="texto-largo">';
 cms_bloque_textos($b);
 echo '</div><div class="cp-servicios">';

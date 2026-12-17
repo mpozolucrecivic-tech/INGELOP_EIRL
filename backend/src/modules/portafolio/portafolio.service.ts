@@ -3,7 +3,26 @@ import type { ProyectoWeb } from '../../generated/prisma/client';
 import { prisma } from '../../config/prisma';
 import { storage, toStorageKey } from '../../config/storage';
 import { AppError } from '../../utils/AppError';
+import { PROYECTOS_WEB_INICIALES } from './portafolio.defaults';
 import type { ActualizarProyectoWebInput, CrearProyectoWebInput } from './portafolio.schema';
+
+export { PROYECTOS_WEB_INICIALES };
+
+/** Crea los 5 proyectos iniciales en una web si todavía no tiene ninguno. */
+export async function cargarProyectosIniciales(sitioId: number, db: Pick<typeof prisma, 'proyectoWeb'> = prisma) {
+  if ((await db.proyectoWeb.count({ where: { sitioId } })) > 0) return 0;
+  const { count } = await db.proyectoWeb.createMany({
+    data: PROYECTOS_WEB_INICIALES.map((p, orden) => ({
+      sitioId,
+      titulo: p.titulo,
+      rubro: p.rubro,
+      detalle: p.detalle,
+      orden,
+      activo: true,
+    })),
+  });
+  return count;
+}
 
 /** Nunca expone la ruta interna: fotoUrl es relativa a la URL de la API y cambia con ?v= al editar */
 const aPublico = ({ foto, sitioId: _sitioId, ...p }: ProyectoWeb) => ({

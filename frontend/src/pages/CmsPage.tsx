@@ -111,7 +111,10 @@ function NuevaPagina({ abierto, onClose, existentes }: { abierto: boolean; onClo
     const doc = await guardar.mutateAsync({
       clave: `pagina.${direccion}`,
       version: 0,
-      contenido: { tipo: 'pagina', slug: direccion, titulo: nombre.trim(), descripcion: '', imagenSocialId: null, bloques: [{ ...bloqueNuevo('texto'), titulo: nombre.trim() }] },
+      contenido: {
+        tipo: 'pagina', slug: direccion, titulo: nombre.trim(), descripcion: '', imagenSocialId: null,
+        bloques: [{ ...bloqueNuevo('portada'), titulo: nombre.trim() }, bloqueNuevo('texto')],
+      },
     });
     toast.success('Página creada. Ahora escribe su contenido.');
     setNombre('');
