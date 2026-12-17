@@ -377,9 +377,22 @@ function imprimir_partes(): void
             $bloques[$b['id']] = $b;
         }
     }
-    $todos = array_merge(array_keys($partes), array_keys($bloques));
+    $partesIds = array_keys($partes);
+    $bloquesIds = array_keys($bloques);
+    $todos = array_merge($partesIds, $bloquesIds);
     $orden = array_values(array_filter((array) ($doc['orden'] ?? []), fn ($id) => is_string($id) && in_array($id, $todos, true)));
-    foreach ($todos as $id) if (!in_array($id, $orden, true)) $orden[] = $id;
+    foreach ($partesIds as $i => $id) {
+        if (in_array($id, $orden, true)) continue;
+        $pos = 0;
+        for ($j = $i - 1; $j >= 0; $j--) {
+            $idx = array_search($partesIds[$j], $orden, true);
+            if ($idx !== false) { $pos = $idx + 1; break; }
+        }
+        array_splice($orden, $pos, 0, [$id]);
+    }
+    foreach ($bloquesIds as $id) {
+        if (!in_array($id, $orden, true)) $orden[] = $id;
+    }
     $ocultas = array_filter((array) ($doc['ocultas'] ?? []), 'is_string');
     $previa = cms_en_editor();
 

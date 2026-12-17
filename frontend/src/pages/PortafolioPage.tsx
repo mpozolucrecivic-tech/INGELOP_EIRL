@@ -67,8 +67,8 @@ export default function PortafolioPage() {
         }
       />
       <TextoAyuda>
-        Es el portafolio público: no tiene relación con los proyectos de trabajo de la intranet. Mientras no haya ninguno visible, la web muestra los
-        tipos de proyecto que desarrolla la empresa.
+        Es el portafolio público: no tiene relación con los proyectos de trabajo de la intranet. Los proyectos visibles se muestran en la página
+        Proyectos de la web, debajo de los tipos de proyecto.
       </TextoAyuda>
 
       <Card>
