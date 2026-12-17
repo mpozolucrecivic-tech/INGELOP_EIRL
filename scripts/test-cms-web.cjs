@@ -17,13 +17,21 @@ test('Web PHP: páginas CMS, contacto, SEO, imágenes, publicación vacía y cac
     { id: 'portada', tipo: 'portada', titulo: 'Nuestro equipo', texto: 'Experiencia en ingeniería.', visible: true, medioId: 7, botonTexto: 'Contáctanos', botonUrl: 'contacto.php', tarjetas: [], fondo: 'blanco' },
     bloque,
     { id: 'texto-rico', tipo: 'texto', titulo: '', texto: '', textoHtml: '<p style="color:#ff0000">Rojo</p><script>alert(3)</script><p onclick="x()">Hola</p>', visible: true, medioId: null, botonTexto: '', botonUrl: '', tarjetas: [], fondo: 'blanco' },
-    { id: 'tarjetas', tipo: 'tarjetas', titulo: 'Especialidades', texto: 'Áreas de trabajo.', visible: true, medioId: null, botonTexto: '', botonUrl: '', fondo: 'suave', tarjetas: [{ id: 't1', titulo: '<b>malo</b>', texto: 'Detalle seguro', items: ['Item 1'], icono: 'edificio', medioId: null }] },
+    { id: 'tarjetas', tipo: 'tarjetas', titulo: 'Especialidades', texto: 'Áreas de trabajo.', visible: true, medioId: null, botonTexto: '', botonUrl: '', fondo: 'suave', tarjetas: [
+      { id: 't1', titulo: '<b>malo</b>', texto: 'Detalle seguro', items: ['Item 1'], icono: 'edificio', medioId: null },
+      { id: 't2', titulo: '<script>*x*</script>', texto: 'Tarjeta escapada', items: [], icono: '', medioId: null },
+    ] },
     { id: 'cta', tipo: 'cta', titulo: '¿Tienes un proyecto?', texto: 'Escríbenos hoy.', visible: true, medioId: null, botonTexto: 'Solicitar cotización', botonUrl: 'contacto.php', tarjetas: [], fondo: 'blanco' },
-    { id: 'galeria', tipo: 'galeria', titulo: 'Galería', texto: '', visible: true, medioId: null, botonTexto: '', botonUrl: '', fondo: 'blanco', tarjetas: [{ id: 'g1', titulo: 'Obra en ejecución', texto: '', items: [], icono: '', medioId: 7 }] },
+    { id: 'cta-resaltado', tipo: 'cta', titulo: 'Obras de *experiencia*', texto: 'Respaldo técnico.', visible: true, medioId: null, botonTexto: '', botonUrl: '', tarjetas: [], fondo: 'blanco' },
+    { id: 'titulo-rico', tipo: 'texto', titulo: '', tituloHtml: '<strong>*color*</strong>', texto: '', visible: true, medioId: null, botonTexto: '', botonUrl: '', tarjetas: [], fondo: 'blanco' },
+    { id: 'galeria', tipo: 'galeria', titulo: 'Galería', texto: '', visible: true, medioId: null, botonTexto: '', botonUrl: '', fondo: 'blanco', tarjetas: [
+      { id: 'g1', titulo: 'Obra en ejecución', texto: '', items: [], icono: '', medioId: 7 },
+      { id: 'g2', titulo: 'Obra *destacada*', texto: '', items: [], icono: '', medioId: 8 },
+    ] },
     { id: 'preguntas', tipo: 'preguntas', titulo: 'Preguntas frecuentes', texto: '', visible: true, medioId: null, botonTexto: '', botonUrl: '', fondo: 'marca', tarjetas: [{ id: 'p1', titulo: '¿Dónde trabajan?', texto: 'En Chiclayo y todo el norte del Perú.', items: [], icono: '', medioId: null }] },
   ];
   const pagina = (slug, bloques = [bloque]) => ({ tipo: 'pagina', slug, titulo: 'Título editorial', descripcion: 'Descripción para buscadores', imagenSocialId: 7, bloques });
-  const web = { datos: {}, proyectos: [], servicios: [], medios: [{ id: 7, textoAlternativo: 'Foto del equipo' }], sitioUrl: 'https://ingelop.example', cms: {
+  const web = { datos: {}, proyectos: [], servicios: [], medios: [{ id: 7, textoAlternativo: 'Foto del equipo' }, { id: 8, textoAlternativo: '' }], sitioUrl: 'https://ingelop.example', cms: {
     configuracion: { tipo: 'configuracion', nombre: 'Marca </script><script>alert(2)</script>', subtitulo: 'Consultoría', descripcion: 'Descripción de marca', logoId: null, menu: [{ etiqueta: 'Equipo', slug: 'equipo' }] },
     'pagina.equipo': pagina('equipo', bloquesEquipo), 'pagina.contacto': pagina('contacto', [{ ...bloque, medioId: null, tipo: 'contacto' }]),
   } };
@@ -70,6 +78,14 @@ test('Web PHP: páginas CMS, contacto, SEO, imágenes, publicación vacía y cac
     assert.ok(html.includes('<details'));
     assert.ok(!html.includes('<b>malo</b>'));
     assert.ok(html.includes('&lt;b&gt;malo&lt;/b&gt;'));
+    assert.ok(html.includes('Obras de <span class="resaltado">experiencia</span>'));
+    assert.ok(!html.includes('*experiencia*'));
+    assert.ok(html.includes('&lt;script&gt;<span class="resaltado">x</span>&lt;/script&gt;'));
+    assert.ok(!html.includes('<script>*x*</script>'));
+    assert.ok(!html.includes('<script><span class="resaltado">x</span></script>'));
+    assert.ok(html.includes('<strong><span class="resaltado">color</span></strong>'));
+    assert.ok(html.includes('alt="Obra destacada"'));
+    assert.ok(html.includes('Obra <span class="resaltado">destacada</span>'));
     assert.ok(html.includes('style="color:#ff0000"'));
     assert.ok(html.includes('Rojo'));
     assert.ok(!html.includes('alert(3)'));

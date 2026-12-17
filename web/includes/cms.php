@@ -268,6 +268,12 @@ function cms_resaltar(string $html): string
     return (string) preg_replace('/\*([^*\n]+)\*/u', '<span class="resaltado">$1</span>', $html);
 }
 
+/** Igual que cms_resaltar, pero sobre HTML ya limpio sin romper etiquetas */
+function cms_resaltar_html(string $html): string
+{
+    return (string) preg_replace('/\*([^*\n<>]+)\*/u', '<span class="resaltado">$1</span>', $html);
+}
+
 /**
  * Texto editable de una página original: el cambiado en la intranet o, si no, el que trae la plantilla.
  * $largo: admite varios renglones. En el editor se marca para editarlo en la misma página.
@@ -510,10 +516,10 @@ function cms_texto_rico(array $x, string $campo, bool $parrafos = false): string
     $bruto = $x[$campo . 'Html'] ?? null;
     $rico = is_string($bruto) && $bruto !== '' ? cms_html_seguro($bruto) : '';
     if ($rico !== '') {
-        return $parrafos ? '<div class="texto-rico">' . $rico . '</div>' : $rico;
+        return $parrafos ? '<div class="texto-rico">' . $rico . '</div>' : cms_resaltar_html($rico);
     }
     $texto = (string) ($x[$campo] ?? '');
-    if (!$parrafos) return $texto !== '' ? e($texto) : '';
+    if (!$parrafos) return $texto !== '' ? cms_resaltar(e($texto)) : '';
     $out = '';
     foreach (preg_split('/\R\s*\R/', $texto) ?: [] as $parrafo) {
         if (trim($parrafo) !== '') $out .= '<p>' . nl2br(e($parrafo)) . '</p>';

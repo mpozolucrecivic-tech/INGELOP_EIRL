@@ -58,8 +58,6 @@
   --sombra-alta: 0 24px 60px rgb(var(--marca-900-rgb) / 0.18);
   --ancho: 1180px;
   --fuente: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  /* Barra de desplazamiento con los colores de la paleta (no blanca) */
-  scrollbar-color: var(--marca-500) var(--marca-900);
   --fuente-titulos: var(--fuente);
   --alto-cabecera: 74px;
 }

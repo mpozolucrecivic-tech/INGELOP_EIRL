@@ -114,7 +114,7 @@ function TarjetaBloque({
         <div className="space-y-4 border-t border-slate-100 px-4 py-4">
           {automatico && <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900">{tipo.descripcion}</p>}
           {esFormularioObligatorio && <p className="text-xs text-slate-500">Este bloque no se puede borrar ni ocultar: sin él, los clientes no podrían escribirte.</p>}
-          <Input label={numero === 1 ? 'Título grande' : 'Título'} maxLength={200} value={bloque.titulo} onChange={(e) => onChange({ titulo: e.target.value })} />
+          <Input label={numero === 1 ? 'Título grande' : 'Título'} maxLength={200} value={bloque.titulo} onChange={(e) => onChange({ titulo: e.target.value })} hint="Lo que pongas *entre asteriscos* sale en color." />
           <Textarea
             label={automatico || esLista ? 'Texto de presentación (opcional)' : 'Texto'}
             rows={automatico || esLista ? 3 : 6}
