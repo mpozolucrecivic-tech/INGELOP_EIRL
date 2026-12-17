@@ -80,6 +80,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/intranet.Dockerfile   # Caddy + frontend compilado
+      args:
+        VITE_WEB_URL: https://${DOMINIO_WEB:?Define DOMINIO_WEB en deploy/.env}
     restart: unless-stopped
     depends_on:
       - api
