@@ -1,6 +1,245 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Lista blanca de tipografías permitidas en textos enriquecidos del CMS.
+ * Debe mantenerse idéntica a FUENTES_WEB en backend/src/modules/cms/cms.html.ts.
+ */
+const FUENTES_WEB = [
+    'inherit',
+    'Arial, sans-serif',
+    'Verdana, sans-serif',
+    "'Trebuchet MS', sans-serif",
+    'Georgia, serif',
+    "'Times New Roman', serif",
+    "'Courier New', monospace",
+    'Montserrat, sans-serif',
+    'Roboto, sans-serif',
+    'Lora, serif',
+    "'Playfair Display', serif",
+];
+
+/** Normaliza comillas y espacios de font-family para compararlo con FUENTES_WEB */
+function cms_html_clave_fuente(string $valor): string
+{
+    $partes = [];
+    foreach (explode(',', $valor) as $parte) {
+        $t = trim($parte);
+        $len = strlen($t);
+        if ($len >= 2 && (($t[0] === "'" && $t[$len - 1] === "'") || ($t[0] === '"' && $t[$len - 1] === '"'))) {
+            $t = substr($t, 1, -1);
+        }
+        $t = (string) preg_replace('/\s+/', ' ', trim($t));
+        $partes[] = strtolower($t);
+    }
+    return implode(', ', $partes);
+}
+
+/** Valida un color CSS permitido (#rgb, #rrggbb, rgb/rgba numérico o var(--marca-50..900)) */
+function cms_html_color_valido(string $valor): bool
+{
+    if (preg_match('/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $valor)) return true;
+    $c = '(?:25[0-5]|2[0-4]\d|[01]?\d?\d)';
+    if (preg_match('/^rgb\(\s*' . $c . '\s*,\s*' . $c . '\s*,\s*' . $c . '\s*\)$/i', $valor)) return true;
+    if (preg_match('/^rgba\(\s*' . $c . '\s*,\s*' . $c . '\s*,\s*' . $c . '\s*,\s*(?:0(?:\.\d{1,4})?|1(?:\.0{1,4})?|\.\d{1,4})\s*\)$/i', $valor)) return true;
+    return (bool) preg_match('/^var\(\s*--marca-(?:50|[1-9]00)\s*\)$/', $valor);
+}
+
+/** Filtra un atributo style según la lista blanca de propiedades y la etiqueta */
+function cms_html_style_seguro(string $style, string $tag): string
+{
+    static $mapaFuentes = null;
+    if ($mapaFuentes === null) {
+        $mapaFuentes = [];
+        foreach (FUENTES_WEB as $f) {
+            $mapaFuentes[cms_html_clave_fuente($f)] = $f;
+        }
+    }
+    $sinComentarios = (string) preg_replace('~/\*.*?\*/~s', '', $style);
+    if (trim($sinComentarios) === '') return '';
+    $decls = [];
+    $enBloque = ($tag === 'p' || $tag === 'li');
+    foreach (explode(';', $sinComentarios) as $parte) {
+        $pos = strpos($parte, ':');
+        if ($pos === false) continue;
+        $prop = strtolower(trim(substr($parte, 0, $pos)));
+        $val = trim(substr($parte, $pos + 1));
+        if ($prop === '' || $val === '') continue;
+        switch ($prop) {
+            case 'color':
+            case 'background-color':
+                if (cms_html_color_valido($val)) $decls[$prop] = $val;
+                break;
+            case 'font-family':
+                $clave = cms_html_clave_fuente($val);
+                if (isset($mapaFuentes[$clave])) $decls[$prop] = $mapaFuentes[$clave];
+                break;
+            case 'font-size':
+                if (preg_match('/^(?:[1-8]\d|9[0-6])px$/i', $val)) $decls[$prop] = strtolower($val);
+                break;
+            case 'text-align':
+                if ($enBloque && preg_match('/^(?:left|center|right|justify)$/i', $val)) $decls[$prop] = strtolower($val);
+                break;
+            case 'line-height':
+                if ($enBloque && preg_match('/^(?:[12](?:\.\d{1,2})?|3(?:\.0{1,2})?)$/', $val)) $decls[$prop] = $val;
+                break;
+            case 'font-weight':
+                if (preg_match('/^(?:bold|700|normal|400)$/i', $val)) $decls[$prop] = strtolower($val);
+                break;
+            case 'font-style':
+                if (preg_match('/^(?:italic|normal)$/i', $val)) $decls[$prop] = strtolower($val);
+                break;
+            case 'text-decoration':
+            case 'text-decoration-line':
+                if (preg_match('/^(?:none|underline|line-through|underline\s+line-through|line-through\s+underline)$/i', $val)) {
+                    $decls[$prop] = strtolower((string) preg_replace('/\s+/', ' ', $val));
+                }
+                break;
+        }
+    }
+    $pares = [];
+    foreach ($decls as $k => $v) $pares[] = $k . ':' . $v;
+    return implode(';', $pares);
+}
+
+/** Recorre un nodo DOM reconstruyendo solo etiquetas/estilos permitidos y escapando texto */
+function cms_html_recorrer(DOMNode $nodo, array $permitidas, array $descartarConContenido): string
+{
+    if ($nodo->nodeType === XML_TEXT_NODE) {
+        return htmlspecialchars((string) $nodo->nodeValue, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+    if ($nodo->nodeType !== XML_ELEMENT_NODE || !($nodo instanceof DOMElement)) {
+        return '';
+    }
+    $tag = strtolower($nodo->nodeName);
+    if (in_array($tag, $descartarConContenido, true)) {
+        return '';
+    }
+    $styleBruto = $nodo->hasAttribute('style') ? $nodo->getAttribute('style') : '';
+    if ($tag === 'div') {
+        $tag = 'p';
+    } elseif ($tag === 'font') {
+        $tag = 'span';
+        $prefijo = [];
+        if ($nodo->hasAttribute('color')) {
+            $c = trim($nodo->getAttribute('color'));
+            if ($c !== '' && !preg_match('/[;{}]/', $c)) $prefijo[] = 'color: ' . $c;
+        }
+        if ($nodo->hasAttribute('face')) {
+            $f = trim($nodo->getAttribute('face'));
+            if ($f !== '' && !preg_match('/[;{}]/', $f)) $prefijo[] = 'font-family: ' . $f;
+        }
+        if ($prefijo) {
+            $styleBruto = implode('; ', $prefijo) . ($styleBruto !== '' ? '; ' . $styleBruto : '');
+        }
+    }
+    $hijos = '';
+    foreach ($nodo->childNodes as $hijo) {
+        $hijos .= cms_html_recorrer($hijo, $permitidas, $descartarConContenido);
+    }
+    if (!in_array($tag, $permitidas, true)) {
+        return $hijos;
+    }
+    $styleLimpio = cms_html_style_seguro($styleBruto, $tag);
+    $attr = $styleLimpio !== '' ? ' style="' . htmlspecialchars($styleLimpio, ENT_COMPAT | ENT_SUBSTITUTE, 'UTF-8') . '"' : '';
+    if ($tag === 'br') {
+        return '<br' . $attr . '>';
+    }
+    return '<' . $tag . $attr . '>' . $hijos . '</' . $tag . '>';
+}
+
+/**
+ * Defensa en profundidad: vuelve a aplicar la lista blanca de etiquetas y estilos con DOMDocument.
+ * Nunca se imprime HTML enriquecido sin pasar por aquí. Si solo queda vacío/espacios, devuelve ''.
+ */
+function cms_html_seguro(string $html): string
+{
+    $html = str_replace("\0", '', $html);
+    if (trim($html) === '') return '';
+    if (!class_exists('DOMDocument')) return '';
+    $dom = new DOMDocument('1.0', 'UTF-8');
+    $previo = libxml_use_internal_errors(true);
+    $ok = $dom->loadHTML(
+        '<?xml encoding="utf-8"?><body>' . $html . '</body>',
+        LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
+    );
+    libxml_clear_errors();
+    libxml_use_internal_errors($previo);
+    if (!$ok) return '';
+    $permitidas = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup', 'span', 'ul', 'ol', 'li'];
+    $descartar = ['script', 'style', 'iframe', 'object', 'svg', 'math'];
+    $salida = '';
+    foreach ($dom->childNodes as $nodo) {
+        $salida .= cms_html_recorrer($nodo, $permitidas, $descartar);
+    }
+    $resultado = trim($salida);
+    if ($resultado === '') return '';
+    $sinEtiquetas = (string) preg_replace('/<[^>]*>/', '', $resultado);
+    $sinEspacios = preg_replace('/(?:&nbsp;|&#160;|&#xa0;|\x{00A0}|\x{200B}|\s)+/iu', '', $sinEtiquetas);
+    if ($sinEspacios === null || $sinEspacios === '') return '';
+    $largo = function_exists('mb_strlen') ? mb_strlen($resultado, 'UTF-8') : strlen($resultado);
+    if ($largo > 20000) return '';
+    return $resultado;
+}
+
+/**
+ * URL de Google Fonts (un solo <link>) con las tipografías opcionales usadas en la página actual.
+ * En el editor (vista previa) se cargan las cuatro para que se vean al instante al elegirlas.
+ */
+function cms_google_fonts_url(?array $doc): string
+{
+    $catalogo = [
+        'Montserrat'       => 'Montserrat:ital,wght@0,400;0,700;1,400;1,700',
+        'Roboto'           => 'Roboto:ital,wght@0,400;0,700;1,400;1,700',
+        'Lora'             => 'Lora:ital,wght@0,400;0,700;1,400;1,700',
+        'Playfair Display' => 'Playfair+Display:ital,wght@0,400;0,700;1,400;1,700',
+    ];
+    if (cms_en_editor()) {
+        return 'https://fonts.googleapis.com/css2?family=' . implode('&family=', array_values($catalogo)) . '&display=swap';
+    }
+    if ($doc === null) return '';
+    $trozos = [];
+    if (is_array($doc['camposHtml'] ?? null)) {
+        foreach ($doc['camposHtml'] as $v) {
+            if (is_string($v) && $v !== '') $trozos[] = $v;
+        }
+    }
+    if (is_array($doc['listas'] ?? null)) {
+        foreach ($doc['listas'] as $lista) {
+            if (!is_array($lista)) continue;
+            foreach ($lista as $t) {
+                if (!is_array($t)) continue;
+                if (is_string($t['tituloHtml'] ?? null) && $t['tituloHtml'] !== '') $trozos[] = $t['tituloHtml'];
+                if (is_string($t['textoHtml'] ?? null) && $t['textoHtml'] !== '') $trozos[] = $t['textoHtml'];
+            }
+        }
+    }
+    if (is_array($doc['bloques'] ?? null)) {
+        foreach ($doc['bloques'] as $b) {
+            if (!is_array($b) || !($b['visible'] ?? true)) continue;
+            if (is_string($b['tituloHtml'] ?? null) && $b['tituloHtml'] !== '') $trozos[] = $b['tituloHtml'];
+            if (is_string($b['textoHtml'] ?? null) && $b['textoHtml'] !== '') $trozos[] = $b['textoHtml'];
+            if (is_array($b['tarjetas'] ?? null)) {
+                foreach ($b['tarjetas'] as $t) {
+                    if (!is_array($t)) continue;
+                    if (is_string($t['tituloHtml'] ?? null) && $t['tituloHtml'] !== '') $trozos[] = $t['tituloHtml'];
+                    if (is_string($t['textoHtml'] ?? null) && $t['textoHtml'] !== '') $trozos[] = $t['textoHtml'];
+                }
+            }
+        }
+    }
+    if (!$trozos) return '';
+    $html = implode("\n", $trozos);
+    $usadas = [];
+    foreach ($catalogo as $nombre => $spec) {
+        if (preg_match('/(?:font-family\s*:\s*|face\s*=\s*["\']\s*)["\']?(?:&quot;)?' . preg_quote($nombre, '/') . '\b/i', $html)) {
+            $usadas[] = $spec;
+        }
+    }
+    if (!$usadas) return '';
+    return 'https://fonts.googleapis.com/css2?family=' . implode('&family=', $usadas) . '&display=swap';
+}
+
 function cms_documento(string $clave): ?array
 {
     $doc = contenido_web()['cms'][$clave] ?? null;
@@ -35,7 +274,15 @@ function cms_resaltar(string $html): string
  */
 function txt(string $clave, string $defecto, string $etiqueta = '', bool $largo = false): string
 {
-    $v = cms_plantilla()['campos'][$clave] ?? null;
+    $plantilla = cms_plantilla();
+    $ricoBruto = $plantilla['camposHtml'][$clave] ?? null;
+    $rico = is_string($ricoBruto) && $ricoBruto !== '' ? cms_html_seguro($ricoBruto) : '';
+    if ($rico !== '') {
+        if (!cms_en_editor()) return $rico;
+        return '<span data-campo="' . e($clave) . '" data-etiqueta="' . e($etiqueta) . '" data-defecto="' . e($defecto) . '"'
+            . ($largo ? ' data-largo' : '') . ' data-rico>' . $rico . '</span>';
+    }
+    $v = $plantilla['campos'][$clave] ?? null;
     $valor = is_string($v) ? $v : $defecto;
     $html = cms_resaltar(e($valor));
     if ($largo) $html = nl2br($html, false);
@@ -75,12 +322,14 @@ function cms_normalizar_tarjetas(array $tarjetas): array
         $medioId = isset($t['medioId']) && is_numeric($t['medioId']) && (int) $t['medioId'] > 0 ? (int) $t['medioId'] : null;
         $id = isset($t['id']) && is_string($t['id']) && $t['id'] !== '' ? $t['id'] : 't-' . ($i + 1);
         $resultado[] = [
-            'id'      => $id,
-            'titulo'  => (string) ($t['titulo'] ?? ''),
-            'texto'   => (string) ($t['texto'] ?? ''),
-            'items'   => $items,
-            'icono'   => $icono,
-            'medioId' => $medioId,
+            'id'         => $id,
+            'titulo'     => (string) ($t['titulo'] ?? ''),
+            'texto'      => (string) ($t['texto'] ?? ''),
+            'tituloHtml' => is_string($t['tituloHtml'] ?? null) ? $t['tituloHtml'] : '',
+            'textoHtml'  => is_string($t['textoHtml'] ?? null) ? $t['textoHtml'] : '',
+            'items'      => $items,
+            'icono'      => $icono,
+            'medioId'    => $medioId,
         ];
     }
     return $resultado;
@@ -239,20 +488,44 @@ function cms_bloque_textos(array $b): void
     }
 }
 
+/**
+ * Devuelve el HTML seguro de "{$campo}Html" si existe y no queda vacío, o el texto plano escapado.
+ * Con $parrafos=true, el HTML rico se envuelve en <div class="texto-rico"> y el texto plano en <p> con nl2br.
+ */
+function cms_texto_rico(array $x, string $campo, bool $parrafos = false): string
+{
+    $bruto = $x[$campo . 'Html'] ?? null;
+    $rico = is_string($bruto) && $bruto !== '' ? cms_html_seguro($bruto) : '';
+    if ($rico !== '') {
+        return $parrafos ? '<div class="texto-rico">' . $rico . '</div>' : $rico;
+    }
+    $texto = (string) ($x[$campo] ?? '');
+    if (!$parrafos) return $texto !== '' ? e($texto) : '';
+    $out = '';
+    foreach (preg_split('/\R\s*\R/', $texto) ?: [] as $parrafo) {
+        if (trim($parrafo) !== '') $out .= '<p>' . nl2br(e($parrafo)) . '</p>';
+    }
+    return $out;
+}
+
+/** true si el bloque tiene título o texto visible (plano o enriquecido) */
+function cms_bloque_tiene_cabecera(array $b): bool
+{
+    return cms_texto_rico($b, 'titulo', false) !== '' || cms_texto_rico($b, 'texto', true) !== '';
+}
+
 /** Solo el título del bloque (el primero de la página es h1) */
 function cms_bloque_titulo(array $b): void
 {
     $tag = ($GLOBALS['CMS_TITULO_PRINCIPAL'] ?? true) ? 'h1' : 'h2';
-    $titulo = (string) ($b['titulo'] ?? '');
-    if ($titulo !== '') { echo '<' . $tag . '>' . e($titulo) . '</' . $tag . '>'; $GLOBALS['CMS_TITULO_PRINCIPAL'] = false; }
+    $titulo = cms_texto_rico($b, 'titulo', false);
+    if ($titulo !== '') { echo '<' . $tag . '>' . $titulo . '</' . $tag . '>'; $GLOBALS['CMS_TITULO_PRINCIPAL'] = false; }
 }
 
-/** Solo los párrafos del bloque (una línea en blanco separa párrafos) */
+/** Solo los párrafos del bloque (una línea en blanco separa párrafos; o HTML seguro si existe textoHtml) */
 function cms_bloque_parrafos(array $b): void
 {
-    foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) as $parrafo) {
-        if (trim($parrafo) !== '') echo '<p>' . nl2br(e($parrafo)) . '</p>';
-    }
+    echo cms_texto_rico($b, 'texto', true);
 }
 
 /** Foto del bloque: [url, texto alternativo] o null si no tiene */

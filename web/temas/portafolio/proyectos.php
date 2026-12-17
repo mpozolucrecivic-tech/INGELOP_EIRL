@@ -57,24 +57,29 @@ $proyectos = proyectos_realizados();
                 </div>
             </div>
             <div class="pf-tipos"<?= lista_attr('tipos', 'Tarjetas de tipos de proyecto', $tiposDefecto) ?> data-revelar-grupo>
-                <?php foreach ($tarjetasTipos as $t): $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : ''; ?>
+                <?php foreach ($tarjetasTipos as $t):
+                    $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : '';
+                    $titT = cms_texto_rico($t, 'titulo', false);
+                    $txtT = cms_texto_rico($t, 'texto', true);
+                    $altT = $fotoTarjeta !== '' ? (cms_alt((int) $t['medioId']) ?: ($t['titulo'] !== '' ? $t['titulo'] : trim(html_entity_decode(strip_tags($titT), ENT_QUOTES | ENT_HTML5, 'UTF-8')))) : '';
+                ?>
                     <?php if ($fotoTarjeta !== ''): ?>
                         <article class="pf-tipo tarjeta-foto">
                             <div class="tarjeta-foto__imagen">
-                                <img src="<?= e($fotoTarjeta) ?>" alt="<?= e(cms_alt((int) $t['medioId']) ?: $t['titulo']) ?>" loading="lazy">
+                                <img src="<?= e($fotoTarjeta) ?>" alt="<?= e($altT) ?>" loading="lazy">
                             </div>
                             <div class="tarjeta-foto__cuerpo">
                                 <?php if ($t['icono'] !== ''): ?><span class="pf-tipo__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
-                                <?php if ($t['titulo'] !== ''): ?><h3><?= e($t['titulo']) ?></h3><?php endif; ?>
-                                <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                                <?php if ($titT !== ''): ?><h3><?= $titT ?></h3><?php endif; ?>
+                                <?= $txtT ?>
                                 <?php if ($t['items']): ?><p><?= e(implode(' · ', $t['items'])) ?></p><?php endif; ?>
                             </div>
                         </article>
                     <?php else: ?>
                         <article class="pf-tipo">
                             <?php if ($t['icono'] !== ''): ?><span class="pf-tipo__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
-                            <?php if ($t['titulo'] !== ''): ?><h3><?= e($t['titulo']) ?></h3><?php endif; ?>
-                            <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                            <?php if ($titT !== ''): ?><h3><?= $titT ?></h3><?php endif; ?>
+                            <?= $txtT ?>
                             <?php if ($t['items']): ?><p><?= e(implode(' · ', $t['items'])) ?></p><?php endif; ?>
                         </article>
                     <?php endif; ?>

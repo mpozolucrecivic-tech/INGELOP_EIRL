@@ -1,7 +1,7 @@
 import type { ContenidoCms, PAGINAS_PLANTILLA } from './cms.schema';
 
 const plantilla = (slug: (typeof PAGINAS_PLANTILLA)[number], titulo: string, descripcion: string): ContenidoCms =>
-  ({ tipo: 'plantilla', slug, titulo, descripcion, imagenSocialId: null, campos: {}, fotos: {}, listas: {}, orden: [], ocultas: [], bloques: [] });
+  ({ tipo: 'plantilla', slug, titulo, descripcion, imagenSocialId: null, campos: {}, camposHtml: {}, fotos: {}, listas: {}, orden: [], ocultas: [], bloques: [] });
 export const predeterminados: Record<string, ContenidoCms> = {
   configuracion: {
     tipo: 'configuracion', nombre: 'INGELOP', subtitulo: 'Consultores y Ejecutores',

@@ -55,6 +55,7 @@ if ($cmsBloques !== null) {
 $cabeceraTransparente = ($cmsBloques === null && !empty($portada))
     || ($primerBloqueVisible !== null && ($primerBloqueVisible['tipo'] ?? '') === 'portada');
 $cmsLogo = !empty($cmsMarca['logoId']) ? cms_medio_url((int) $cmsMarca['logoId']) : 'assets/img/logo.svg?v=2';
+$cmsFuentesGoogle = cms_google_fonts_url($cmsPagina);
 $cmsSitioUrl = (string) (contenido_web()['sitioUrl'] ?? '');
 $cmsCanonical = $cmsSitioUrl !== '' ? rtrim($cmsSitioUrl, '/') . '/' . ($canonico ?? cms_url($pagina)) : '';
 // Datos estructurados para buscadores (Google: empresa local)

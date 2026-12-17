@@ -6,7 +6,7 @@
 ?>
 <section class="seccion credibilidad<?= cms_bloque_fondo($b) ?>"<?= cms_bloque_marca($b) ?>>
     <div class="contenedor">
-        <?php if (($b['titulo'] ?? '') !== '' || ($b['texto'] ?? '') !== ''): ?>
+        <?php if (cms_bloque_tiene_cabecera($b)): ?>
             <div class="seccion__cabecera texto-largo"><?php cms_bloque_titulo($b); cms_bloque_parrafos($b); ?></div>
         <?php endif; ?>
         <div class="credibilidad__caja">

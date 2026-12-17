@@ -11,9 +11,14 @@ $tieneBoton = !empty($b['botonTexto']) && cms_enlace_seguro($urlBoton);
     <div class="contenedor">
         <div class="portada__contenido" data-revelar>
             <?php cms_bloque_titulo($b); ?>
-            <?php foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) as $parrafo): ?>
-                <?php if (trim($parrafo) !== ''): ?><p class="portada__lead"><?= nl2br(e($parrafo)) ?></p><?php endif; ?>
-            <?php endforeach; ?>
+            <?php $leadHtml = cms_texto_rico($b, 'texto', true); ?>
+            <?php if (str_starts_with($leadHtml, '<div class="texto-rico">')): ?>
+                <div class="portada__lead"><?= $leadHtml ?></div>
+            <?php else: ?>
+                <?php foreach (preg_split('/\R\s*\R/', (string) ($b['texto'] ?? '')) ?: [] as $parrafo): ?>
+                    <?php if (trim($parrafo) !== ''): ?><p class="portada__lead"><?= nl2br(e($parrafo)) ?></p><?php endif; ?>
+                <?php endforeach; ?>
+            <?php endif; ?>
             <?php if ($tieneBoton): ?>
                 <div class="portada__acciones">
                     <a class="boton boton--primario" href="<?= e($urlBoton) ?>"><?= e($b['botonTexto']) ?> <?= icono('flecha') ?></a>
