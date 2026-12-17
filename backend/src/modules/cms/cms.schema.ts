@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { limpiarHtml } from './cms.html';
+
+const htmlSchema = z.string().max(40000).transform(limpiarHtml).pipe(z.string().max(20000));
 
 export const slugSchema = z.string().trim().min(1).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 // Solo enlaces locales a páginas PHP o HTTPS; nunca javascript:, data: ni //host.
@@ -10,6 +13,8 @@ export const tarjetaSchema = z.object({
   id: z.string().min(1).max(80),
   titulo: z.string().trim().max(200).default(''),
   texto: z.string().trim().max(3000).default(''),
+  tituloHtml: htmlSchema.default(''),
+  textoHtml: htmlSchema.default(''),
   items: z.array(z.string().trim().max(200)).max(20).default([]),
   icono: z.string().regex(/^[a-z-]{0,30}$/).default(''),
   medioId: z.number().int().positive().nullable().default(null),
@@ -20,6 +25,8 @@ export const bloqueSchema = z.object({
   visible: z.boolean().default(true),
   titulo: z.string().trim().max(200).default(''),
   texto: z.string().trim().max(10000).default(''),
+  tituloHtml: htmlSchema.default(''),
+  textoHtml: htmlSchema.default(''),
   medioId: z.number().int().positive().nullable().default(null),
   botonTexto: z.string().trim().max(80).default(''),
   botonUrl: enlaceSchema.default(''),
@@ -57,6 +64,8 @@ export const plantillaSchema = z.object({
   descripcion: z.string().trim().max(300).default(''),
   imagenSocialId: z.number().int().positive().nullable().default(null),
   campos: z.record(claveCampo, z.string().max(3000)).default({})
+    .refine((c) => Object.keys(c).length <= 400, 'Demasiados textos'),
+  camposHtml: z.record(claveCampo, htmlSchema).default({})
     .refine((c) => Object.keys(c).length <= 400, 'Demasiados textos'),
   fotos: z.record(claveCampo, z.number().int().positive()).default({})
     .refine((f) => Object.keys(f).length <= 60, 'Demasiadas fotos'),

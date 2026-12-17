@@ -629,6 +629,35 @@ a.dato:hover { border-color: var(--marca-500); box-shadow: var(--sombra); transf
 /* ---------- Páginas del editor de contenido ---------- */
 .cms-imagen { display: block; max-width: 100%; max-height: 480px; object-fit: contain; border-radius: 12px; margin: 20px 0; }
 
+/* Textos con formato enriquecido (CMS) */
+.texto-rico > :last-child { margin-bottom: 0; }
+.texto-rico ul, .texto-rico ol { margin: 0 0 1em; padding-left: 1.4em; }
+.texto-rico ul { list-style: disc; }
+.texto-rico ol { list-style: decimal; }
+.texto-rico li { margin-bottom: 0.35em; }
+.texto-rico li > p { margin-bottom: 0.35em; }
+.texto-rico li > p:last-child { margin-bottom: 0; }
+.texto-rico sub, .texto-rico sup { font-size: 0.75em; line-height: 0; position: relative; vertical-align: baseline; }
+.texto-rico sub { bottom: -0.25em; }
+.texto-rico sup { top: -0.45em; }
+.texto-rico u { text-decoration: underline; }
+.texto-rico s { text-decoration: line-through; }
+.tarjeta .texto-rico { color: var(--texto-suave); flex: 1; }
+.tarjeta-foto__cuerpo .texto-rico { flex: 0 0 auto; }
+.variante--preguntas__item > .texto-rico { padding: 0 22px 20px; color: var(--texto-suave); line-height: 1.65; }
+.variante--preguntas__item > .texto-rico p { padding: 0; margin: 0 0 0.75em; }
+.variante--preguntas__item > .texto-rico > :last-child { margin-bottom: 0; }
+body:not(.diseno-minimalista) .seccion--oscura .texto-largo > .texto-rico,
+body:not(.diseno-minimalista) .seccion--oscura .seccion__cabecera .texto-rico,
+body:not(.diseno-minimalista) .seccion--oscura .variante__cabeza .texto-rico,
+body:not(.diseno-minimalista) .seccion--oscura .variante__texto .texto-rico,
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item > .texto-rico { color: rgb(255 255 255 / 0.86); }
+body:not(.diseno-minimalista) .seccion--oscura .texto-largo > .texto-rico p,
+body:not(.diseno-minimalista) .seccion--oscura .seccion__cabecera .texto-rico p,
+body:not(.diseno-minimalista) .seccion--oscura .variante__cabeza .texto-rico p,
+body:not(.diseno-minimalista) .seccion--oscura .variante__texto .texto-rico p,
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item > .texto-rico p { color: inherit; }
+
 /* ---------- Aparición al hacer scroll (solo con JavaScript) ---------- */
 .js [data-revelar] { opacity: 0; transform: translateY(26px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .2, 1); transition-delay: var(--retraso, 0ms); }
 .js [data-revelar].visible { opacity: 1; transform: none; }

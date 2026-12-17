@@ -7,6 +7,8 @@ export interface TarjetaCms {
   id: string;
   titulo: string;
   texto: string;
+  tituloHtml?: string;
+  textoHtml?: string;
   items: string[];
   icono: string;
   medioId: number | null;
@@ -16,7 +18,7 @@ export interface BloqueCms {
   id: string;
   tipo: 'texto' | 'servicios' | 'portafolio' | 'credibilidad' | 'contacto' | 'portada' | 'tarjetas' | 'cta' | 'galeria' | 'preguntas';
   visible: boolean;
-  titulo: string; texto: string; medioId: number | null; botonTexto: string; botonUrl: string;
+  titulo: string; texto: string; tituloHtml?: string; textoHtml?: string; medioId: number | null; botonTexto: string; botonUrl: string;
   /** Cómo se ve (p. ej. "foto-derecha"). Sin variante, la que fija la plantilla de la web */
   variante?: string;
   /** Tarjetas, fotos o preguntas (pueden faltar en documentos guardados antes) */
@@ -29,7 +31,7 @@ export interface PaginaCms {
 /** Página original de la web editada sobre su plantilla: solo se guardan los textos y fotos cambiados */
 export interface PlantillaCms {
   tipo: 'plantilla'; slug: string; titulo: string; descripcion: string; imagenSocialId: number | null;
-  campos: Record<string, string>; fotos: Record<string, number>;
+  campos: Record<string, string>; camposHtml?: Record<string, string>; fotos: Record<string, number>;
   listas?: Record<string, TarjetaCms[]>;
   /** Orden de las partes de la página y las que no se muestran */
   orden?: string[]; ocultas?: string[];

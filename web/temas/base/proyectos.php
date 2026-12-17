@@ -70,16 +70,21 @@ $tipos = tipos_de_obra();
                 <h2><?= txt('tipos.titulo', 'Lo que diseñamos y *supervisamos*', 'Sin proyectos: título') ?></h2>
             </div>
             <div class="tarjetas tarjetas--3"<?= lista_attr('tipos', 'Tarjetas de tipos de proyecto', $tiposDefecto) ?> data-revelar-grupo>
-                <?php foreach ($tarjetasTipos as $t): $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : ''; ?>
+                <?php foreach ($tarjetasTipos as $t):
+                    $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : '';
+                    $titT = cms_texto_rico($t, 'titulo', false);
+                    $txtT = cms_texto_rico($t, 'texto', true);
+                    $altT = $fotoTarjeta !== '' ? (cms_alt((int) $t['medioId']) ?: ($t['titulo'] !== '' ? $t['titulo'] : trim(html_entity_decode(strip_tags($titT), ENT_QUOTES | ENT_HTML5, 'UTF-8')))) : '';
+                ?>
                     <?php if ($fotoTarjeta !== ''): ?>
                         <article class="tarjeta tarjeta-foto">
                             <div class="tarjeta-foto__imagen">
-                                <img src="<?= e($fotoTarjeta) ?>" alt="<?= e(cms_alt((int) $t['medioId']) ?: $t['titulo']) ?>" loading="lazy">
+                                <img src="<?= e($fotoTarjeta) ?>" alt="<?= e($altT) ?>" loading="lazy">
                             </div>
                             <div class="tarjeta-foto__cuerpo">
                                 <?php if ($t['icono'] !== ''): ?><span class="tarjeta-foto__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
-                                <?php if ($t['titulo'] !== ''): ?><h2 class="tarjeta__titulo"><?= e($t['titulo']) ?></h2><?php endif; ?>
-                                <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                                <?php if ($titT !== ''): ?><h2 class="tarjeta__titulo"><?= $titT ?></h2><?php endif; ?>
+                                <?= $txtT ?>
                                 <?php if ($t['items']): ?>
                                     <ul class="lista-simple">
                                         <?php foreach ($t['items'] as $ej): ?><li><?= e($ej) ?></li><?php endforeach; ?>
@@ -90,8 +95,8 @@ $tipos = tipos_de_obra();
                     <?php else: ?>
                         <article class="tarjeta">
                             <?php if ($t['icono'] !== ''): ?><span class="tarjeta__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
-                            <?php if ($t['titulo'] !== ''): ?><h2 class="tarjeta__titulo"><?= e($t['titulo']) ?></h2><?php endif; ?>
-                            <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                            <?php if ($titT !== ''): ?><h2 class="tarjeta__titulo"><?= $titT ?></h2><?php endif; ?>
+                            <?= $txtT ?>
                             <?php if ($t['items']): ?>
                                 <ul class="lista-simple">
                                     <?php foreach ($t['items'] as $ej): ?><li><?= e($ej) ?></li><?php endforeach; ?>

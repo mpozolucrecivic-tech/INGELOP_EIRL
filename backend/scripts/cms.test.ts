@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { contenidoSchema, enlaceSchema } from '../src/modules/cms/cms.schema';
+import { FUENTES_WEB, limpiarHtml } from '../src/modules/cms/cms.html';
 import { predeterminados } from '../src/modules/cms/cms.defaults';
 import { esImagenPermitida } from '../src/modules/cms/cms.images';
 import { actualizarProyectoWebSchema, crearProyectoWebSchema } from '../src/modules/portafolio/portafolio.schema';
@@ -81,6 +82,101 @@ test('Nuevos bloques, tarjetas, fondos y compatibilidad con documentos antiguos'
   );
   // (f) Los documentos predeterminados siguen validando
   for (const doc of Object.values(predeterminados)) assert.equal(contenidoSchema.safeParse(doc).success, true);
+});
+
+test('limpiarHtml: lista blanca de etiquetas, estilos, fuentes y compatibilidad con documentos antiguos', () => {
+  // Quita <script> y otras etiquetas peligrosas CON su contenido
+  assert.equal(limpiarHtml('<p>Hola</p><script>alert(1)</script>'), '<p>Hola</p>');
+  assert.equal(limpiarHtml('<style>body{display:none}</style><iframe src="https://x.test">malo</iframe><object>obj</object><svg><text>svg</text></svg><math><mi>x</mi></math><p>Ok</p>'), '<p>Ok</p>');
+
+  // Quita onclick y href="javascript:" (conservando el texto de etiquetas no permitidas como <a>)
+  const sinEventos = limpiarHtml('<p onclick="alert(1)">Hola</p><a href="javascript:alert(2)">Enlace</a>');
+  assert.ok(!sinEventos.includes('onclick'));
+  assert.ok(!sinEventos.includes('javascript:'));
+  assert.ok(!sinEventos.includes('<a'));
+  assert.equal(sinEventos, '<p>Hola</p>Enlace');
+
+  // Quita propiedades peligrosas de style (position:fixed, background:url(...))
+  const sinEstilosPeligrosos = limpiarHtml('<p style="position:fixed; background:url(https://evil.test/x.png); background-color:url(x)">Texto</p>');
+  assert.equal(sinEstilosPeligrosos, '<p>Texto</p>');
+
+  // Conserva color y font-size válidos
+  const spanEstilo = limpiarHtml('<span style="color: #ff0000; font-size: 24px">Rojo grande</span>');
+  assert.equal(spanEstilo, '<span style="color:#ff0000;font-size:24px">Rojo grande</span>');
+
+  // Colores válidos (hex corto, rgb, rgba, var(--marca-50..900)) e inválidos
+  assert.equal(limpiarHtml('<span style="color:#abc; background-color:var(--marca-100)">Ok</span>'), '<span style="color:#abc;background-color:var(--marca-100)">Ok</span>');
+  assert.equal(limpiarHtml('<span style="color:rgb(10, 20, 30); background-color:rgba(10, 20, 30, 0.5)">Ok</span>'), '<span style="color:rgb(10, 20, 30);background-color:rgba(10, 20, 30, 0.5)">Ok</span>');
+  assert.equal(limpiarHtml('<span style="color:rgb(300, 0, 0); background-color:var(--otro)">Ok</span>'), '<span>Ok</span>');
+
+  // Límites de font-size (10..96 entero)
+  assert.equal(limpiarHtml('<span style="font-size:10px">A</span><span style="font-size:96px">B</span>'), '<span style="font-size:10px">A</span><span style="font-size:96px">B</span>');
+  assert.equal(limpiarHtml('<span style="font-size:9px">A</span><span style="font-size:97px">B</span><span style="font-size:14.5px">C</span>'), '<span>A</span><span>B</span><span>C</span>');
+
+  // Fuentes permitidas (normalizando comillas y espacios) y rechazo de Comic Sans
+  assert.equal(limpiarHtml('<span style="font-family: Comic Sans">Malo</span>'), '<span>Malo</span>');
+  assert.equal(limpiarHtml('<span style=\'font-family: "Playfair Display",  serif\'>Elegante</span>'), '<span style="font-family:\'Playfair Display\', serif">Elegante</span>');
+  assert.equal(limpiarHtml('<span style="font-family: Montserrat,sans-serif">Moderna</span>'), '<span style="font-family:Montserrat, sans-serif">Moderna</span>');
+  assert.equal(FUENTES_WEB.length, 11);
+
+  // text-align y line-height permitidos en p y li (y descartados en span)
+  assert.equal(limpiarHtml('<p style="text-align: center; line-height: 1.5">Centrado</p>'), '<p style="text-align:center;line-height:1.5">Centrado</p>');
+  assert.equal(limpiarHtml('<ul><li style="text-align: justify; line-height: 2.25">Ítem</li></ul>'), '<ul><li style="text-align:justify;line-height:2.25">Ítem</li></ul>');
+  assert.equal(limpiarHtml('<span style="text-align: center; line-height: 1.5">Inline</span>'), '<span>Inline</span>');
+  assert.equal(limpiarHtml('<p style="line-height: 0.9">Bajo</p><p style="line-height: 3.01">Alto</p>'), '<p>Bajo</p><p>Alto</p>');
+
+  // Peso, cursiva, subrayado y tachado (y ambos), sub/sup
+  assert.equal(
+    limpiarHtml('<span style="font-weight:bold; font-style:italic; text-decoration: underline line-through">Combo</span> H<sub>2</sub>O m<sup>2</sup>'),
+    '<span style="font-weight:bold;font-style:italic;text-decoration:underline line-through">Combo</span> H<sub>2</sub>O m<sup>2</sup>',
+  );
+
+  // Convierte <div> en <p> y <font> en <span>
+  assert.equal(limpiarHtml('<div style="text-align: right">Bloque</div>'), '<p style="text-align:right">Bloque</p>');
+  assert.equal(limpiarHtml('<font color="#00ff00" face="Lora, serif">Verde</font>'), '<span style="color:#00ff00;font-family:Lora, serif">Verde</span>');
+  assert.equal(limpiarHtml('<font color="red">Rojo nombre</font>'), '<span>Rojo nombre</span>');
+
+  // HTML vacío o solo espacios / <br> devuelve ''
+  assert.equal(limpiarHtml('<p><br></p>'), '');
+  assert.equal(limpiarHtml('<p></p>'), '');
+  assert.equal(limpiarHtml('<p>  &nbsp;  </p>'), '');
+  assert.equal(limpiarHtml('<div><br></div>'), '');
+
+  // Compatibilidad con documentos antiguos sin camposHtml / tituloHtml / textoHtml
+  const bloqueSinHtml = { id: 'b1', tipo: 'texto' as const, visible: true, titulo: 'Título', texto: 'Cuerpo', medioId: null, botonTexto: '', botonUrl: '' };
+  const pagVieja = contenidoSchema.safeParse({ tipo: 'pagina', slug: 'equipo', titulo: 'Equipo', descripcion: '', imagenSocialId: null, bloques: [bloqueSinHtml] });
+  assert.ok(pagVieja.success);
+  if (pagVieja.success && pagVieja.data.tipo === 'pagina') {
+    assert.equal(pagVieja.data.bloques[0].tituloHtml, '');
+    assert.equal(pagVieja.data.bloques[0].textoHtml, '');
+  }
+  const plantVieja = contenidoSchema.safeParse({ tipo: 'plantilla', slug: 'inicio', titulo: 'Inicio', descripcion: '', imagenSocialId: null, campos: {}, fotos: {} });
+  assert.ok(plantVieja.success);
+  if (plantVieja.success && plantVieja.data.tipo === 'plantilla') {
+    assert.deepEqual(plantVieja.data.camposHtml, {});
+  }
+
+  // El esquema limpia el HTML automáticamente al validar
+  const pagConHtml = contenidoSchema.safeParse({
+    tipo: 'pagina',
+    slug: 'equipo',
+    titulo: 'Equipo',
+    descripcion: '',
+    imagenSocialId: null,
+    bloques: [{
+      ...bloqueSinHtml,
+      tituloHtml: '<span style="color:#ff0000">Hola</span><script>alert(1)</script>',
+      textoHtml: '<p style="text-align:center">Párrafo</p><p><br></p>',
+      tarjetas: [{ id: 't1', titulo: 'T', texto: 'X', tituloHtml: '<b>T</b><script>x</script>', textoHtml: '<p><br></p>', items: [], icono: '', medioId: null }],
+    }],
+  });
+  assert.ok(pagConHtml.success);
+  if (pagConHtml.success && pagConHtml.data.tipo === 'pagina') {
+    assert.equal(pagConHtml.data.bloques[0].tituloHtml, '<span style="color:#ff0000">Hola</span>');
+    assert.equal(pagConHtml.data.bloques[0].textoHtml, '<p style="text-align:center">Párrafo</p><p><br /></p>');
+    assert.equal(pagConHtml.data.bloques[0].tarjetas[0].tituloHtml, '<b>T</b>');
+    assert.equal(pagConHtml.data.bloques[0].tarjetas[0].textoHtml, '');
+  }
 });
 
 test('Portafolio: acepta detalle con viñetas, título «Vías» y los 5 proyectos iniciales', () => {

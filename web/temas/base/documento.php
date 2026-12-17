@@ -24,7 +24,10 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/estilos.css?v=5">
+<?php if (!empty($cmsFuentesGoogle)): ?>
+    <link rel="stylesheet" href="<?= e($cmsFuentesGoogle) ?>">
+<?php endif; ?>
+    <link rel="stylesheet" href="assets/css/estilos.css?v=6">
     <link rel="stylesheet" href="assets/css/temas.css?v=5">
 <?php foreach (tema_estilos() as $hojaTema): ?>
     <link rel="stylesheet" href="<?= e($hojaTema) ?>" data-tema-css>
