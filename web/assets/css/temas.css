@@ -7,7 +7,7 @@
 /* ---------- Paletas ---------- */
 
 /* Azul ingeniería */
-.paleta-azul {
+.paleta-azul, :root:has(> body.paleta-azul) {
   --marca-50: #eff5ff; --marca-100: #dbe8fe; --marca-200: #bfd5fe; --marca-300: #93b8fd; --marca-400: #6094fa;
   --marca-500: #2f6fe0; --marca-600: #2157c4; --marca-700: #1d469e; --marca-800: #1c3a7d; --marca-900: #14264f;
   --marca-300-rgb: 147 184 253; --marca-400-rgb: 96 148 250; --marca-500-rgb: 47 111 224;
@@ -18,7 +18,7 @@
 }
 
 /* Azul petróleo */
-.paleta-petroleo {
+.paleta-petroleo, :root:has(> body.paleta-petroleo) {
   --marca-50: #effcfb; --marca-100: #d0f5f1; --marca-200: #a2e9e2; --marca-300: #6ad5cd; --marca-400: #36b8b1;
   --marca-500: #1b9a95; --marca-600: #147b79; --marca-700: #146262; --marca-800: #144f50; --marca-900: #0d3536;
   --marca-300-rgb: 106 213 205; --marca-400-rgb: 54 184 177; --marca-500-rgb: 27 154 149;
@@ -29,7 +29,7 @@
 }
 
 /* Terracota */
-.paleta-terracota {
+.paleta-terracota, :root:has(> body.paleta-terracota) {
   --marca-50: #fdf5f0; --marca-100: #fae6da; --marca-200: #f4cab2; --marca-300: #eca681; --marca-400: #e07d50;
   --marca-500: #c8602f; --marca-600: #a84b23; --marca-700: #873c20; --marca-800: #6c321e; --marca-900: #45200f;
   --marca-300-rgb: 236 166 129; --marca-400-rgb: 224 125 80; --marca-500-rgb: 200 96 47;
@@ -40,7 +40,7 @@
 }
 
 /* Grafito y dorado */
-.paleta-grafito {
+.paleta-grafito, :root:has(> body.paleta-grafito) {
   --marca-50: #fdf9ed; --marca-100: #f9efcd; --marca-200: #f2dd98; --marca-300: #e2bf5c; --marca-400: #cf9f2e;
   --marca-500: #a87a1c; --marca-600: #8c6417; --marca-700: #6f4f15; --marca-800: #5a4016; --marca-900: #3b2a0e;
   --marca-300-rgb: 226 191 92; --marca-400-rgb: 207 159 46; --marca-500-rgb: 168 122 28;
@@ -51,7 +51,7 @@
 }
 
 /* Vino */
-.paleta-vino {
+.paleta-vino, :root:has(> body.paleta-vino) {
   --marca-50: #fdf2f4; --marca-100: #fbe4e8; --marca-200: #f6ccd5; --marca-300: #eea3b4; --marca-400: #e17089;
   --marca-500: #c94566; --marca-600: #a93052; --marca-700: #8c2545; --marca-800: #74213d; --marca-900: #4a1225;
   --marca-300-rgb: 238 163 180; --marca-400-rgb: 225 112 137; --marca-500-rgb: 201 69 102;
