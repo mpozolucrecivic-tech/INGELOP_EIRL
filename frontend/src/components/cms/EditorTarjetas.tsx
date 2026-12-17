@@ -192,6 +192,7 @@ export function EditorTarjetas({
                         maxLength={200}
                         value={t.titulo}
                         onChange={(e) => actualizar(i, { titulo: e.target.value })}
+                        hint="Lo que pongas *entre asteriscos* sale en color."
                       />
                       <Select
                         label="Ícono (opcional)"

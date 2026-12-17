@@ -17,7 +17,7 @@ $oscura = ($b['fondo'] ?? 'blanco') === 'marca';
                 <?php foreach ($fotos as $t):
                     $idMedio = (int) $t['medioId'];
                     $pieT = cms_texto_rico($t, 'titulo', false);
-                    $altT = cms_alt($idMedio) ?: ($t['titulo'] !== '' ? $t['titulo'] : trim(html_entity_decode(strip_tags($pieT), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                    $altT = cms_alt($idMedio) ?: ($t['titulo'] !== '' ? str_replace('*', '', $t['titulo']) : trim(html_entity_decode(strip_tags($pieT), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
                 ?>
                     <figure class="variante--galeria__item">
                         <img src="<?= e(cms_medio_url($idMedio)) ?>" alt="<?= e($altT) ?>" loading="lazy">

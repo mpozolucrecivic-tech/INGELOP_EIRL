@@ -52,7 +52,7 @@ $tarjetasTipos = lista_web('tipos', $tiposDefecto, 'Tarjetas de tipos de proyect
                 $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : '';
                 $titT = cms_texto_rico($t, 'titulo', false);
                 $txtT = cms_texto_rico($t, 'texto', true);
-                $altT = $fotoTarjeta !== '' ? (cms_alt((int) $t['medioId']) ?: ($t['titulo'] !== '' ? $t['titulo'] : trim(html_entity_decode(strip_tags($titT), ENT_QUOTES | ENT_HTML5, 'UTF-8')))) : '';
+                $altT = $fotoTarjeta !== '' ? (cms_alt((int) $t['medioId']) ?: ($t['titulo'] !== '' ? str_replace('*', '', $t['titulo']) : trim(html_entity_decode(strip_tags($titT), ENT_QUOTES | ENT_HTML5, 'UTF-8')))) : '';
             ?>
                 <?php if ($fotoTarjeta !== ''): ?>
                     <article class="pf-tipo tarjeta-foto">
