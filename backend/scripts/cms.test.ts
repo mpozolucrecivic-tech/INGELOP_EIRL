@@ -35,6 +35,52 @@ test('Enlaces y formularios rechazan contenido peligroso o ambiguo', () => {
   assert.equal(contenidoSchema.safeParse({ ...plantilla, slug: 'equipo' }).success, false, 'solo las 5 originales');
 });
 
+test('Nuevos bloques, tarjetas, fondos y compatibilidad con documentos antiguos', () => {
+  // (a) Página vieja con un bloque sin tarjetas ni fondo → valida y rellena valores por defecto
+  const bloqueViejo = { id: 'b1', tipo: 'texto' as const, visible: true, titulo: 'Hola', texto: '', medioId: null, botonTexto: '', botonUrl: '' };
+  const paginaVieja = { tipo: 'pagina' as const, slug: 'equipo', titulo: 'Equipo', descripcion: '', imagenSocialId: null, bloques: [bloqueViejo] };
+  const resPagina = contenidoSchema.safeParse(paginaVieja);
+  assert.ok(resPagina.success);
+  assert.equal(resPagina.data.tipo, 'pagina');
+  if (resPagina.data.tipo === 'pagina') {
+    assert.deepEqual(resPagina.data.bloques[0].tarjetas, []);
+    assert.equal(resPagina.data.bloques[0].fondo, 'blanco');
+  }
+  // (b) Plantilla vieja sin listas → valida y trae listas: {}
+  const plantillaVieja = { tipo: 'plantilla' as const, slug: 'inicio' as const, titulo: 'Inicio', descripcion: '', imagenSocialId: null, campos: {}, fotos: {} };
+  const resPlantilla = contenidoSchema.safeParse(plantillaVieja);
+  assert.ok(resPlantilla.success);
+  assert.equal(resPlantilla.data.tipo, 'plantilla');
+  if (resPlantilla.data.tipo === 'plantilla') {
+    assert.deepEqual(resPlantilla.data.listas, {});
+  }
+  // (c) Bloque tarjetas con 2 tarjetas válidas → valida
+  const bloqueTarjetas = {
+    ...bloqueViejo,
+    id: 'b-tarjetas',
+    tipo: 'tarjetas' as const,
+    fondo: 'suave' as const,
+    tarjetas: [
+      { id: 't1', titulo: 'Primera', texto: 'Descripción 1', items: ['Viñeta 1'], icono: 'edificio', medioId: null },
+      { id: 't2', titulo: 'Segunda', texto: 'Descripción 2', items: [], icono: 'casco', medioId: 7 },
+    ],
+  };
+  assert.equal(contenidoSchema.safeParse({ ...paginaVieja, bloques: [bloqueTarjetas] }).success, true);
+  // (d) fondo no permitido → se rechaza
+  assert.equal(contenidoSchema.safeParse({ ...paginaVieja, bloques: [{ ...bloqueViejo, fondo: 'rojo' }] }).success, false, 'fondo inválido');
+  // (e) Tarjeta con ícono inválido → se rechaza
+  assert.equal(
+    contenidoSchema.safeParse({
+      ...paginaVieja,
+      bloques: [{ ...bloqueTarjetas, tarjetas: [{ ...bloqueTarjetas.tarjetas[0], icono: '<x>' }] }],
+    }).success,
+    false,
+    'ícono inválido',
+  );
+  // (f) Los documentos predeterminados siguen validando
+  for (const doc of Object.values(predeterminados)) assert.equal(contenidoSchema.safeParse(doc).success, true);
+});
+
 // Prueba HTTP con persistencia simulada: no necesita una BD ni toca datos reales.
 test('API CMS: permisos, aislamiento de borradores, publicación, conflictos, historial y vista previa', async () => {
   process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/test';

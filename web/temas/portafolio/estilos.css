@@ -83,6 +83,8 @@
 .pf-tipo--consulta { background: var(--pf-tinta); color: #fff; }
 .pf-tipo--consulta h3 { color: #fff; margin-top: 0; }
 .pf-tipo--consulta p { color: rgb(255 255 255 / 0.75); margin-bottom: 18px; }
+.pf-tipo.tarjeta-foto { padding: 0; overflow: hidden; }
+.pf-tipo p + p { margin-top: 8px; }
 
 /* ---------- Ficha de obra (encima de la página) ---------- */
 .pf-ficha { display: none; position: fixed; inset: 0; z-index: 100; overflow-y: auto; padding: clamp(12px, 4vw, 48px); background: rgb(12 14 16 / 0.82); backdrop-filter: blur(4px); }

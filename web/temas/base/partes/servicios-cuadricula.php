@@ -1,6 +1,6 @@
 <?php
 /** Tema base · bloque «Servicios», variante «cuadrícula»: tarjetas con ícono, resumen y enlace. Recibe $b (el bloque). */
-echo '<section class="seccion variante variante--servicios-cuadricula"' . cms_bloque_marca($b) . '><div class="contenedor">';
+echo '<section class="seccion variante variante--servicios-cuadricula' . cms_bloque_fondo($b) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
 echo '<div class="variante__cabeza texto-largo">'; cms_bloque_titulo($b); cms_bloque_parrafos($b); echo '</div>';
 echo '<div class="variante__rejilla">';
 foreach (SERVICIOS as $s) {

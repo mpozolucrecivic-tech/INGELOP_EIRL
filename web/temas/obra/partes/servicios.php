@@ -1,6 +1,6 @@
 <?php
 /** Tema «Obra» · bloque «Servicios»: lista numerada grande. Recibe $b (el bloque). */
-echo '<section class="seccion ob-servicios"' . cms_bloque_marca($b) . '><div class="contenedor">';
+echo '<section class="seccion ob-servicios' . cms_bloque_fondo($b) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
 echo '<div class="texto-largo">';
 cms_bloque_textos($b);
 echo '</div><ol class="ob-lista">';

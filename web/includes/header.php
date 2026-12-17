@@ -45,8 +45,15 @@ if ($cmsMarca !== null) {
 }
 // Las páginas originales editadas siguen usando su plantilla; solo las hechas con bloques la reemplazan
 $cmsBloques = ($cmsPagina['tipo'] ?? '') === 'pagina' ? $cmsPagina : null;
-// Con una página hecha con bloques no hay portada con foto: la cabecera va blanca
-$cabeceraTransparente = !empty($portada) && $cmsBloques === null;
+$primerBloqueVisible = null;
+if ($cmsBloques !== null) {
+    foreach (($cmsBloques['bloques'] ?? []) as $cmsBq) {
+        if (is_array($cmsBq) && ($cmsBq['visible'] ?? false)) { $primerBloqueVisible = $cmsBq; break; }
+    }
+}
+// Si la página de bloques empieza con una portada visible, la cabecera va transparente encima como en las originales
+$cabeceraTransparente = ($cmsBloques === null && !empty($portada))
+    || ($primerBloqueVisible !== null && ($primerBloqueVisible['tipo'] ?? '') === 'portada');
 $cmsLogo = !empty($cmsMarca['logoId']) ? cms_medio_url((int) $cmsMarca['logoId']) : 'assets/img/logo.svg?v=2';
 $cmsSitioUrl = (string) (contenido_web()['sitioUrl'] ?? '');
 $cmsCanonical = $cmsSitioUrl !== '' ? rtrim($cmsSitioUrl, '/') . '/' . ($canonico ?? cms_url($pagina)) : '';

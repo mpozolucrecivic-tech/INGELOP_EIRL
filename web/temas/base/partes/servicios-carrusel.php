@@ -1,6 +1,6 @@
 <?php
 /** Tema base · bloque «Servicios», variante «carrusel»: tarjetas en una fila que se desliza (sin JavaScript). Recibe $b (el bloque). */
-echo '<section class="seccion variante variante--servicios-carrusel"' . cms_bloque_marca($b) . '><div class="contenedor">';
+echo '<section class="seccion variante variante--servicios-carrusel' . cms_bloque_fondo($b) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
 echo '<div class="variante__cabeza texto-largo">'; cms_bloque_titulo($b); cms_bloque_parrafos($b); echo '</div>';
 echo '<div class="variante__carrusel" tabindex="0" aria-label="Servicios (desliza para ver más)">';
 foreach (SERVICIOS as $s) {

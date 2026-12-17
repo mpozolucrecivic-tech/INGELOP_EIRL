@@ -39,19 +39,45 @@ $proyectos = proyectos_realizados();
             </div>
             <?php $obrasLista = $proyectos; $obrasFichas = true; require tema_archivo('partes/obras.php'); ?>
         <?php else: ?>
+            <?php
+            $tiposDefecto = array_map(fn ($t) => [
+                'id'      => strtolower($t['rubro']),
+                'titulo'  => $t['titulo'],
+                'texto'   => '',
+                'items'   => $t['ejemplos'],
+                'icono'   => $t['icono'],
+                'medioId' => null,
+            ], tipos_de_obra());
+            $tarjetasTipos = lista_web('tipos', $tiposDefecto, 'Tarjetas de tipos de proyecto');
+            ?>
             <div class="pf-titulo" data-revelar>
                 <div>
                     <p class="pf-etiqueta"><?= txt('tipos.etiqueta', 'Tipos de proyecto', 'Sin proyectos: texto pequeño') ?></p>
                     <h2><?= txt('tipos.titulo', 'Lo que diseñamos y *supervisamos*', 'Sin proyectos: título') ?></h2>
                 </div>
             </div>
-            <div class="pf-tipos" data-revelar-grupo>
-                <?php foreach (tipos_de_obra() as $t): ?>
-                    <article class="pf-tipo">
-                        <span class="pf-tipo__icono"><?= icono($t['icono']) ?></span>
-                        <h3><?= e($t['titulo']) ?></h3>
-                        <p><?= e(implode(' · ', $t['ejemplos'])) ?></p>
-                    </article>
+            <div class="pf-tipos"<?= lista_attr('tipos', 'Tarjetas de tipos de proyecto', $tiposDefecto) ?> data-revelar-grupo>
+                <?php foreach ($tarjetasTipos as $t): $fotoTarjeta = !empty($t['medioId']) ? cms_medio_url((int) $t['medioId']) : ''; ?>
+                    <?php if ($fotoTarjeta !== ''): ?>
+                        <article class="pf-tipo tarjeta-foto">
+                            <div class="tarjeta-foto__imagen">
+                                <img src="<?= e($fotoTarjeta) ?>" alt="<?= e(cms_alt((int) $t['medioId']) ?: $t['titulo']) ?>" loading="lazy">
+                            </div>
+                            <div class="tarjeta-foto__cuerpo">
+                                <?php if ($t['icono'] !== ''): ?><span class="pf-tipo__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
+                                <?php if ($t['titulo'] !== ''): ?><h3><?= e($t['titulo']) ?></h3><?php endif; ?>
+                                <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                                <?php if ($t['items']): ?><p><?= e(implode(' · ', $t['items'])) ?></p><?php endif; ?>
+                            </div>
+                        </article>
+                    <?php else: ?>
+                        <article class="pf-tipo">
+                            <?php if ($t['icono'] !== ''): ?><span class="pf-tipo__icono"><?= icono($t['icono']) ?></span><?php endif; ?>
+                            <?php if ($t['titulo'] !== ''): ?><h3><?= e($t['titulo']) ?></h3><?php endif; ?>
+                            <?php if ($t['texto'] !== ''): ?><p><?= nl2br(e($t['texto'])) ?></p><?php endif; ?>
+                            <?php if ($t['items']): ?><p><?= e(implode(' · ', $t['items'])) ?></p><?php endif; ?>
+                        </article>
+                    <?php endif; ?>
                 <?php endforeach; ?>
                 <article class="pf-tipo pf-tipo--consulta">
                     <h3><?= txt('tipos.consulta.titulo', '¿Tu proyecto no está en la lista?', 'Recuadro: título') ?></h3>

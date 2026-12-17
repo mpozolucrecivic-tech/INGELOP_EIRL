@@ -7,10 +7,11 @@ import {
 } from 'lucide-react';
 import {
   useAccionCms, useDocumentosCms, useGuardarCms, useHistorialCms,
-  type BloqueCms, type ConfiguracionCms, type ContenidoCms, type DocumentoCms, type PaginaCms, type PlantillaCms,
+  type BloqueCms, type ConfiguracionCms, type ContenidoCms, type DocumentoCms, type FondoBloqueCms, type PaginaCms, type PlantillaCms, type TarjetaCms,
   useTemasWeb,
 } from '@/api/cms';
 import { api, mensajeError } from '@/api/client';
+import { EditorTarjetas } from '@/components/cms/EditorTarjetas';
 import { ElegirFoto } from '@/components/cms/Fotos';
 import { MuestraTema } from '@/components/cms/MuestraTema';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -20,7 +21,7 @@ import { Modal, useConfirm } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
 import { formatFechaHora } from '@/lib/format';
 import {
-  ACCIONES_HISTORIAL, bloqueNuevo, direccionLegible, enlacePagina, ESTADOS, estadoDocumento, esPagina, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, slugsDelMenu, TIPOS_BLOQUE,
+  ACCIONES_HISTORIAL, bloqueNuevo, direccionLegible, enlacePagina, ESTADOS, estadoDocumento, esPagina, FONDOS_BLOQUE, nombreDocumento, ORDEN_PAGINAS, PAGINAS_FIJAS, slugsDelMenu, TIPOS_BLOQUE,
   PALETAS, VARIANTES_BLOQUE,
 } from '@/lib/cms';
 import { useOrigenWeb, useSitioActual } from '@/api/sitios';
@@ -79,7 +80,10 @@ function TarjetaBloque({
   destinos: Destino[]; esFormularioObligatorio: boolean;
 }) {
   const tipo = TIPOS_BLOQUE[bloque.tipo];
-  const automatico = bloque.tipo !== 'texto';
+  const automatico = bloque.tipo === 'servicios' || bloque.tipo === 'portafolio' || bloque.tipo === 'credibilidad' || bloque.tipo === 'contacto';
+  const esLista = bloque.tipo === 'tarjetas' || bloque.tipo === 'galeria' || bloque.tipo === 'preguntas';
+  const esPortadaOCta = bloque.tipo === 'portada' || bloque.tipo === 'cta';
+  const tieneFondo = bloque.tipo !== 'portada' && bloque.tipo !== 'cta' && bloque.tipo !== 'contacto';
   return (
     <div id={`bloque-${bloque.id}`} className={`scroll-mt-40 rounded-xl transition-shadow duration-500 ${resaltado ? 'ring-4 ring-brand-400' : ''}`}>
     <Card className={`overflow-hidden ${bloque.visible ? '' : 'opacity-70'}`}>
@@ -112,8 +116,8 @@ function TarjetaBloque({
           {esFormularioObligatorio && <p className="text-xs text-slate-500">Este bloque no se puede borrar ni ocultar: sin él, los clientes no podrían escribirte.</p>}
           <Input label={numero === 1 ? 'Título grande' : 'Título'} maxLength={200} value={bloque.titulo} onChange={(e) => onChange({ titulo: e.target.value })} />
           <Textarea
-            label={automatico ? 'Texto de presentación (opcional)' : 'Texto'}
-            rows={automatico ? 3 : 6}
+            label={automatico || esLista ? 'Texto de presentación (opcional)' : 'Texto'}
+            rows={automatico || esLista ? 3 : 6}
             maxLength={10000}
             value={bloque.texto}
             onChange={(e) => onChange({ texto: e.target.value })}
@@ -127,6 +131,21 @@ function TarjetaBloque({
               <ElegirFoto label="Foto (opcional)" value={bloque.medioId} onChange={(medioId) => onChange({ medioId })} />
               <CampoBoton bloque={bloque} destinos={destinos} onChange={onChange} />
             </>
+          )}
+          {esPortadaOCta && (
+            <>
+              <ElegirFoto label="Foto de fondo (opcional)" value={bloque.medioId} onChange={(medioId) => onChange({ medioId })} />
+              <CampoBoton bloque={bloque} destinos={destinos} onChange={onChange} />
+            </>
+          )}
+          {(bloque.tipo === 'tarjetas' || bloque.tipo === 'galeria' || bloque.tipo === 'preguntas') && (
+            <>
+              <EditorTarjetas tarjetas={bloque.tarjetas ?? []} modo={bloque.tipo} onChange={(tarjetas) => onChange({ tarjetas })} />
+              <CampoBoton bloque={bloque} destinos={destinos} onChange={onChange} />
+            </>
+          )}
+          {tieneFondo && (
+            <ElegirFondo valor={bloque.fondo ?? 'blanco'} onChange={(fondo) => onChange({ fondo })} />
           )}
         </div>
       )}
@@ -174,6 +193,33 @@ function ElegirVariante({ tipo, valor, onChange }: { tipo: BloqueCms['tipo']; va
         })}
       </div>
       <p className="mt-1 text-xs text-slate-500">«Como la plantilla» usa el diseño que trae la plantilla elegida para la web.</p>
+    </fieldset>
+  );
+}
+
+const CLASES_FONDO: Record<FondoBloqueCms, string> = {
+  blanco: 'bg-white',
+  suave: 'bg-brand-50',
+  marca: 'bg-brand-800',
+};
+
+function ElegirFondo({ valor, onChange }: { valor: FondoBloqueCms; onChange: (f: FondoBloqueCms) => void }) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-slate-700">Fondo</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {FONDOS_BLOQUE.map((o) => {
+          const elegida = valor === o.valor;
+          return (
+            <button key={o.valor} type="button" aria-pressed={elegida} onClick={() => onChange(o.valor)}
+              className={`rounded-lg border-2 p-1.5 text-left transition ${elegida ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-400'}`}>
+              <span className={`block h-8 w-full rounded border border-slate-200 ${CLASES_FONDO[o.valor]}`} />
+              <span className="mt-1 block text-[11px] font-medium leading-tight text-slate-700">{o.nombre}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">El color de fondo de este bloque. Usa los colores de la plantilla elegida.</p>
     </fieldset>
   );
 }
@@ -280,6 +326,7 @@ export interface InventarioPagina {
   secciones: { id: string; nombre: string; oculta?: boolean }[];
   campos: { clave: string; etiqueta: string; defecto: string; valor: string; largo: boolean; seccion: string }[];
   fotos: { clave: string; etiqueta: string; url: string; defecto: string; seccion: string }[];
+  listas?: { clave: string; etiqueta: string; defecto: TarjetaCms[]; seccion: string }[];
 }
 
 /** Partes que se llenan solas: qué explicar y a dónde ir a cambiarlas */
@@ -315,6 +362,17 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar, destinos }: 
     const fotos = { ...c.fotos };
     if (id === null) delete fotos[clave]; else fotos[clave] = id;
     onChange({ ...c, fotos });
+  };
+  const ponerLista = (clave: string, tarjetas: TarjetaCms[]) => {
+    const c = actual.current;
+    const listas = { ...(c.listas ?? {}), [clave]: tarjetas };
+    onChange({ ...c, listas });
+  };
+  const quitarLista = (clave: string) => {
+    const c = actual.current;
+    const listas = { ...(c.listas ?? {}) };
+    delete listas[clave];
+    onChange({ ...c, listas });
   };
 
   // La página siempre muestra los textos actuales: también al deshacer o al recuperar una versión
@@ -428,8 +486,11 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar, destinos }: 
         const oculta = ocultas.includes(id);
         const campos = inventario.campos.filter((c) => c.seccion === sec.id);
         const fotos = inventario.fotos.filter((f) => f.seccion === sec.id);
+        const listas = (inventario.listas ?? []).filter((l) => l.seccion === sec.id);
         const auto = AUTOMATICAS[sec.id];
-        const cambios = campos.filter((c) => c.clave in contenido.campos).length + fotos.filter((f) => f.clave in contenido.fotos).length;
+        const cambios = campos.filter((c) => c.clave in contenido.campos).length
+          + fotos.filter((f) => f.clave in contenido.fotos).length
+          + listas.filter((l) => !!contenido.listas?.[l.clave]).length;
         const abiertaEsta = abierta === sec.id;
         return (
           <div key={sec.id} id={`parte-${sec.id}`} className={`scroll-mt-40 rounded-xl transition-shadow duration-500 ${resaltada === sec.id ? 'ring-4 ring-brand-400' : ''}`}>
@@ -482,7 +543,17 @@ function EditorPlantilla({ contenido, onChange, inventario, enviar, destinos }: 
                       </div>
                     );
                   })}
-                  {!campos.length && !fotos.length && !auto && <p className="text-sm text-slate-500">Esta parte no tiene textos para cambiar.</p>}
+                  {listas.map((l) => (
+                    <EditorTarjetas
+                      key={l.clave}
+                      etiqueta={l.etiqueta}
+                      tarjetas={contenido.listas?.[l.clave] ?? l.defecto}
+                      cambiado={!!contenido.listas?.[l.clave]}
+                      onChange={(t) => ponerLista(l.clave, t)}
+                      onRestaurar={() => quitarLista(l.clave)}
+                    />
+                  ))}
+                  {!campos.length && !fotos.length && !listas.length && !auto && <p className="text-sm text-slate-500">Esta parte no tiene textos para cambiar.</p>}
                 </div>
               )}
             </Card>

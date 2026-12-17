@@ -92,3 +92,77 @@
   .variante--portafolio-lista .variante__obra { grid-template-columns: 96px minmax(0, 1fr); }
   .variante--portafolio-lista .variante__obra img { height: 96px; }
 }
+
+/* ---------- Bloques nuevos: portada sin foto, llamado a la acción, galería y preguntas ---------- */
+.variante__pie:not(:empty) { margin-top: 28px; }
+.portada.variante--portada-sin-foto { background: var(--degradado-marca-texto); }
+.portada.variante--portada-sin-foto::before { background: linear-gradient(135deg, rgb(var(--marca-900-rgb) / 0.72) 0%, rgb(var(--marca-800-rgb) / 0.35) 100%); }
+.portada h2 { color: inherit; }
+.franja h1 { color: inherit; max-width: 40rem; margin-inline: auto; }
+.cta.variante--cta { padding-top: 96px; }
+.cta__caja h1 { color: inherit; margin-bottom: 0.3em; }
+@media (max-width: 700px) { .cta.variante--cta { padding-top: 64px; } }
+
+/* Galería de fotos */
+.variante--galeria__rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+.variante--galeria__item { margin: 0; overflow: hidden; border-radius: var(--radio); border: 1px solid var(--borde); background: var(--fondo); }
+.variante--galeria__item img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .5s ease; }
+.variante--galeria__item:hover img { transform: scale(1.04); }
+.variante--galeria__item figcaption { padding: 12px 16px; font-size: 0.92rem; font-weight: 600; color: var(--pizarra-700); }
+
+/* Preguntas frecuentes */
+.variante--preguntas__lista { display: grid; gap: 12px; max-width: 50rem; }
+.variante--preguntas__item { border: 1px solid var(--borde); border-radius: var(--radio); background: var(--fondo); transition: border-color .2s; }
+.variante--preguntas__item[open] { border-color: var(--marca-400); }
+.variante--preguntas__item summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 18px 22px; font-weight: 700; font-size: 1.02rem; color: var(--pizarra-900); cursor: pointer;
+}
+.variante--preguntas__item summary::-webkit-details-marker { display: none; }
+.variante--preguntas__item summary::after {
+  content: '+'; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%; background: var(--marca-50); color: var(--marca-700);
+  font-size: 1.2rem; font-weight: 700; line-height: 1; transition: background-color .2s, color .2s;
+}
+.variante--preguntas__item[open] summary::after { content: '−'; background: var(--marca-600); color: #fff; }
+.variante--preguntas__item p { margin: 0; padding: 0 22px 20px; color: var(--texto-suave); line-height: 1.65; }
+
+/* Legibilidad de bloques sobre fondo oscuro (color de la marca), salvo Minimalista donde es blanco */
+body:not(.diseno-minimalista) .seccion--oscura > .contenedor > h1,
+body:not(.diseno-minimalista) .seccion--oscura > .contenedor > h2,
+body:not(.diseno-minimalista) .seccion--oscura > .contenedor > h3,
+body:not(.diseno-minimalista) .seccion--oscura .texto-largo > h1,
+body:not(.diseno-minimalista) .seccion--oscura .texto-largo > h2,
+body:not(.diseno-minimalista) .seccion--oscura .texto-largo > h3,
+body:not(.diseno-minimalista) .seccion--oscura .seccion__cabecera h1,
+body:not(.diseno-minimalista) .seccion--oscura .seccion__cabecera h2,
+body:not(.diseno-minimalista) .seccion--oscura .variante__cabeza h1,
+body:not(.diseno-minimalista) .seccion--oscura .variante__cabeza h2,
+body:not(.diseno-minimalista) .seccion--oscura .variante__texto h1,
+body:not(.diseno-minimalista) .seccion--oscura .variante__texto h2,
+body:not(.diseno-minimalista) .seccion--oscura .variante__fila h3,
+body:not(.diseno-minimalista) .seccion--oscura .ob-lista__cuerpo h3 { color: #fff; }
+
+body:not(.diseno-minimalista) .seccion--oscura > .contenedor > p,
+body:not(.diseno-minimalista) .seccion--oscura .texto-largo > p,
+body:not(.diseno-minimalista) .seccion--oscura .seccion__cabecera p,
+body:not(.diseno-minimalista) .seccion--oscura .variante__cabeza p,
+body:not(.diseno-minimalista) .seccion--oscura .variante__texto p,
+body:not(.diseno-minimalista) .seccion--oscura .variante__fila p,
+body:not(.diseno-minimalista) .seccion--oscura .variante__fila .lista-check li,
+body:not(.diseno-minimalista) .seccion--oscura .ob-lista__cuerpo p { color: rgb(255 255 255 / 0.86); }
+
+body:not(.diseno-minimalista) .seccion--oscura .variante__fila .enlace { color: var(--marca-300); }
+body:not(.diseno-minimalista) .seccion--oscura .variante__filas,
+body:not(.diseno-minimalista) .seccion--oscura .variante__fila { border-color: rgb(255 255 255 / 0.16); }
+body:not(.diseno-minimalista) .seccion--oscura .variante__num { color: var(--marca-300); }
+
+body:not(.diseno-minimalista) .seccion--oscura .variante--galeria__item { background: rgb(255 255 255 / 0.06); border-color: rgb(var(--marca-300-rgb) / 0.22); }
+body:not(.diseno-minimalista) .seccion--oscura .variante--galeria__item figcaption { color: rgb(255 255 255 / 0.9); }
+
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item { background: rgb(255 255 255 / 0.06); border-color: rgb(var(--marca-300-rgb) / 0.25); }
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item[open] { border-color: var(--marca-300); }
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item summary { color: #fff; }
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item summary::after { background: rgb(var(--marca-500-rgb) / 0.25); color: var(--marca-300); }
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item[open] summary::after { background: var(--marca-500); color: #fff; }
+body:not(.diseno-minimalista) .seccion--oscura .variante--preguntas__item p { color: rgb(255 255 255 / 0.85); }

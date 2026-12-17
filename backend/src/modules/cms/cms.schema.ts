@@ -6,9 +6,17 @@ export const enlaceSchema = z.string().trim().max(500).refine(
   (v) => v === '' || /^https:\/\/[^\s]+$/.test(v) || /^(?:[a-z0-9-]+\.php)(?:[?#][a-zA-Z0-9%=&_#.-]*)?$/.test(v),
   'Usa un enlace HTTPS o una página local .php',
 );
+export const tarjetaSchema = z.object({
+  id: z.string().min(1).max(80),
+  titulo: z.string().trim().max(200).default(''),
+  texto: z.string().trim().max(3000).default(''),
+  items: z.array(z.string().trim().max(200)).max(20).default([]),
+  icono: z.string().regex(/^[a-z-]{0,30}$/).default(''),
+  medioId: z.number().int().positive().nullable().default(null),
+});
 export const bloqueSchema = z.object({
   id: z.string().min(1).max(80),
-  tipo: z.enum(['texto', 'servicios', 'portafolio', 'credibilidad', 'contacto']),
+  tipo: z.enum(['texto', 'servicios', 'portafolio', 'credibilidad', 'contacto', 'portada', 'tarjetas', 'cta', 'galeria', 'preguntas']),
   visible: z.boolean().default(true),
   titulo: z.string().trim().max(200).default(''),
   texto: z.string().trim().max(10000).default(''),
@@ -17,6 +25,8 @@ export const bloqueSchema = z.object({
   botonUrl: enlaceSchema.default(''),
   // Cómo se ve el bloque (web/temas/*/partes/<tipo>-<variante>.php). Sin variante, la que fija el tema.
   variante: z.string().max(40).optional(),
+  tarjetas: z.array(tarjetaSchema).max(40).default([]),
+  fondo: z.enum(['blanco', 'suave', 'marca']).default('blanco'),
 });
 export const paginaSchema = z.object({
   tipo: z.literal('pagina'), slug: slugSchema,
@@ -50,6 +60,8 @@ export const plantillaSchema = z.object({
     .refine((c) => Object.keys(c).length <= 400, 'Demasiados textos'),
   fotos: z.record(claveCampo, z.number().int().positive()).default({})
     .refine((f) => Object.keys(f).length <= 60, 'Demasiadas fotos'),
+  listas: z.record(claveCampo, z.array(tarjetaSchema).max(40)).default({})
+    .refine((l) => Object.keys(l).length <= 20, 'Demasiadas listas'),
   // Orden de las partes fijas y bloques añadidos (p. ej. "portada" o id de bloque)
   orden: z.array(z.string().regex(/^[A-Za-z0-9_-]+$/).max(80)).max(70).default([]),
   ocultas: z.array(z.string().regex(/^[a-z]+$/).max(40)).max(30).default([]),

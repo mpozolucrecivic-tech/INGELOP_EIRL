@@ -3,11 +3,25 @@ import { api } from './client';
 import { useApiMutation } from './mutation';
 import { DISENOS, PALETAS, WEB_URL } from '@/lib/cms';
 
+export interface TarjetaCms {
+  id: string;
+  titulo: string;
+  texto: string;
+  items: string[];
+  icono: string;
+  medioId: number | null;
+}
+export type FondoBloqueCms = 'blanco' | 'suave' | 'marca';
 export interface BloqueCms {
-  id: string; tipo: 'texto' | 'servicios' | 'portafolio' | 'credibilidad' | 'contacto'; visible: boolean;
+  id: string;
+  tipo: 'texto' | 'servicios' | 'portafolio' | 'credibilidad' | 'contacto' | 'portada' | 'tarjetas' | 'cta' | 'galeria' | 'preguntas';
+  visible: boolean;
   titulo: string; texto: string; medioId: number | null; botonTexto: string; botonUrl: string;
   /** Cómo se ve (p. ej. "foto-derecha"). Sin variante, la que fija la plantilla de la web */
   variante?: string;
+  /** Tarjetas, fotos o preguntas (pueden faltar en documentos guardados antes) */
+  tarjetas?: TarjetaCms[];
+  fondo?: FondoBloqueCms;
 }
 export interface PaginaCms {
   tipo: 'pagina'; slug: string; titulo: string; descripcion: string; imagenSocialId: number | null; bloques: BloqueCms[];
@@ -16,6 +30,7 @@ export interface PaginaCms {
 export interface PlantillaCms {
   tipo: 'plantilla'; slug: string; titulo: string; descripcion: string; imagenSocialId: number | null;
   campos: Record<string, string>; fotos: Record<string, number>;
+  listas?: Record<string, TarjetaCms[]>;
   /** Orden de las partes de la página y las que no se muestran */
   orden?: string[]; ocultas?: string[];
   bloques?: BloqueCms[];

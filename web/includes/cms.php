@@ -58,6 +58,49 @@ function foto_attr(string $clave, string $etiqueta, string $defecto): string
     return ' data-foto="' . e($clave) . '" data-etiqueta="' . e($etiqueta) . '" data-foto-url="' . e(foto_web($clave, $defecto)) . '" data-foto-defecto="' . e($defecto) . '"';
 }
 
+/** Normaliza una lista de tarjetas al formato estándar (id, titulo, texto, items, icono, medioId) */
+function cms_normalizar_tarjetas(array $tarjetas): array
+{
+    $resultado = [];
+    foreach (array_values($tarjetas) as $i => $t) {
+        if (!is_array($t)) continue;
+        $items = [];
+        if (is_array($t['items'] ?? null)) {
+            foreach ($t['items'] as $item) {
+                $s = trim((string) $item);
+                if ($s !== '') $items[] = $s;
+            }
+        }
+        $icono = is_string($t['icono'] ?? null) && preg_match('/^[a-z-]{0,30}$/', $t['icono']) ? $t['icono'] : '';
+        $medioId = isset($t['medioId']) && is_numeric($t['medioId']) && (int) $t['medioId'] > 0 ? (int) $t['medioId'] : null;
+        $id = isset($t['id']) && is_string($t['id']) && $t['id'] !== '' ? $t['id'] : 't-' . ($i + 1);
+        $resultado[] = [
+            'id'      => $id,
+            'titulo'  => (string) ($t['titulo'] ?? ''),
+            'texto'   => (string) ($t['texto'] ?? ''),
+            'items'   => $items,
+            'icono'   => $icono,
+            'medioId' => $medioId,
+        ];
+    }
+    return $resultado;
+}
+
+/** Lista editable de tarjetas de una página original: la cambiada en la intranet o la que trae la plantilla */
+function lista_web(string $clave, array $defecto, string $etiqueta = ''): array
+{
+    $guardada = cms_plantilla()['listas'][$clave] ?? null;
+    return cms_normalizar_tarjetas(is_array($guardada) ? $guardada : $defecto);
+}
+
+/** Atributos de una lista editable de tarjetas (solo en el editor) */
+function lista_attr(string $clave, string $etiqueta, array $defecto): string
+{
+    if (!cms_en_editor()) return '';
+    $json = json_encode(cms_normalizar_tarjetas($defecto), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return ' data-lista="' . e($clave) . '" data-etiqueta="' . e($etiqueta) . '" data-lista-defecto="' . e((string) $json) . '"';
+}
+
 // ---------- Orden y visibilidad de las partes de una página original ----------
 // Cada parte se captura con parte()/fin_parte() y se imprime al final, con imprimir_partes(),
 // en el orden elegido en la intranet. Las ocultas no salen en la web; en el editor salen atenuadas.
@@ -147,11 +190,22 @@ function cms_bloque_html(array $b): string
 {
     global $pagina, $datos, $errores, $enviado, $servicios, $tipos, $tiposCliente, $maxPhpMb, $adjuntoPerdido, $error, $mapa;
     ob_start();
-    $tipo = in_array($b['tipo'] ?? '', ['texto', 'servicios', 'portafolio', 'credibilidad', 'contacto'], true) ? $b['tipo'] : 'texto';
+    $permitidos = ['texto', 'servicios', 'portafolio', 'credibilidad', 'contacto', 'portada', 'tarjetas', 'cta', 'galeria', 'preguntas'];
+    $tipo = in_array($b['tipo'] ?? '', $permitidos, true) ? $b['tipo'] : 'texto';
     // Sin variante (ni del bloque ni del tema) se dibuja como siempre: partes/<tipo>.php
     $variante = tema_variante($tipo, $b['variante'] ?? null);
     require tema_archivo('partes/' . $tipo . ($variante !== null ? '-' . $variante : '') . '.php');
     return (string) ob_get_clean();
+}
+
+/** Clase de fondo de un bloque según lo elegido en el editor ('blanco', 'suave' o 'marca') */
+function cms_bloque_fondo(array $b): string
+{
+    return match ($b['fondo'] ?? 'blanco') {
+        'suave' => ' seccion--suave',
+        'marca' => ' seccion--oscura',
+        default => '',
+    };
 }
 
 /**
@@ -264,7 +318,10 @@ function cms_script_editor(): void
         . 'campos.push({clave:k,etiqueta:c.getAttribute("data-etiqueta"),defecto:c.getAttribute("data-defecto"),valor:ser(c),largo:c.hasAttribute("data-largo"),seccion:seccionDe(c)});});'
         . 'var fotos=[];document.querySelectorAll("[data-foto]").forEach(function(f){fotos.push({clave:f.getAttribute("data-foto"),etiqueta:f.getAttribute("data-etiqueta"),'
         . 'url:new URL(f.getAttribute("data-foto-url"),location.href).href,defecto:new URL(f.getAttribute("data-foto-defecto"),location.href).href,seccion:seccionDe(f)});});'
-        . 'avisar({tipo:"ingelop-inventario",secciones:sec,campos:campos,fotos:fotos});}'
+        . 'var listas=[],yl={};document.querySelectorAll("[data-lista]").forEach(function(l){var k=l.getAttribute("data-lista");if(yl[k])return;yl[k]=1;var def=[];'
+        . 'try{def=JSON.parse(l.getAttribute("data-lista-defecto")||"[]");}catch(err){}'
+        . 'listas.push({clave:k,etiqueta:l.getAttribute("data-etiqueta"),defecto:Array.isArray(def)?def:[],seccion:seccionDe(l)});});'
+        . 'avisar({tipo:"ingelop-inventario",secciones:sec,campos:campos,fotos:fotos,listas:listas});}'
         // escribir directamente sobre la página
         . 'function activar(){document.querySelectorAll("[data-campo]").forEach(function(c){c.setAttribute("contenteditable","true");c.setAttribute("spellcheck","true");'
         . 'c.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();if(c.hasAttribute("data-largo"))document.execCommand("insertLineBreak");}});'

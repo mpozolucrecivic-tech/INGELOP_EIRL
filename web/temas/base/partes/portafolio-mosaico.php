@@ -5,7 +5,7 @@
  */
 $forma = $forma ?? 'mosaico';
 $proyectosBloque = proyectos_realizados();
-echo '<section class="seccion variante variante--portafolio-' . e($forma) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
+echo '<section class="seccion variante variante--portafolio-' . e($forma) . cms_bloque_fondo($b) . '"' . cms_bloque_marca($b) . '><div class="contenedor">';
 echo '<div class="variante__cabeza texto-largo">'; cms_bloque_titulo($b); cms_bloque_parrafos($b); echo '</div>';
 echo '<div class="variante__obras"' . ($forma === 'carrusel' ? ' tabindex="0" aria-label="Proyectos (desliza para ver más)"' : '') . '>';
 if ($proyectosBloque) {
