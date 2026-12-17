@@ -1225,6 +1225,12 @@ async function main() {
   expectStatus('DELETE /portafolio/:id/foto', await call('DELETE', `/portafolio/${PW}/foto`, { token: A }), 200);
   expectStatus('DELETE /portafolio/:id (ocultar)', await call('DELETE', `/portafolio/${PW}`, { token: A }), 204);
   check('proyecto oculto no sale en /web', !(await call('GET', '/web')).body.proyectos.some((p: any) => p.id === PW));
+  const pwVias = await call('POST', '/portafolio', {
+    token: A,
+    json: { titulo: 'Vías', rubro: 'VIALES', detalle: 'Pistas y veredas\nPavimentos' },
+  });
+  check('POST /portafolio acepta título «Vías» y detalle', pwVias.status === 201 && pwVias.body.titulo === 'Vías' && pwVias.body.detalle === 'Pistas y veredas\nPavimentos', pwVias.body);
+  if (pwVias.body?.id) expectStatus('DELETE /portafolio/:id (ocultar Vías)', await call('DELETE', `/portafolio/${pwVias.body.id}`, { token: A }), 204);
 
   seccion('Mis webs (varias webs)');
   expectStatus('GET /sitios sin token', await call('GET', '/sitios'), 401);

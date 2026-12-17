@@ -18,7 +18,7 @@ import { useExperiencias } from '@/api/empresa';
 import { TextoAyuda } from '@/components/Common';
 import { Button, IconButton } from '@/components/ui/Button';
 import { Badge, Card, EmptyState, ErrorState, PageHeader, Spinner, Table, td, th } from '@/components/ui/Display';
-import { Input, Select } from '@/components/ui/Field';
+import { Input, Select, Textarea } from '@/components/ui/Field';
 import { Modal, useConfirm } from '@/components/ui/Modal';
 import { RUBRO_OBRA } from '@/lib/format';
 import type { ProyectoWeb, RubroObra } from '@/types/api';
@@ -110,6 +110,16 @@ export default function PortafolioPage() {
                   <td className={td}>
                     <span className="font-medium text-slate-900">{p.titulo}</span>
                     <p className="text-xs text-slate-500">{[p.rubro && RUBRO_OBRA[p.rubro], p.servicio, p.cliente, p.ubicacion, p.anio].filter(Boolean).join(' · ') || '—'}</p>
+                    {p.detalle && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">
+                        {p.detalle
+                          .split(/\r?\n/)
+                          .map((l) => l.trim())
+                          .filter(Boolean)
+                          .slice(0, 4)
+                          .join(' · ')}
+                      </p>
+                    )}
                   </td>
                   <td className={td}>{p.activo ? <Badge color="green">Visible</Badge> : <Badge color="red">Oculto</Badge>}</td>
                   <td className={td}>
@@ -155,11 +165,12 @@ export default function PortafolioPage() {
 const RUBROS = Object.keys(RUBRO_OBRA) as RubroObra[];
 const anioActual = new Date().getFullYear();
 const schema = z.object({
-  titulo: z.string().trim().min(5, 'Mínimo 5 caracteres').max(200),
+  titulo: z.string().trim().min(3, 'Mínimo 3 caracteres').max(200),
   cliente: z.string().trim().max(150),
   ubicacion: z.string().trim().max(120),
   servicio: z.string().trim().max(120),
   rubro: z.string(),
+  detalle: z.string().trim().max(2000),
   experienciaId: z.string(),
   anio: z
     .string()
@@ -197,6 +208,7 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
       ubicacion: proyecto?.ubicacion ?? '',
       servicio: proyecto?.servicio ?? '',
       rubro: proyecto?.rubro ?? '',
+      detalle: proyecto?.detalle ?? '',
       experienciaId: proyecto?.experienciaId ? String(proyecto.experienciaId) : '',
       anio: proyecto?.anio ? String(proyecto.anio) : '',
     });
@@ -240,6 +252,7 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
       ubicacion: data.ubicacion || null,
       servicio: data.servicio || null,
       rubro: (data.rubro as RubroObra) || null,
+      detalle: data.detalle || null,
       experienciaId: data.experienciaId ? Number(data.experienciaId) : null,
       anio: data.anio ? Number(data.anio) : null,
     };
@@ -285,6 +298,16 @@ function ProyectoWebModal({ state, onClose }: { state: { proyecto?: ProyectoWeb 
         <datalist id="servicios-web">{servicios?.map((s) => <option key={s.slug} value={s.nombre} />)}</datalist>
         <Input label="Ubicación" placeholder="Ej. La Victoria, Chiclayo" error={errors.ubicacion?.message} {...register('ubicacion')} />
         <Input label="Año" inputMode="numeric" maxLength={4} placeholder={String(anioActual)} error={errors.anio?.message} {...register('anio')} />
+        <Textarea
+          label="Qué incluye (opcional)"
+          wrapperClassName="sm:col-span-2"
+          rows={4}
+          maxLength={2000}
+          placeholder={'Instituciones educativas\nEstablecimientos de salud'}
+          hint="Una línea por cada punto. Se muestran como lista en la web."
+          error={errors.detalle?.message}
+          {...register('detalle')}
+        />
 
         <div className="sm:col-span-2">
           <p className="mb-1.5 text-sm font-medium text-slate-700">

@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { contenidoSchema, enlaceSchema } from '../src/modules/cms/cms.schema';
 import { predeterminados } from '../src/modules/cms/cms.defaults';
 import { esImagenPermitida } from '../src/modules/cms/cms.images';
+import { actualizarProyectoWebSchema, crearProyectoWebSchema } from '../src/modules/portafolio/portafolio.schema';
+import { PROYECTOS_WEB_INICIALES } from '../src/modules/portafolio/portafolio.defaults';
 
 test('Los documentos iniciales cumplen el contrato editorial', () => {
   for (const doc of Object.values(predeterminados)) assert.equal(contenidoSchema.safeParse(doc).success, true);
@@ -79,6 +81,25 @@ test('Nuevos bloques, tarjetas, fondos y compatibilidad con documentos antiguos'
   );
   // (f) Los documentos predeterminados siguen validando
   for (const doc of Object.values(predeterminados)) assert.equal(contenidoSchema.safeParse(doc).success, true);
+});
+
+test('Portafolio: acepta detalle con viñetas, título «Vías» y los 5 proyectos iniciales', () => {
+  const vias = crearProyectoWebSchema.safeParse({
+    titulo: 'Vías',
+    rubro: 'VIALES',
+    detalle: 'Pistas y veredas\nPavimentos\nCaminos vecinales\nSeñalización',
+  });
+  assert.equal(vias.success, true);
+  if (vias.success) {
+    assert.equal(vias.data.titulo, 'Vías');
+    assert.equal(vias.data.detalle, 'Pistas y veredas\nPavimentos\nCaminos vecinales\nSeñalización');
+  }
+  assert.equal(crearProyectoWebSchema.safeParse({ titulo: 'ab' }).success, false, 'menos de 3 caracteres');
+  assert.equal(actualizarProyectoWebSchema.safeParse({ detalle: 'Canales\nBocatomas' }).success, true);
+  assert.equal(PROYECTOS_WEB_INICIALES.length, 5);
+  for (const p of PROYECTOS_WEB_INICIALES) {
+    assert.equal(crearProyectoWebSchema.safeParse(p).success, true, p.titulo);
+  }
 });
 
 // Prueba HTTP con persistencia simulada: no necesita una BD ni toca datos reales.

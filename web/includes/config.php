@@ -92,7 +92,7 @@ define('SERVICIOS', servicios_publicados([
 /**
  * Proyectos realizados: se gestionan en la intranet (Página web → Proyectos realizados).
  * Si no hay ninguno, la página "Proyectos" muestra los tipos de proyecto que desarrolla la empresa.
- * Devuelve: [['titulo', 'cliente', 'ubicacion', 'anio', 'servicio', 'rubro', 'imagen'], ...]
+ * Devuelve: [['id', 'titulo', 'cliente', 'ubicacion', 'anio', 'servicio', 'rubro', 'items', 'imagen'], ...]
  */
 function proyectos_realizados(): array
 {
@@ -101,6 +101,10 @@ function proyectos_realizados(): array
     $proyectos = [];
     foreach ($lista as $p) {
         if (!is_array($p) || empty($p['titulo'])) continue;
+        $detalle = (string) ($p['detalle'] ?? '');
+        $items = $detalle !== ''
+            ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $detalle) ?: []), fn ($v) => $v !== ''))
+            : [];
         $proyectos[] = [
             'id'        => (int) ($p['id'] ?? 0),
             'titulo'    => (string) $p['titulo'],
@@ -109,6 +113,7 @@ function proyectos_realizados(): array
             'anio'      => (string) ($p['anio'] ?? ''),
             'servicio'  => (string) ($p['servicio'] ?? ''),
             'rubro'     => (string) ($p['rubro'] ?? ''),
+            'items'     => $items,
             // La foto la sirve la API (ruta pública); fotoUrl es relativa a API_URL
             'imagen'    => !empty($p['fotoUrl']) ? API_URL . $p['fotoUrl'] : '',
         ];

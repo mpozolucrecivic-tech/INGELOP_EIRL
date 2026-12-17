@@ -942,6 +942,7 @@ model ProyectoWeb {
   anio          Int?
   servicio      String? // texto libre, ej. "Expediente técnico"
   rubro         RubroObra? // filtro por especialidad en la web
+  detalle       String? // viñetas, una por línea
   // De qué servicio acreditado salió: para no publicar dos veces el mismo
   experienciaId Int?                   @unique
   experiencia   ExperienciaAcreditada? @relation(fields: [experienciaId], references: [id], onDelete: SetNull)

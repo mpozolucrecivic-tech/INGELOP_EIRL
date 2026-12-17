@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma';
 import { env } from '../../config/env';
 import { AppError } from '../../utils/AppError';
 import { cargarClaves } from '../sitio/sitio.service';
+import { cargarProyectosIniciales } from '../portafolio/portafolio.service';
 import type { ActualizarSitioInput, CrearSitioInput } from './sitios.schema';
 
 // Las webs cambian muy poco y se consultan en cada petición (contenido público y CORS): se guardan
@@ -85,6 +86,7 @@ export async function crear({ slug, nombre, url }: CrearSitioInput) {
     const sitio = await prisma.sitio.create({ data: { slug, nombre, url: url ?? null } });
     olvidarCache();
     await cargarClaves(sitio.id); // teléfono, correo, redes… vacíos y ocultos, como en la web principal
+    await cargarProyectosIniciales(sitio.id); // los 5 proyectos realizados iniciales por especialidad
     return sitio;
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')

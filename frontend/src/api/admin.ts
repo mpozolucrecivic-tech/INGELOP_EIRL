@@ -229,6 +229,7 @@ export interface ProyectoWebInput {
   anio?: number | null;
   servicio?: string | null;
   rubro?: RubroObra | null;
+  detalle?: string | null;
   experienciaId?: number | null;
   orden?: number;
   activo?: boolean;
