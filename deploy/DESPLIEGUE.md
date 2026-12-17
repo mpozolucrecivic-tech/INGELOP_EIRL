@@ -8,6 +8,8 @@ Esta guía publica **la web informativa y la intranet** en un solo servidor, con
 | `https://intranet.ingelop.pe` | Intranet (sistema interno) |
 
 > Usa tus dominios reales en lugar de `ingelop.pe`. Tiempo estimado: 1 hora.
+>
+> ¿Solo para una demostración y sin dominio? Sigue [DESPLIEGUE-LIGHTSAIL.md](DESPLIEGUE-LIGHTSAIL.md) (Amazon Lightsail con direcciones gratuitas de sslip.io).
 
 ---
 
