@@ -51,6 +51,10 @@
   #root {
     height: 100%;
   }
+  /* Barra de desplazamiento verde de la marca sobre gris (no blanca) */
+  html {
+    scrollbar-color: var(--color-brand-500) var(--color-slate-200);
+  }
   body {
     @apply bg-slate-100 text-slate-800 antialiased;
   }
